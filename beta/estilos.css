@@ -3262,3 +3262,10 @@ html:has(#toast:not([hidden])) .ayuda-flota { display: none !important; }
 .ayuda details.ayuda-fuera { display: none; }
 #dlgAyuda.buscando .d-cuerpo > p:not(.ayuda-sin), #dlgAyuda.buscando #sugAyuda { display: none; }
 .ayuda .ayuda-sin { color: var(--muted-txt); }
+
+/* v384 · MEJ-UI-020 · L6 (ampliación): el «+ Añadir» del día (con entrenos con nombre) no se confunde con el del último entreno.
+   El del entreno sigue dentro de su caja, con el color del entreno; el del día va separado por una línea, a lo ancho y con estilo secundario (borde discontinuo, sin color de entreno) */
+#vistaSemana .dia-cuerpo-in > .add-fila.add-dia-general { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+#vistaSemana .dia-cuerpo-in > .add-fila.add-dia-general > .add-unico {
+  flex: 1 1 auto; width: 100%; color: var(--muted-txt); background: transparent; border: 1px dashed color-mix(in srgb, var(--muted-txt) 55%, var(--line)); font-weight: 600;
+}

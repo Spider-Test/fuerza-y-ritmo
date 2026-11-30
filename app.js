@@ -3972,6 +3972,14 @@ function pintarDiaSinAncla(dia) {
       fila.classList.toggle("add-dia-general", hayNombrados);
       plegarAdd(fila, hayNombrados || diaVacio);
       unificarAdd(fila, "Añadir al día", () => opcionesPegar(dia));   // v375; v377: + Pegar
+      // v384 (MEJ-UI-020 L6, ampliación): con entrenos con nombre, el «+ Añadir» del día dice lo que crea (un entreno nuevo o un ejercicio suelto)
+      // y va separado y con estilo secundario (CSS .add-dia-general); el de cada entreno queda dentro de su caja. Se actualiza en cada repintado
+      // porque el botón no se recrea (unificarAdd es idempotente). Menú y destinos sin cambios.
+      const u = fila.querySelector(":scope > .add-unico");
+      if (u) {
+        u.textContent = hayNombrados ? "+ Entreno nuevo o ejercicio suelto" : "+ Añadir";
+        u.setAttribute("aria-label", hayNombrados ? "Añadir al día, fuera de los entrenos: un entreno nuevo o un ejercicio suelto" : "Añadir al día: elegir qué añadir");
+      }
     } }
   grupos.forEach(g => {
     const caja = document.createElement("div");
@@ -4426,7 +4434,7 @@ function pintarDiaSinAncla(dia) {
       // sueltos» no la llevan: para ellos está el «+ Ejercicio suelto» del día
       const add = document.createElement("div");
       add.className = "add-fila add-grupo";
-      add.innerHTML = '<button type="button" class="add-ej add-en-grupo">+ Añadir</button>';
+      add.innerHTML = '<button type="button" class="add-ej add-en-grupo">+ Añadir a este entreno</button>';   // v384: el texto dice a dónde añade (antes «+ Añadir», igual que el del día)
       const b = add.firstElementChild;
       b.setAttribute("aria-label", "Añadir al entreno " + g.nombre + ": ejercicio, superserie o parte");
       b.setAttribute("aria-haspopup", "dialog");
@@ -6059,6 +6067,19 @@ function menuMedida(ejId, alElegir, conReps = false) {
 let diaBloque = null, tramos = [];
 let grupoBloque = "";
 let parteBloque = "";
+// v384 (MEJ-BLQ-001, ampliación): descripción al crear la superserie. notaBloque = de toda la superserie; t.nota = de un ejercicio (opcional).
+// Solo memoria del creador: se guarda en s.nota de las series al pulsar «Crear superserie» (igual que ponerla después desde ⋯); Cancelar o cerrar no guarda nada.
+let notaBloque = "";
+function pintarNotaBloque() {
+  const cont = $("blqNota");
+  cont.textContent = "";
+  const pedir = async () => { const t = await pedirTexto("Descripción de la superserie", notaBloque, AYUDA_NOTA); if (t !== null) { notaBloque = t; pintarNotaBloque(); } };
+  if (notaBloque) { cont.appendChild(lineaNota(notaBloque, pedir)); return; }
+  const bn = document.createElement("button");
+  bn.type = "button"; bn.className = "enlace mas-nota"; bn.textContent = "+ Descripción de la superserie (tempo, banda, EEP…)";
+  bn.addEventListener("click", pedir);
+  cont.appendChild(bn);
+}
 // v373: rondas del creador con el mismo control −/+ del editor (1 a 50); el valor sigue en #blqRondas
 function pintarRondasCrea() {
   const n = Math.max(1, Math.min(50, parseInt($("blqRondas").value, 10) || 1));
@@ -6070,6 +6091,7 @@ function abrirBloque(dia, grupoDestino, parteDestino) {
   grupoBloque = grupoDestino || "";
   parteBloque = parteDestino || "";
   tramos = [];
+  notaBloque = ""; pintarNotaBloque();   // v384
   $("blqRondas").value = "4"; pintarRondasCrea();
   $("blqAviso").textContent = "";
   pintarTramos();
@@ -6143,6 +6165,14 @@ function pintarTramos() {
       t.a = a.value; pintarTc();
     };
     tm.addEventListener("click", () => menuUnidad(t.ejercicio_id, modoT(), false, aplicarTm));
+    // v384: descripción de este ejercicio (solo con varios ejercicios, o si ya la tiene); al crear, manda sobre la de la superserie en sus series
+    if (tramos.length > 1 || t.nota) {
+      const pedirT = async () => { const r = await pedirTexto("Descripción de " + nombreEj(t.ejercicio_id), t.nota || "", AYUDA_NOTA); if (r !== null) { t.nota = r; pintarTramos(); } };
+      let ne;
+      if (t.nota) ne = lineaNota(t.nota, pedirT);
+      else { ne = document.createElement("button"); ne.type = "button"; ne.className = "enlace mas-nota tr-mas-nota"; ne.textContent = "+ Descripción de este ejercicio"; ne.addEventListener("click", pedirT); }
+      fila.querySelector(".tr-desc").before(ne);
+    }
     a.value = t.a; b.value = t.b; cc.value = t.c;
     if (fza) { pintarTc(); pintarM(); t.b = b.value; }
     a.addEventListener("input", () => { if (fza && /%\s*$/.test(a.value) && !tm.hidden) { a.value = a.value.replace(/\s*%\s*$/, ""); t.p = true; } t.a = a.value; if (fza) pintarTc(); });
@@ -6197,6 +6227,7 @@ $("blqMas").addEventListener("click", () => { $("blqRondas").value = String(pars
 $("blqVacio").addEventListener("click", () => {
   const rondas = parseInt($("blqRondas").value, 10);
   if (!(rondas >= 1 && rondas <= 50)) { $("blqAviso").textContent = "Las rondas deben estar entre 1 y 50."; return; }
+  if (notaBloque) { $("blqAviso").textContent = "Una superserie vacía no guarda descripción: quítala o crea la superserie con ejercicios."; return; }   // v384: no se pierde en silencio
   bloquesVacios[diaBloque.id + "|" + nuevoId()] = { g: grupoBloque, p: parteBloque, r: rondas };
   guardarVacios();
   $("dlgBloque").close();
@@ -6243,6 +6274,7 @@ $("blqCrear").addEventListener("click", () => {
         else if (!(v.reps > 0) && !esMx) { aviso.textContent = "Pon las repeticiones del ejercicio " + (k + 1) + " (o «máx»)."; return; }
       }
     }
+    v.nota = t.nota || notaBloque || "";   // v384: la del ejercicio manda sobre la de la superserie (como ponerlas después desde ⋯: una sola descripción por serie)
     lista.push({ ejercicio_id: t.ejercicio_id, series: Array.from({ length: rondas }, () => ({ ...v })) });
   }
   pegarItems(diaBloque.id, [{ bloque: true, grupo: grupoBloque, seccion: parteBloque, tramos: lista }]);
@@ -6723,13 +6755,36 @@ function ubicacionesLista(l) {
   const base = out.map(o => "Al final de «" + o.titulo + "»" + (o.gr ? " · " + o.gr : ""));
   return out.map((o, n) => ({ ...o, texto: base[n] + (base.filter(t => t === base[n]).length > 1 ? " (n.º " + (base.slice(0, n + 1).filter(t => t === base[n]).length) + ")" : "") }));
 }
+// v384 (MEJ-LISTAS-003, ampliación): el menú de ubicación se muestra siempre (también en listas planas, vacías o con una sola ubicación) y añade
+// «+ Nuevo bloque…»: pide el nombre (sugerido: la siguiente «Semana N») y el bloque se crea al final de la lista (= al final de su último mesociclo, si tiene)
+// con la entrada dentro. Las ubicaciones existentes solo se listan con dos o más (con una, «Al final de la lista» es el mismo sitio).
+function sugerirNombreBloque(l) {
+  const seps = (l.items || []).filter(esSep), nums = seps.map(x => /^\s*semana\s+(\d+)/i.exec(x.titulo || "")).filter(Boolean).map(m => +m[1]);
+  return "Semana " + ((nums.length ? Math.max(...nums) : seps.length) + 1);
+}
+function elegirUbicacionLista(fresca, titulo, alElegir) {
+  const sitios = ubicacionesLista(fresca), estructura = JSON.stringify(fresca.items || []);
+  const grs = (fresca.items || []).filter(esGrupoL), ultGr = grs.length ? (grs[grs.length - 1].titulo || "Mesociclo") : "";
+  abrirMenu(titulo, sitios.length >= 2 ? "Se añade al final del sitio que elijas" : "Se añade al final de la lista o en un bloque nuevo",
+    (sitios.length >= 2 ? sitios.map(s => ({ texto: s.texto, accion: () => alElegir({ tras: s.tras, estructura }) })) : [])
+      .concat([{ texto: "Al final de la lista", accion: () => alElegir({ tras: undefined, estructura }) },
+        { texto: "+ Nuevo bloque" + (ultGr ? " al final de «" + ultGr + "»" : "") + "…", accion: async () => {
+          const n = await pedirNombre("Nombre del bloque", sugerirNombreBloque(fresca), "Por ejemplo «Semana 1», «Semana 4 · descarga», «Bloque de fuerza» o «Pretemporada». Se crea al final de la lista y el entreno se guarda dentro.");
+          if (n) alElegir({ tras: undefined, estructura, bloque: n });   // Cancelar en el nombre: no se crea nada
+        } }]));
+}
+// Inserta la entrada en la ubicación elegida; con ubi.bloque crea antes el bloque nuevo al final, todo en un solo guardado (un solo Deshacer)
+function insertarEntradaEn(fresca, entrada, ubi) {
+  if (!ubi || !ubi.bloque) { insertarEnLista(fresca, entrada, ubi ? ubi.tras : undefined); return; }
+  const items = (fresca.items || []).slice();
+  items.push({ sep: nuevoId(), titulo: ubi.bloque }, entrada);
+  guardarLista(fresca, { items });
+}
+const textoUbi = (ubi, l) => ubi && ubi.bloque ? " en el bloque nuevo «" + ubi.bloque + "» de «" + l.nombre + "»" : " en la lista «" + l.nombre + "»";
 function guardarEnLista(nombreSugerido, series) {
   elegirLista("¿En qué lista lo guardo?", l => {
-    const fresca = db.listas[l.id] || l, sitios = ubicacionesLista(fresca);
-    if (sitios.length < 2) { guardarEnListaEn(l, null, nombreSugerido, series); return; }   // lista plana o una sola ubicación: al final, sin preguntar
-    const estructura = JSON.stringify(fresca.items || []);
-    abrirMenu("¿Dónde lo guardo en «" + fresca.nombre + "»?", "Se añade al final del sitio que elijas", sitios.map(s => ({ texto: s.texto, accion: () => guardarEnListaEn(l, { tras: s.tras, estructura }, nombreSugerido, series) }))
-      .concat([{ texto: "Al final de la lista", accion: () => guardarEnListaEn(l, { tras: undefined, estructura }, nombreSugerido, series) }]));
+    const fresca = db.listas[l.id] || l;
+    elegirUbicacionLista(fresca, "¿Dónde lo guardo en «" + fresca.nombre + "»?", ubi => guardarEnListaEn(l, ubi, nombreSugerido, series));
   });
 }
 // MEJ-SEM-007 (v377), Listas ↔ Semana. «Copiar entreno» en una entrada de lista deja en el portapapeles (formato de siempre, ámbito «entreno») sus ejercicios; en Semana se pega con el pegado normal
@@ -6743,11 +6798,8 @@ function copiarEntradaLista(p) {
 }
 function pegarEnLista(l) {
   if (!ambitoEntrenoCopiado()) return;
-  const fresca = db.listas[l.id] || l, sitios = ubicacionesLista(fresca);
-  if (sitios.length < 2) { pegarEnListaEn(l, null); return; }
-  const estructura = JSON.stringify(fresca.items || []);
-  abrirMenu("¿Dónde pego «" + porta.nombre + "» en «" + fresca.nombre + "»?", "Se añade al final del sitio que elijas", sitios.map(s => ({ texto: s.texto, accion: () => pegarEnListaEn(l, { tras: s.tras, estructura }) }))
-    .concat([{ texto: "Al final de la lista", accion: () => pegarEnListaEn(l, { tras: undefined, estructura }) }]));
+  const fresca = db.listas[l.id] || l;
+  elegirUbicacionLista(fresca, "¿Dónde pego «" + porta.nombre + "» en «" + fresca.nombre + "»?", ubi => pegarEnListaEn(l, ubi));   // v384: mismo selector (con «+ Nuevo bloque…»)
 }
 async function pegarEnListaEn(l, ubi) {
   if (!ambitoEntrenoCopiado()) return;
@@ -6758,8 +6810,8 @@ async function pegarEnListaEn(l, ubi) {
   if (ubi && JSON.stringify(fresca.items || []) !== ubi.estructura) { setEstado("La lista ha cambiado mientras escribías. No se ha pegado el entreno; vuelve a intentarlo."); return; }
   const items = copiaJson(copiado.items).map(it => it.bloque ? { bloque: true, seccion: it.seccion || "", tramos: it.tramos } : { ejercicio_id: it.ejercicio_id, seccion: it.seccion || "", series: it.series });
   const antes = [["listas", { ...fresca, items: copiaJson(fresca.items || []) }]];
-  insertarEnLista(fresca, nuevaEntradaPropia(nombre, items), ubi ? ubi.tras : undefined);   // v381: entrada propia, sin plantilla
-  avisoDeshacer("«" + nombre + "» pegado en la lista «" + fresca.nombre + "» como entrada nueva", antes);
+  insertarEntradaEn(fresca, nuevaEntradaPropia(nombre, items), ubi);   // v381: entrada propia, sin plantilla · v384: o en un bloque nuevo
+  avisoDeshacer("«" + nombre + "» pegado" + textoUbi(ubi, fresca) + " como entrada nueva", antes);
 }
 async function guardarEnListaEn(l, ubi, nombreSugerido, series) {
   const nombre = await pedirNombre("Nombre del entreno", nombreSugerido, "Se guarda como una entrada nueva de esta lista (no se guarda en tus plantillas). Puede tener el mismo nombre que otras entradas; no se reemplaza nada.");
@@ -6768,8 +6820,8 @@ async function guardarEnListaEn(l, ubi, nombreSugerido, series) {
   if (!fresca || fresca.borrado) { setEstado("La lista ya no está disponible. No se ha guardado el entreno."); return; }
   if (ubi && JSON.stringify(fresca.items || []) !== ubi.estructura) { setEstado("La lista ha cambiado mientras escribías. No se ha guardado el entreno; vuelve a intentarlo."); return; }
   const antes = [["listas", { ...fresca, items: copiaJson(fresca.items || []) }]];
-  insertarEnLista(fresca, nuevaEntradaPropia(nombre, itemsParaEntrada(series)), ubi ? ubi.tras : undefined);   // v381: entrada propia, sin plantilla
-  avisoDeshacer("«" + nombre + "» guardado en la lista «" + fresca.nombre + "»", antes);
+  insertarEntradaEn(fresca, nuevaEntradaPropia(nombre, itemsParaEntrada(series)), ubi);   // v381: entrada propia, sin plantilla · v384: o en un bloque nuevo
+  avisoDeshacer("«" + nombre + "» guardado" + textoUbi(ubi, fresca), antes);
 }
 // Renombrar una posición no modifica la plantilla original ni las demás referencias a su ID.
 // v381: solo cambia ESTA entrada: una propia cambia de nombre en su sitio; una enlazada pasa a propia con el nombre nuevo (sin crear plantilla).
@@ -12482,7 +12534,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v332" + (BETA ? " beta" : "");
+const VERSION_APP = "v333" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";
@@ -13300,7 +13352,9 @@ async function guardarPaqueteCompartido(c) {
 }
 
 // ---------- Plan: secciones desplegables con contador; se recuerda cuáles quedan abiertas ----------
-let seccionesPlan = {}; // todas las secciones empiezan plegadas en cada apertura
+let seccionesPlan = {}; // todas las secciones empiezan plegadas en cada apertura (salvo Plantillas, ver debajo)
+// v383 (MEJ-UI-020 L7, F-22): Plantillas sale abierta mientras la app no tenga guardado su estado; si el usuario ya la plegó o desplegó, se respeta lo guardado (no se borra ni reinicia nada)
+{ const g = leer("plan-abiertas-v1"); seccionesPlan.plantillas = g && typeof g.plantillas === "boolean" ? g.plantillas : true; }
 function ponerSeccion(sec, abierta) {
   sec.classList.toggle("cerrada", !abierta);
   sec.querySelector(".sec-toggle").setAttribute("aria-expanded", String(abierta));
@@ -13620,7 +13674,43 @@ pintarAvisoNovedades();
 $("ayudaBtn").addEventListener("click", abrirAyuda);
 // v372 (MEJ-UI-020 L7): acceso «?» a la misma Ayuda desde cualquier pestaña (en PC, en la cabecera; en móvil, flotando sobre la barra inferior).
 ["ayudaCab", "ayudaFlota"].forEach(id => $(id).addEventListener("click", abrirAyuda));
-$("dlgAyuda").querySelectorAll("details").forEach(d => d.addEventListener("toggle", () => { if (d.open) verAlAbrir(d); }));
+$("dlgAyuda").querySelectorAll("details").forEach(d => d.addEventListener("toggle", () => { if (d.dataset.ayudaAuto) { delete d.dataset.ayudaAuto; return; } if (d.open) verAlAbrir(d); }));
+// v383 (MEJ-UI-020 L7, F-05): buscador de la Ayuda. Filtra los temas que ya existen (título y contenido, sin distinguir mayúsculas ni tildes; todas las palabras escritas);
+// abre los que coinciden y oculta los demás. Al vaciar el campo o cerrar la Ayuda, todo vuelve a como estaba antes de buscar. No duplica textos.
+(() => {
+  const dlg = $("dlgAyuda"), campo = $("ayudaBuscar"), sin = $("ayudaSin");
+  const temas = () => [...dlg.querySelectorAll(".d-cuerpo > details")];
+  let antes = null;   // qué temas estaban abiertos antes de empezar a buscar
+  const poner = (d, abierto) => { if (d.open !== abierto) { d.dataset.ayudaAuto = "1"; d.open = abierto; } };   // sin desplazamientos automáticos al abrir o cerrar desde el buscador
+  function restaurar() {
+    if (antes) temas().forEach(d => { d.classList.remove("ayuda-fuera"); poner(d, antes.get(d) === true); });
+    antes = null;
+    sin.hidden = true;
+    dlg.classList.remove("buscando");
+    dlg.style.minHeight = "";
+  }
+  function aplicar() {
+    const palabras = norm(campo.value).split(/\s+/).filter(Boolean);
+    if (!palabras.length) { restaurar(); return; }
+    if (!antes) {
+      antes = new Map(temas().map(d => [d, d.open]));
+      // el diálogo conserva su alto mientras se busca: en el ordenador va centrado y, al encoger, el campo saltaría de sitio
+      dlg.style.minHeight = "min(" + Math.round(dlg.getBoundingClientRect().height) + "px, calc(100dvh - 16px))";
+    }
+    let n = 0;
+    temas().forEach(d => {
+      const texto = norm(d.textContent), ok = !d.hidden && palabras.every(w => texto.includes(w));
+      d.classList.toggle("ayuda-fuera", !ok);
+      poner(d, ok);
+      if (ok) n++;
+    });
+    sin.hidden = n > 0;
+    dlg.classList.add("buscando");
+  }
+  campo.addEventListener("input", aplicar);
+  campo.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); campo.blur(); } });
+  dlg.addEventListener("close", () => { if (campo.value || antes) { campo.value = ""; restaurar(); } });
+})();
 
 
 if (new URLSearchParams(location.hash.slice(1)).has("access_token") || /type=recovery|error_code=/.test(location.hash)) entrarDesdeEnlace();

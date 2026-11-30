@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v382">
+<link rel="stylesheet" href="estilos.css?v=v383">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -119,7 +119,7 @@
   <nav class="plan-nav organizar-nav" id="organizarNav" aria-label="Organizar entrenos" hidden>
     <button type="button" class="plan-nav-btn activa" data-organizar="listas">Listas</button>
     <button type="button" class="plan-nav-btn" data-organizar="crear">Crear o importar</button>
-    <button type="button" class="plan-nav-btn" data-organizar="entrenos">Mis entrenamientos</button>
+    <button type="button" class="plan-nav-btn" data-organizar="entrenos">Plantillas y mesociclos</button>
   </nav>
   <div id="vistaListas" hidden>
     <div class="barra listas-barra"><h2 class="listas-tit">Listas de entrenos</h2><button type="button" class="nav-btn" id="nuevaLista">+ Nueva lista</button></div>
@@ -141,7 +141,7 @@
     </div>
     <div id="ejPanelCal" hidden>
       <div class="barra"><input id="filtroCal" type="search" placeholder="Buscar calentamiento" aria-label="Buscar calentamiento por nombre o ejercicio" autocomplete="off"></div>
-      <p class="menu-det" id="calAyuda">Calentamientos guardados (son plantillas: también salen en Entrenos → Plantillas). Se guardan desde ⋯ de una parte «Calentamiento» y se añaden desde ⋯ del entreno.</p>
+      <p class="menu-det" id="calAyuda">Calentamientos guardados (son plantillas: también salen en Entrenos → Plantillas y mesociclos). Se guardan desde ⋯ de una parte «Calentamiento» y se añaden desde ⋯ del entreno.</p>
       <div class="lista-tarjetas" id="listaCalent"></div>
     </div>
   </div>
@@ -705,6 +705,8 @@
     <button class="cerrar" aria-label="Cerrar">✕</button>
   </form>
   <div class="d-cuerpo ayuda">
+    <div class="ayuda-busca"><input id="ayudaBuscar" type="search" placeholder="Buscar en la ayuda" aria-label="Buscar en la ayuda" autocomplete="off" enterkeyhint="search"></div>
+    <p class="ayuda-sin" id="ayudaSin" role="status" hidden>No hay temas que coincidan.</p>
     <p>Toca cada apartado para verlo. Puedes volver aquí cuando quieras desde <b>Ajustes → Instrucciones de uso</b>. ¿Echas algo en falta o algo no va bien? Envíanos una sugerencia:</p>
     <button type="button" class="nav-btn sug-btn" id="sugAyuda">💬 Enviar una sugerencia o avisar de un fallo</button>
     <details><summary>La semana y el texto del día</summary>
@@ -807,9 +809,9 @@
       <p>Los ejercicios que trabajan esa zona muestran un aviso ⚠ (en la ficha de cada ejercicio puedes ajustar sus zonas) y «Crear con IA» la tiene en cuenta. No sustituye la opinión de un profesional.</p>
     </details>
     <details><summary>Mesociclos y semana de descarga</summary>
-      <p>En <b>Entrenos → Mis entrenamientos</b>, las secciones se abren y cierran tocando su título (con su contador); la app recuerda cuáles dejas abiertas. En <b>Plantillas</b> tienes un buscador por nombre o por ejercicio.</p>
+      <p>En <b>Entrenos → Plantillas y mesociclos</b>, las secciones se abren y cierran tocando su título (con su contador); <b>Plantillas</b> sale abierta la primera vez; luego la app recuerda si la dejas abierta o cerrada. En <b>Plantillas</b> tienes un buscador por nombre o por ejercicio.</p>
       <p>Para trabajar con varias plantillas a la vez, <b>mantén pulsada</b> una (o pulsa <b>Seleccionar</b>) y marca las que quieras, también entre los resultados del buscador. Abajo aparecen las acciones: <b>Añadir a un día</b> (cada una como su sesión), <b>Mesociclo</b> (crear uno repartiéndolas por la semana o añadirlas a uno existente), <b>Compartir</b> (un solo enlace con todas) y <b>Eliminar</b> (con confirmación y Deshacer).</p>
-      <p>En <b>Entrenos → Mis entrenamientos → Mesociclos</b> repartes tus plantillas por los días de la semana durante varias semanas. Puedes sumar kilos cada semana.</p>
+      <p>En <b>Entrenos → Plantillas y mesociclos → Mesociclos</b> repartes tus plantillas por los días de la semana durante varias semanas. Puedes sumar kilos cada semana.</p>
       <p>La <b>semana de descarga</b> (la última, o cada N semanas) baja un 30 % el peso y la distancia, o el número de series (lo eliges tú). En la semana aparece marcada como «Descarga».</p>
       <p>Pulsa <b>Guardar y rellenar calendario</b> para que aparezcan las series planificadas.</p>
     </details>
@@ -819,7 +821,7 @@
       <p><b>Entrenamiento suelto:</b> en «¿Qué quieres?» elige «Entreno suelto», el tipo de sesión (pierna, torso, series, umbral, tirada larga, natación, «Otro»…), la duración y la intensidad. Tus molestias activas y tus ritmos van en el prompt. Al pegar la respuesta, elige el día y pulsa <b>Añadir al día</b> (y, si quieres, guárdala también como plantilla).</p>
       <p><b>Importar un documento:</b> en Entrenos → Crear o importar, «Importar documento…» admite PDF, Word (.docx), Excel (.xlsx), CSV, texto o una foto. La app extrae el texto y lo abre para revisarlo y editarlo. Reconoce el formato de la app y estructuras sencillas con sesiones y ejercicios como «Sentadilla: 3x10». Si no reconoce alguna línea, la conserva para corregirla o preparar una conversión con tu IA. Después puedes editar las cantidades, elegir una sesión y fecha para el calendario, o asignar días y revisar un mesociclo antes de rellenarlo. Un PDF escaneado o una foto no tienen texto que leer: la app te lo dice y te prepara el prompt para que adjuntes el archivo a la IA.</p>
       <p><b>Media maratón y maratón:</b> además de 5 y 10 km. Puedes poner tu marca objetivo y la fecha de la carrera (las semanas se cuentan hasta ella). El prompt incluye tus marcas previstas de Marcas (VDOT y Riegel) y pide descarga y tapering antes de la carrera. Las tiradas largas pueden llevar ritmos distintos por tramos.</p>
-      <p>En <b>Entrenos → Mis entrenamientos → Rutinas tipo</b> tienes algunos ejemplos listos. Todo se copia a tus plantillas y lo puedes editar como cualquier otra.</p>
+      <p>En <b>Entrenos → Plantillas y mesociclos → Rutinas tipo</b> tienes algunos ejemplos listos. Todo se copia a tus plantillas y lo puedes editar como cualquier otra.</p>
       <p>Son sugerencias generales, no un plan médico ni personalizado.</p>
     </details>
     <details><summary>Importar carreras</summary>
@@ -1107,6 +1109,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v382"></script>
+<script src="app.js?v=v383"></script>
 </body>
 </html>

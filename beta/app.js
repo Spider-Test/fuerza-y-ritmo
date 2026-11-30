@@ -12535,7 +12535,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v382" + (BETA ? " beta" : "");
+const VERSION_APP = "v383" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";
@@ -13353,7 +13353,9 @@ async function guardarPaqueteCompartido(c) {
 }
 
 // ---------- Plan: secciones desplegables con contador; se recuerda cuáles quedan abiertas ----------
-let seccionesPlan = {}; // todas las secciones empiezan plegadas en cada apertura
+let seccionesPlan = {}; // todas las secciones empiezan plegadas en cada apertura (salvo Plantillas, ver debajo)
+// v383 (MEJ-UI-020 L7, F-22): Plantillas sale abierta mientras la app no tenga guardado su estado; si el usuario ya la plegó o desplegó, se respeta lo guardado (no se borra ni reinicia nada)
+{ const g = leer("plan-abiertas-v1"); seccionesPlan.plantillas = g && typeof g.plantillas === "boolean" ? g.plantillas : true; }
 function ponerSeccion(sec, abierta) {
   sec.classList.toggle("cerrada", !abierta);
   sec.querySelector(".sec-toggle").setAttribute("aria-expanded", String(abierta));
@@ -13673,7 +13675,43 @@ pintarAvisoNovedades();
 $("ayudaBtn").addEventListener("click", abrirAyuda);
 // v372 (MEJ-UI-020 L7): acceso «?» a la misma Ayuda desde cualquier pestaña (en PC, en la cabecera; en móvil, flotando sobre la barra inferior).
 ["ayudaCab", "ayudaFlota"].forEach(id => $(id).addEventListener("click", abrirAyuda));
-$("dlgAyuda").querySelectorAll("details").forEach(d => d.addEventListener("toggle", () => { if (d.open) verAlAbrir(d); }));
+$("dlgAyuda").querySelectorAll("details").forEach(d => d.addEventListener("toggle", () => { if (d.dataset.ayudaAuto) { delete d.dataset.ayudaAuto; return; } if (d.open) verAlAbrir(d); }));
+// v383 (MEJ-UI-020 L7, F-05): buscador de la Ayuda. Filtra los temas que ya existen (título y contenido, sin distinguir mayúsculas ni tildes; todas las palabras escritas);
+// abre los que coinciden y oculta los demás. Al vaciar el campo o cerrar la Ayuda, todo vuelve a como estaba antes de buscar. No duplica textos.
+(() => {
+  const dlg = $("dlgAyuda"), campo = $("ayudaBuscar"), sin = $("ayudaSin");
+  const temas = () => [...dlg.querySelectorAll(".d-cuerpo > details")];
+  let antes = null;   // qué temas estaban abiertos antes de empezar a buscar
+  const poner = (d, abierto) => { if (d.open !== abierto) { d.dataset.ayudaAuto = "1"; d.open = abierto; } };   // sin desplazamientos automáticos al abrir o cerrar desde el buscador
+  function restaurar() {
+    if (antes) temas().forEach(d => { d.classList.remove("ayuda-fuera"); poner(d, antes.get(d) === true); });
+    antes = null;
+    sin.hidden = true;
+    dlg.classList.remove("buscando");
+    dlg.style.minHeight = "";
+  }
+  function aplicar() {
+    const palabras = norm(campo.value).split(/\s+/).filter(Boolean);
+    if (!palabras.length) { restaurar(); return; }
+    if (!antes) {
+      antes = new Map(temas().map(d => [d, d.open]));
+      // el diálogo conserva su alto mientras se busca: en el ordenador va centrado y, al encoger, el campo saltaría de sitio
+      dlg.style.minHeight = "min(" + Math.round(dlg.getBoundingClientRect().height) + "px, calc(100dvh - 16px))";
+    }
+    let n = 0;
+    temas().forEach(d => {
+      const texto = norm(d.textContent), ok = !d.hidden && palabras.every(w => texto.includes(w));
+      d.classList.toggle("ayuda-fuera", !ok);
+      poner(d, ok);
+      if (ok) n++;
+    });
+    sin.hidden = n > 0;
+    dlg.classList.add("buscando");
+  }
+  campo.addEventListener("input", aplicar);
+  campo.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); campo.blur(); } });
+  dlg.addEventListener("close", () => { if (campo.value || antes) { campo.value = ""; restaurar(); } });
+})();
 
 
 if (new URLSearchParams(location.hash.slice(1)).has("access_token") || /type=recovery|error_code=/.test(location.hash)) entrarDesdeEnlace();

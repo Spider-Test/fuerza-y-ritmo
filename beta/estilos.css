@@ -3304,3 +3304,14 @@ dialog.dlg-teclado .menu-det { display: none; }
 #vistaSemana.semana-ver .dia .bv-add,
 #vistaSemana.semana-ver .dia .bloques form { display: none !important; }
 #vistaSemana.semana-ver .dia .ej-nombre, #vistaSemana.semana-ver .dia .sv, #vistaSemana.semana-ver .dia .ej-nota { cursor: default; }
+
+/* v386 · MEJ-SEM-008: «✎ Editar» / «Listo» junto al nombre y la fecha del día, en la primera fila de la cabecera (sustituye la segunda fila de v385).
+   El título ya no se estira: el botón va pegado a la fecha y el anillo y ⋯ se van a la derecha. «Reordenar» vuelve a su propia fila (solo se ve en Editar).
+   En pantallas estrechas (< 360 px) solo se ve el lápiz; el nombre accesible lo da aria-label. */
+#vistaSemana .dia > .dia-cab > .dia-abrir { flex: 0 1 auto; }
+#vistaSemana .dia > .dia-cab > .modo-semana { flex: 0 0 auto; margin: 3px auto 3px 2px; min-height: 40px; padding: 4px 10px; font-size: 13px; white-space: nowrap; }
+#vistaSemana .dia > .dia-cab > .modo-semana .ms-txt { margin-left: 4px; }
+#vistaSemana .dia > .dia-cab > .orden-barra { flex: 1 0 100%; }
+#vistaSemana .dia > .dia-cab > .dia-abrir ~ .anillo { margin-left: 0; }
+@media (max-width: 760px) { #vistaSemana .dia > .dia-cab > .modo-semana { min-height: 44px; min-width: 44px; } }
+@media (max-width: 359px) { #vistaSemana .dia > .dia-cab > .modo-semana .ms-txt { display: none; } #vistaSemana .dia > .dia-cab > .modo-semana { padding: 4px 8px; } }

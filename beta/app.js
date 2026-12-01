@@ -2119,7 +2119,7 @@ function aplicarModoSemana() {
     if (!modoEditar && document.activeElement === d.ed) d.ed.blur();
     const b = d.col.querySelector(".modo-semana");
     if (b) {
-      b.textContent = modoEditar ? "Listo" : "✎ Editar";
+      if (modoEditar) b.textContent = "Listo"; else b.innerHTML = '<span aria-hidden="true">✎</span><span class="ms-txt"> Editar</span>';   // v386: en pantallas estrechas solo el lápiz (el nombre accesible lo da aria-label)
       b.setAttribute("aria-pressed", String(modoEditar));
       b.setAttribute("aria-label", modoEditar ? "Terminar de editar el plan y volver a Ver" : "Editar el plan del día");
     }
@@ -2176,12 +2176,11 @@ const dias = DIAS.map((_, i) => {
   dia.resumenEl.addEventListener("click", () => plegarDia(dia));
   col.querySelector(".dia-max").addEventListener("click", () => abrirDia(dia.id));
   instalarControlOrden(col, col.querySelector(".dia-cab"), NOMBRES[i]);
-  { // v385 (MEJ-SEM-008): «✎ Editar» / «Listo», en la fila de «Reordenar» pero independiente de ella (se ve también en un día vacío)
-    const cab = col.querySelector(".dia-cab"), barra = cab.querySelector(":scope > .orden-barra");
-    const salto = document.createElement("span"); salto.className = "dia-salto"; salto.setAttribute("aria-hidden", "true");
+  { // v385 (MEJ-SEM-008): «✎ Editar» / «Listo». v386: junto al nombre y la fecha del día (primera fila); «Reordenar» queda en su propia fila, solo en Editar
+    const cab = col.querySelector(".dia-cab"), titulo = cab.querySelector(":scope > .dia-abrir");
     const bm = document.createElement("button"); bm.type = "button"; bm.className = "nav-btn modo-semana";
     bm.addEventListener("click", cambiarModoSemana);
-    cab.insertBefore(salto, barra); cab.insertBefore(bm, barra);
+    titulo.after(bm);
   }
   dia.empezarEl.addEventListener("click", () => empezarEntreno(dia));
   ed.addEventListener("focus", () => col.classList.add("escribiendo"));
@@ -12672,7 +12671,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v385" + (BETA ? " beta" : "");
+const VERSION_APP = "v386" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

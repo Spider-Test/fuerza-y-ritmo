@@ -12185,6 +12185,7 @@ $("enDesc").addEventListener("click", () => { const s = serieEnt(); if (!s) retu
 function pintarNotaEntreno() {
   const s = serieEnt();
   $("enNota").textContent = s?.nota || "+ Añadir instrucciones";
+  $("enNota").classList.toggle("vacia", !s?.nota);   // v388 (MEJ-UI-020 L12, F-17): sin instrucciones, el botón es discreto (sin banda amarilla)
   $("enNota").hidden = !s;
   $("enNota").setAttribute("aria-label", (s?.nota ? "Editar" : "Añadir") + " instrucciones de este ejercicio en este entreno y día");
 }
@@ -12243,7 +12244,7 @@ function pintarEntreno() {
   ent.i = Math.min(ent.i, ent.cola.length - 1);
   const s = serieEnt(), tipo = tipoDe(s.ejercicio_id), dist = esDistancia(tipo), lista = ent.cola.map(id => db.series[id]);
   const hechas = lista.filter(hecha).length;
-  $("enProg").textContent = "Serie " + (ent.i + 1) + " de " + lista.length + " · " + hechas + (hechas === 1 ? " hecha" : " hechas");
+  $("enProg").textContent = hechas + " de " + lista.length + " hechas";   // v388 (MEJ-UI-020 L12, F-17): un solo contador «Serie N de M» (el del ejercicio, #enSerie); arriba, solo el progreso del entreno
   $("enBarra").style.width = (hechas / lista.length * 100).toFixed(1) + "%";
   $("enGrupo").textContent = (s.grupo || NOMBRES[ent.dia.i] + " " + fmt(deIso(ent.dia.id))) + (s.seccion ? " · " + s.seccion : "");
   nombreConEtiqueta($("enEj"), s, nombreEj(s.ejercicio_id));   // v347: etiqueta de orden como en Semana
@@ -12752,7 +12753,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v387" + (BETA ? " beta" : "");
+const VERSION_APP = "v388" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

@@ -11907,7 +11907,7 @@ function pintarCabDia(dia) {
 
 // ---------- Deshacer, deslizar y récords ----------
 let deshacerPend = null, timerAviso = null;
-const capaArriba = () => ($("dlgEnSeries").open ? $("dlgEnSeries") : $("dlgEntreno").open ? $("dlgEntreno") : document.body);   // v328: el aviso con Deshacer va en la capa más alta
+const capaArriba = () => ($("dlgPapelera").open ? $("dlgPapelera") : $("dlgEnSeries").open ? $("dlgEnSeries") : $("dlgEntreno").open ? $("dlgEntreno") : document.body);   // v387: + papelera   // v328: el aviso con Deshacer va en la capa más alta
 function avisoDeshacer(texto, deshacer, pr, arriba) {   // v331: «arriba» (solo tras ✓ Hecha en la pantalla de serie) lo coloca en una zona libre y lo acorta; los demás usos no cambian
   const t = $("toast");
   deshacerSug = null;
@@ -11931,6 +11931,87 @@ $("toastBtn").addEventListener("click", () => {
   pintarTodo();
   if (ent) pintarEntreno();
 });
+// v387 (MEJ-PAPELERA-001, parte de la app): papelera de lo borrado en los últimos 30 días (Ajustes → Papelera).
+// La app nunca borra de verdad: marca borrado:true (con la hora en «actualizado») y lo sincroniza. Aquí se listan esas filas, agrupadas por
+// «borrado de una vez» (filas seguidas con ≤ 1 s entre ellas, de cualquier tabla: p. ej. un mesociclo con sus series), y «Restaurar» las desmarca
+// con cambiar() (se sincroniza como cualquier cambio), con Deshacer. Sin Supabase ni borrado físico (la limpieza automática es la parte 4.14, grupo 4).
+// No incluye: entradas quitadas de una lista (no son filas propias), el texto del día ni los ciclos Bilbo internos. Ejercicios: solo los propios.
+const PAPELERA_DIAS = 30, PAPELERA_TABLAS = ["series", "ejercicios", "plantillas", "listas", "mesociclos", "molestias", "carreras"];
+function gruposPapelera() {
+  const desde = Date.now() - PAPELERA_DIAS * 864e5, filas = [];
+  PAPELERA_TABLAS.forEach(t => Object.values(db[t] || {}).forEach(f => {
+    if (!f || !f.borrado) return;
+    const ts = Date.parse(f.actualizado);
+    if (!(ts >= desde)) return;
+    if (t === "ejercicios" && f.user_id && sesion && f.user_id !== sesion.user_id) return;   // solo ejercicios propios
+    filas.push({ t, f, ts });
+  }));
+  filas.sort((a, b) => b.ts - a.ts);
+  const grupos = [];
+  filas.forEach(x => { const g = grupos[grupos.length - 1]; if (g && g.ultimo - x.ts <= 1000) { g.filas.push(x); g.ultimo = x.ts; } else grupos.push({ ts: x.ts, ultimo: x.ts, filas: [x] }); });
+  return grupos;
+}
+function describirGrupoPapelera(g) {
+  const por = {}; g.filas.forEach(x => (por[x.t] = por[x.t] || []).push(x.f));
+  const partes = [], detalle = [];
+  const nom = (arr, campo, uno, varios) => { if (arr) partes.push(arr.length === 1 ? uno + " «" + (arr[0][campo] || "sin nombre") + "»" : arr.length + " " + varios); };
+  nom(por.mesociclos, "nombre", "Mesociclo", "mesociclos");
+  nom(por.listas, "nombre", "Lista", "listas");
+  if (por.plantillas) { const cal = por.plantillas.every(esPlantillaCalentamiento); nom(por.plantillas, "nombre", cal ? "Calentamiento" : "Plantilla", cal ? "calentamientos" : "plantillas"); }
+  nom(por.ejercicios, "nombre", "Ejercicio", "ejercicios");
+  nom(por.carreras, "nombre", "Carrera", "carreras");
+  nom(por.molestias, "zona", "Molestia", "molestias");
+  if (por.series) {
+    const s = por.series, ejs = [...new Set(s.map(x => nombreEj(x.ejercicio_id)).filter(Boolean))];
+    const fechas = [...new Set(s.map(x => x.fecha).filter(Boolean))].sort(), grs = [...new Set(s.map(x => x.grupo || "").filter(Boolean))];
+    partes.push(s.length + (s.length === 1 ? " serie" : " series"));
+    if (ejs.length) detalle.push(ejs.slice(0, 3).join(", ") + (ejs.length > 3 ? "…" : ""));
+    if (fechas.length) detalle.push((fechas.length === 1 ? fechaCorta(fechas[0]) : fechaCorta(fechas[0]) + " – " + fechaCorta(fechas[fechas.length - 1])) + (grs.length === 1 ? " · " + grs[0] : ""));
+  }
+  return { titulo: partes.join(" + "), detalle: detalle.join(" · ") };
+}
+function restaurarGrupoPapelera(g) {
+  // Las series de un ejercicio propio borrado no se verían: se restaura también ese ejercicio (y se dice)
+  const extra = [];
+  g.filas.filter(x => x.t === "series").forEach(x => {
+    const e = db.ejercicios[x.f.ejercicio_id];
+    if (e && e.borrado && (!e.user_id || !sesion || e.user_id === sesion.user_id) && !g.filas.some(y => y.t === "ejercicios" && y.f.id === e.id) && !extra.some(y => y.f.id === e.id)) extra.push({ t: "ejercicios", f: e });
+  });
+  const deshacer = [];
+  g.filas.concat(extra).forEach(({ t, f }) => {
+    const k = f[TABLAS[t].clave], act = db[t][k];
+    if (!act || !act.borrado) return;   // ya restaurado (o cambiado en otro dispositivo): no se toca
+    deshacer.push([t, { ...act }]);
+    const c = { ...act, borrado: false }; delete c.sucio; cambiar(t, c, true);
+  });
+  if (!deshacer.length) { pintarPapelera(); setEstado("Eso ya estaba restaurado"); return; }
+  persistir(); pintarTodo(); if (ent) pintarEntreno();
+  pintarPapelera();
+  const d = describirGrupoPapelera(g);
+  avisoDeshacer("Restaurado: " + d.titulo + (extra.length ? (extra.length === 1 ? " (y su ejercicio)" : " (y sus ejercicios)") : ""), deshacer.concat([["fn", pintarPapelera]]));
+}
+function pintarPapelera() {
+  const cont = $("listaPapelera");
+  if (!cont) return;
+  cont.textContent = "";
+  const gs = gruposPapelera();
+  if (!gs.length) { const p = document.createElement("p"); p.className = "vacio-lista"; p.textContent = "No hay nada borrado en los últimos " + PAPELERA_DIAS + " días."; cont.appendChild(p); return; }
+  gs.slice(0, 200).forEach(g => {
+    const d = describirGrupoPapelera(g);
+    const fila = document.createElement("div"); fila.className = "pap-fila";
+    const txt = document.createElement("div"); txt.className = "pap-txt";
+    const t1 = document.createElement("b"); t1.textContent = d.titulo; txt.appendChild(t1);
+    if (d.detalle) { const t2 = document.createElement("span"); t2.className = "pap-det"; t2.textContent = d.detalle; txt.appendChild(t2); }
+    const t3 = document.createElement("span"); t3.className = "pap-cuando";
+    t3.textContent = "Borrado el " + new Date(g.ts).toLocaleString("es-ES", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    txt.appendChild(t3);
+    const b = document.createElement("button"); b.type = "button"; b.className = "nav-btn pap-rest"; b.textContent = "Restaurar";
+    b.setAttribute("aria-label", "Restaurar " + d.titulo);
+    b.addEventListener("click", () => restaurarGrupoPapelera(g));
+    fila.append(txt, b); cont.appendChild(fila);
+  });
+}
+$("papeleraBtn").addEventListener("click", () => { pintarPapelera(); $("dlgPapelera").showModal(); });
 function celebrar() {
   if (navigator.vibrate) navigator.vibrate(40);
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -12618,7 +12699,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v334" + (BETA ? " beta" : "");
+const VERSION_APP = "v335" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";
@@ -13475,7 +13556,7 @@ document.querySelectorAll("#vistaPlan > .plan-sec[data-sec]").forEach(sec => {
 const GRUPOS_PLAN = {
   crear: ["importar", "ia", "compartido"],
   entrenos: ["plantillas", "mesociclos", "rutinas"],
-  cuenta: ["copia", "ajustes", "ayuda", "sugerencias", "usuarios"]
+  cuenta: ["copia", "ajustes", "ayuda", "papelera", "sugerencias", "usuarios"]   // v387: + papelera (MEJ-PAPELERA-001)
 };
 function aplicarGrupoPlan() {
   const grupo = leer("plan-grupo-v1") || "crear", secciones = GRUPOS_PLAN[grupo] || GRUPOS_PLAN.crear;

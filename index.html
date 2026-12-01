@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v334">
+<link rel="stylesheet" href="estilos.css?v=v335">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -211,6 +211,11 @@
       <h3>Instrucciones de uso</h3>
       <p class="vacio-lista">Consulta cómo usar la semana, los ejercicios, los entrenamientos y las marcas.</p>
       <button type="button" class="nav-btn ayuda-btn ayuda-ajustes-btn" id="ayudaBtn" aria-label="Instrucciones de uso" title="Abrir instrucciones completas">Abrir instrucciones completas</button>
+    </section>
+    <section class="plan-sec" data-sec="papelera">
+      <h3>Papelera</h3>
+      <p class="vacio-lista">Lo que has borrado en los últimos 30 días (series, entrenos, plantillas, listas, mesociclos…). Puedes restaurarlo.</p>
+      <button type="button" class="nav-btn" id="papeleraBtn">Abrir la papelera</button>
     </section>
     <section class="plan-sec" data-sec="sugerencias" id="bloqueSug" hidden>
       <div class="sec-cab"><h3 id="sugTit">Sugerencias</h3><button type="button" class="nav-btn" id="sugRecargar">Actualizar</button></div>
@@ -717,6 +722,9 @@
       <p>Cambia de semana con las flechas ‹ ›; <b>Hoy</b> te devuelve a la semana actual. El anillo de cada día muestra cuántas series llevas hechas de las planificadas.</p>
       <p><b>Ver y Editar.</b> La Semana se abre en modo <b>Ver</b>: ves el plan limpio, sin menús ⋯ ni botones de añadir, y puedes plegar, cambiar de día, empezar el entreno y marcar series como hechas. Para cambiar el plan, pulsa <b>✎ Editar</b> en la cabecera del día (aparecen ⋯, «+ Añadir», «Reordenar» y el texto del día se puede escribir); al terminar, pulsa <b>Listo</b>. La app recuerda en este dispositivo el último modo que usaste.</p>
     </details>
+    <details><summary>Papelera</summary>
+      <p>En <b>Ajustes → Papelera</b> ves lo que has borrado en los últimos 30 días (series, ejercicios propios, plantillas, calentamientos, listas, mesociclos, molestias y carreras), agrupado por lo que se borró de una vez. <b>Restaurar</b> lo devuelve a su sitio; si te equivocas, pulsa <b>Deshacer</b>. Si restauras series de un ejercicio que también borraste, se restaura el ejercicio. No incluye los entrenos quitados de una lista ni el texto del día.</p>
+    </details>
     <details><summary>Tu cuenta y tu contraseña</summary>
       <p><b>Cambiar la contraseña:</b> abajo del todo, junto a «Cerrar sesión», pulsa <b>Cambiar contraseña</b>, escríbela dos veces y guarda. En tus otros dispositivos sigues con la sesión abierta.</p>
       <p><b>Si la has olvidado:</b> en la pantalla de entrada escribe tu email y pulsa <b>¿Has olvidado tu contraseña?</b>. Te llegará un correo (mira también en spam) con un enlace: ábrelo en el móvil o el ordenador donde quieras entrar, y la app te pedirá la contraseña nueva. El enlace caduca al cabo de un rato y solo sirve una vez.</p>
@@ -1028,6 +1036,16 @@
   </div>
 </dialog>
 
+<dialog id="dlgPapelera" aria-label="Papelera">
+  <form method="dialog" class="d-cab">
+    <h3 class="d-tit">Papelera</h3>
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+  </form>
+  <div class="d-cuerpo">
+    <p class="menu-det nota">Lo borrado en los últimos 30 días, agrupado por lo que se borró de una vez. «Restaurar» lo devuelve a su sitio (también en tus otros dispositivos al sincronizar).</p>
+    <div id="listaPapelera"></div>
+  </div>
+</dialog>
 <dialog id="dlgSug" aria-label="Enviar sugerencia">
   <form method="dialog" class="d-cab">
     <h3 class="d-tit">Enviar sugerencia</h3>
@@ -1112,6 +1130,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v334"></script>
+<script src="app.js?v=v335"></script>
 </body>
 </html>

@@ -3267,3 +3267,49 @@ html:has(#toast:not([hidden])) .ayuda-flota { display: none !important; }
 #vistaSemana .dia-cuerpo-in > .add-fila.add-dia-general > .add-unico {
   flex: 1 1 auto; width: 100%; color: var(--muted-txt); background: transparent; border: 1px dashed color-mix(in srgb, var(--muted-txt) 55%, var(--line)); font-weight: 600;
 }
+
+/* v385 · INC-LISTAS-002: en el móvil, el resumen de la lista («· 5 · 1 mesociclo · 3 bloques») pasa a su propia línea bajo el título, para que el título use todo el ancho
+   (antes se partía palabra por palabra en 3 líneas). Flecha en la primera fila; ⋯, asa y Reordenar no cambian. En PC sigue igual (título y resumen en la misma línea) */
+@media (max-width: 760px) {
+  .lista-cab .sec-toggle { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 0; align-items: center; }
+  .lista-cab .sec-toggle > .flecha-dia { grid-column: 1; grid-row: 1; }
+  .lista-cab .sec-toggle > h3 { grid-column: 2; grid-row: 1; min-width: 0; }
+  .lista-cab .sec-toggle > .sec-n { grid-column: 2; grid-row: 2; white-space: normal; }
+}
+
+/* v385 · INC-UI-009: ventanas de texto y de nombre con el teclado del móvil abierto: arriba del área visible (visualViewport), con su altura; la ayuda se oculta mientras tanto */
+dialog.dlg-teclado[open] { position: fixed; top: calc(var(--vv-top, 0px) + 8px); bottom: auto; left: 0; right: 0; margin: 0 auto; max-height: calc(var(--vv-alto, 100dvh) - 16px); overflow-y: auto; }
+dialog.dlg-teclado .menu-det { display: none; }
+
+/* v385 · MEJ-SEM-008 fase 1: modo «Ver / Editar» de la Semana. «✎ Editar» / «Listo» en una segunda fila de la cabecera del día, junto a «Reordenar» (si está) */
+#vistaSemana .dia > .dia-cab > .dia-salto { flex: 1 0 100%; height: 0; }
+#vistaSemana .dia > .dia-cab > .modo-semana { flex: 0 0 auto; margin: 0 0 2px 8px; min-height: 40px; }
+#vistaSemana .dia > .dia-cab > .orden-barra { flex: 1 1 auto; }
+#vistaSemana .dia.plegado > .dia-cab > .modo-semana, #vistaSemana .dia.plegado > .dia-cab > .dia-salto { display: none; }
+.modo-semana[aria-pressed="true"] { color: var(--accent-txt); border-color: var(--accent); background: var(--accent-soft); }
+@media (max-width: 760px) { #vistaSemana .dia > .dia-cab > .modo-semana { min-height: 44px; min-width: 44px; } }
+/* En Ver se ocultan los controles de planificar; plegar, «Empezar», marcar/desmarcar y la fila fija «Entreno › Parte» siguen */
+#vistaSemana.semana-ver .dia .menu-btn,
+#vistaSemana.semana-ver .dia .add-fila,
+#vistaSemana.semana-ver .dia .orden-barra,
+#vistaSemana.semana-ver .dia .asa,
+#vistaSemana.semana-ver .dia .borrar,
+#vistaSemana.semana-ver .dia .quitar,
+#vistaSemana.semana-ver .dia .mas-serie,
+#vistaSemana.semana-ver .dia .mas-nota,
+#vistaSemana.semana-ver .dia .negrita,
+#vistaSemana.semana-ver .dia .calent-sug,
+#vistaSemana.semana-ver .dia .bv-add,
+#vistaSemana.semana-ver .dia .bloques form { display: none !important; }
+#vistaSemana.semana-ver .dia .ej-nombre, #vistaSemana.semana-ver .dia .sv, #vistaSemana.semana-ver .dia .ej-nota { cursor: default; }
+
+/* v386 · MEJ-SEM-008: «✎ Editar» / «Listo» junto al nombre y la fecha del día, en la primera fila de la cabecera (sustituye la segunda fila de v385).
+   El título ya no se estira: el botón va pegado a la fecha y el anillo y ⋯ se van a la derecha. «Reordenar» vuelve a su propia fila (solo se ve en Editar).
+   En pantallas estrechas (< 360 px) solo se ve el lápiz; el nombre accesible lo da aria-label. */
+#vistaSemana .dia > .dia-cab > .dia-abrir { flex: 0 1 auto; }
+#vistaSemana .dia > .dia-cab > .modo-semana { flex: 0 0 auto; margin: 3px auto 3px 2px; min-height: 40px; padding: 4px 10px; font-size: 13px; white-space: nowrap; }
+#vistaSemana .dia > .dia-cab > .modo-semana .ms-txt { margin-left: 4px; }
+#vistaSemana .dia > .dia-cab > .orden-barra { flex: 1 0 100%; }
+#vistaSemana .dia > .dia-cab > .dia-abrir ~ .anillo { margin-left: 0; }
+@media (max-width: 760px) { #vistaSemana .dia > .dia-cab > .modo-semana { min-height: 44px; min-width: 44px; } }
+@media (max-width: 359px) { #vistaSemana .dia > .dia-cab > .modo-semana .ms-txt { display: none; } #vistaSemana .dia > .dia-cab > .modo-semana { padding: 4px 8px; } }

@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v388">
+<link rel="stylesheet" href="estilos.css?v=v389">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -705,6 +705,16 @@
   </div>
 </dialog>
 
+<dialog id="dlgVideo" aria-label="Vídeo de ayuda">
+  <form method="dialog" class="d-cab">
+    <h3 class="d-tit" id="videoTit">Vídeo de ayuda</h3>
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+  </form>
+  <div class="d-cuerpo video-cuerpo">
+    <video id="videoAyuda" controls playsinline preload="none"></video>
+    <p class="video-error" id="videoError" role="status" hidden>No se ha podido cargar el vídeo. Comprueba la conexión e inténtalo de nuevo.</p>
+  </div>
+</dialog>
 <dialog id="dlgAyuda" aria-label="Instrucciones de uso">
   <form method="dialog" class="d-cab">
     <h3 class="d-tit">Instrucciones de uso</h3>
@@ -715,7 +725,17 @@
     <p class="ayuda-sin" id="ayudaSin" role="status" hidden>No hay temas que coincidan.</p>
     <p>Toca cada apartado para verlo. Puedes volver aquí cuando quieras desde <b>Ajustes → Instrucciones de uso</b>. ¿Echas algo en falta o algo no va bien? Envíanos una sugerencia:</p>
     <button type="button" class="nav-btn sug-btn" id="sugAyuda">💬 Enviar una sugerencia o avisar de un fallo</button>
+    <details class="ayuda-videos"><summary>Vídeos cortos</summary>
+      <p>Vídeos de menos de un minuto, con voz y subtítulos, que enseñan las tareas principales. Se descargan solo al pulsarlos (necesitan conexión).</p>
+      <button type="button" class="ayuda-video" data-video="entrenar">▶ Entrenar y marcar series <span>26 s</span></button>
+      <button type="button" class="ayuda-video" data-video="semana">▶ Planificar la semana <span>29 s</span></button>
+      <button type="button" class="ayuda-video" data-video="superseries">▶ Crear una superserie <span>29 s</span></button>
+      <button type="button" class="ayuda-video" data-video="rm">▶ Series al % del RM <span>33 s</span></button>
+      <button type="button" class="ayuda-video" data-video="listas">▶ Listas y plantillas <span>33 s</span></button>
+      <button type="button" class="ayuda-video" data-video="marcas">▶ Récords y marcas <span>25 s</span></button>
+    </details>
     <details><summary>La semana y el texto del día</summary>
+      <p><button type="button" class="ayuda-video ayuda-video-tema" data-video="semana">▶ Ver vídeo: planificar la semana <span>29 s</span></button></p>
       <p>En el móvil, las secciones están abajo: <b>Semana</b>, <b>Ejercicios</b>, <b>Entrenos</b>, <b>Marcas</b> y <b>Ajustes</b>. En el ordenador van arriba, centradas. En pantallas grandes todo se amplía un poco para aprovechar el ancho; en <b>Ajustes → Tamaño en el ordenador</b> eliges otro tamaño si lo prefieres.</p>
       <p>La <b>Semana</b> muestra una <b>tira con los días</b> de la semana y, debajo, solo el día elegido. Cada día de la tira lleva un punto (verde si todas sus series están hechas, gris si hay series pendientes, sin punto si no hay ninguna) y, debajo, la primera línea de lo que hayas escrito en su espacio de texto. Cambia de día tocando la tira o <b>deslizando a los lados</b>.</p>
             <p>Cada día tiene un espacio para escribir lo que quieras. Se guarda solo. Mientras escribes aparece el botón <b>N</b> de negrita.</p>
@@ -746,6 +766,7 @@
       <p>En <b>Ajustes → Distancias en</b> eliges metros, kilómetros o automático (metros y, desde 3 km, kilómetros). Cambia cómo se ven y en qué unidad escribes los campos de distancia; los botones − y + suben 100 m (o 0,1 km). En cualquier campo puedes escribir la unidad: «5 km», «5,2km» o «400 m».</p>
     </details>
     <details><summary>Añadir ejercicios y series</summary>
+      <p><button type="button" class="ayuda-video ayuda-video-tema" data-video="rm">▶ Ver vídeo: series al % del RM <span>33 s</span></button></p>
       <p>Pulsa <b>+ Ejercicio</b> en un día, busca el ejercicio o escribe uno nuevo. Arriba puedes filtrar por Fuerza, Carrera, Natación o Movilidad.</p>
       <p><b>Progreso por peso, reps o tiempo, y por lado:</b> en la ficha de cada ejercicio eliges si se hace <b>por lado</b> (todas sus series lo llevan) y, en fuerza, cómo se mide: Peso (1RM), Reps máx. o Isométrico (tiempo): en los isométricos el selector solo ofrece Tiempo y Máx. tiempo. Por defecto lo deduce del nombre («lastradas» → peso; dominadas, fondos → reps; plancha, false grip → tiempo). En los de peso corporal no sale la casilla de kg; para el lastre usa el ejercicio «… lastradas».</p>
       <p><b>Cómo se mide (fuerza):</b> debajo de la fila de series, el botón <b>Reps ▾</b> deja elegir <b>Reps</b>, <b>⏱ Tiempo</b> (isométricos: «45» = 45 s, también «1,30»), <b>Máx. reps</b> o <b>Máx. tiempo</b> (la serie queda «máx» sin número). Al hacer una serie «máx», tócala (o usa el modo entreno) y apunta las repeticiones o los segundos que salieron. En texto: «3xmáx» o «3xmáx tiempo». Marca <b>Por lado</b> si se hace a cada lado («30 s por lado»).</p>
@@ -781,12 +802,14 @@
       <p>¿Marcaste una serie por error? Toca su número (o el ✓ en las superseries), o tócala y elige <b>↺ Marcar como pendiente</b>. Vuelve a planificada y deja de contar para récords, volumen y marcas. En el modo entreno tienes el mismo botón (vuelve con <b>‹ Anterior</b> si ya pasaste a la siguiente).</p>
     </details>
     <details><summary>Modo entreno</summary>
+      <p><button type="button" class="ayuda-video ayuda-video-tema" data-video="entrenar">▶ Ver vídeo: entrenar y marcar series <span>26 s</span></button></p>
       <p>En el día de hoy (o en un día abierto) pulsa <b>Empezar entreno</b>: verás en grande cada serie, con los discos que van por lado y el ritmo objetivo en carrera.</p>
       <p>Ajusta lo que hiciste y pulsa <b>Hecha</b>: pasa a la siguiente (respetando las superseries ronda a ronda) y empieza la cuenta atrás del descanso, que puedes saltar o alargar. Al acabar suena y vibra si el móvil lo permite.</p>
       <p>En carrera, el campo de tiempo muestra como ejemplo el objetivo de esa serie; escribe tu tiempo real (3:52 o 3,52).</p>
       <p>El temporizador solo existe dentro de este modo; fuera de él nunca salta nada.</p>
     </details>
     <details><summary>Superseries ×N</summary>
+      <p><button type="button" class="ayuda-video ayuda-video-tema" data-video="superseries">▶ Ver vídeo: crear una superserie <span>29 s</span></button></p>
       <p><b>+ Superserie</b> crea uno o varios tramos que se repiten, por ejemplo 1000 m + recuperación 300 m ×4, o Press banca + Remo ×4. Se muestran ronda a ronda.</p>
       <p><b>Descripción:</b> «+ Descripción», debajo de las casillas del ejercicio o en su ⋯ (y en el ⋯ de una superserie), guarda indicaciones como el tempo, la banda, el EEP/RIR o pausas. Sale debajo del ejercicio (tócala para cambiarla o quitarla) y en el modo entreno. En texto: «nota: …» al final de la línea del ejercicio.</p>
       <p><b>Cada ejercicio de una superserie</b> tiene su ⋯ en la primera ronda: ver su ficha, su descripción o quitarlo de la superserie.</p>
@@ -801,6 +824,7 @@
       <p>En una sesión puedes usar <b>Subir</b> y <b>Bajar</b> de su menú ⋯; con teclado, las flechas sobre el asa ≡ mueven ejercicios y superseries. Para pasar algo a otro entreno del día, usa su ⋯ → «Mover a otro entreno del día». Durante 5 segundos aparece <b>Deshacer</b>. El nuevo orden se usa también en el modo entreno y al guardar como plantilla.</p>
     </details>
     <details><summary>Listas de entrenos</summary>
+      <p><button type="button" class="ayuda-video ayuda-video-tema" data-video="listas">▶ Ver vídeo: listas y plantillas <span>33 s</span></button></p>
       <p>En la pestaña <b>Listas</b> guardas tus entrenamientos agrupados: por ejemplo una lista «Fuerza 3 días» con Torso, Pierna y Full body. Crea una con <b>+ Nueva lista</b>.</p>
       <p><b>Meter entrenamientos:</b> desde el ⋯ de un día o de un entreno, «Guardar en una lista de entrenos…» (eliges la lista y le pones nombre), o dentro de la lista, «+ Añadir entreno» para elegir una de tus plantillas. Un entrenamiento puede estar en varias listas.</p>
       <p><b>Usarlos:</b> toca el nombre para ver sus ejercicios; <b>+ Día</b> lo pone en el día que elijas (con ‹ › cambias de semana). Ordénalos con el asa ≡. Con <b>+ Bloque</b> creas cajas (semanas, fases…) con sus entrenamientos dentro, como un mesociclo: se pliegan tocando su nombre, se mueven enteras con su ≡ y se pueden duplicar desde su ⋯; un entrenamiento puede repetirse en varias semanas («Repetir debajo» o «Duplicar» la semana). También desde un día: <b>+ Entreno</b> → «Desde la lista…». La lista marca cuál toca <b>siguiente</b> y avanza sola cada vez que pones uno; en su ⋯ puedes elegir otro como siguiente o quitarlo de la lista (sigue en tus plantillas).</p>
@@ -850,6 +874,7 @@
       <p>Si una carrera ya está en tu calendario, la app lo detecta y no la duplica. Los rodajes con vuelta automática cada km se guardan como una sola serie.</p>
     </details>
     <details><summary>Marcas y ritmos recomendados</summary>
+      <p><button type="button" class="ayuda-video ayuda-video-tema" data-video="marcas">▶ Ver vídeo: récords y marcas <span>25 s</span></button></p>
       <p>La pestaña <b>Marcas</b> tiene tres apartados desplegables. <b>Fuerza:</b> el récord y el 1RM estimado de cada ejercicio, separados en pierna, torso, brazos y core según las zonas que trabaja (las de su ficha); toca uno para ver su gráfica e historial. <b>Carrera:</b> «Mis carreras» (tus competiciones: «+ Carrera» o, desde el día, ⋯ del ejercicio → «Marcar como carrera»; por distancia con tu PB ★, evolución y lo que la app preveía antes de cada una; las futuras salen como objetivo con cuenta atrás y «Preparar con IA»; cuentan como tus marcas reales y pesan un 50 % más en la forma), tu forma (VDOT), tus marcas previstas en 250 m, 1 km, 2 km, 5 km, 10 km, media y maratón (según tu forma y por Riegel, con su ritmo y tu marca real al lado para comparar), tus ritmos de entrenamiento, tus pulsaciones y tus mejores marcas. <b>Piscina:</b> tus mejores marcas en 50, 100, 200, 400, 800 y 1500 m y su evolución.</p>
       <p>Las series de carrera planificadas muestran un objetivo que se ajusta según cómo te van saliendo. Si tus últimos días tienen esfuerzo alto, el objetivo se suaviza un poco. Son estimaciones orientativas.</p>
     </details>
@@ -1130,6 +1155,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v388"></script>
+<script src="app.js?v=v389"></script>
 </body>
 </html>

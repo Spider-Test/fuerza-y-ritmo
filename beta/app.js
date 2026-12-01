@@ -12753,7 +12753,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v388" + (BETA ? " beta" : "");
+const VERSION_APP = "v389" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";
@@ -13893,6 +13893,33 @@ pintarAvisoNovedades();
 $("ayudaBtn").addEventListener("click", abrirAyuda);
 // v372 (MEJ-UI-020 L7): acceso «?» a la misma Ayuda desde cualquier pestaña (en PC, en la cabecera; en móvil, flotando sobre la barra inferior).
 ["ayudaCab", "ayudaFlota"].forEach(id => $(id).addEventListener("click", abrirAyuda));
+// v389 (MEJ-VIDEO-001): vídeos cortos de la Ayuda. Están en tutorial/, fuera de la caché del service worker (sw.js no los intercepta),
+// y solo se descargan al pulsar uno. Al cerrar la ventana se para el vídeo y se suelta la descarga.
+(() => {
+  const dlg = $("dlgVideo"), vid = $("videoAyuda"), err = $("videoError");
+  const TIT = { entrenar: "Entrenar y marcar series", semana: "Planificar la semana", superseries: "Crear una superserie", rm: "Series al % del RM", listas: "Listas y plantillas", marcas: "Récords y marcas" };
+  const quitarPistas = () => vid.querySelectorAll("track").forEach(t => t.remove());
+  function abrir(id) {
+    if (!TIT[id]) return;
+    $("videoTit").textContent = TIT[id];
+    err.hidden = true; vid.hidden = false;
+    quitarPistas();
+    const tr = document.createElement("track");
+    Object.assign(tr, { kind: "subtitles", srclang: "es", label: "Español", src: "tutorial/" + id + ".vtt", default: true });
+    vid.appendChild(tr);
+    const ver = () => { if (tr.track) tr.track.mode = "showing"; };   // Safari (iPhone) no activa solo una pista añadida por código, aunque lleve «default»
+    ver(); tr.addEventListener("load", ver);
+    vid.poster = "tutorial/" + id + ".jpg";
+    vid.src = "tutorial/" + id + ".mp4";
+    if (!dlg.open) dlg.showModal();
+    const p = vid.play();
+    if (p && p.catch) p.catch(() => {});   // si el navegador no deja empezar solo, queda el botón ▶ del propio vídeo
+  }
+  function soltar() { vid.pause(); vid.removeAttribute("src"); vid.removeAttribute("poster"); quitarPistas(); vid.load(); }
+  vid.addEventListener("error", () => { if (!vid.getAttribute("src")) return; err.hidden = false; vid.hidden = true; });
+  dlg.addEventListener("close", soltar);
+  $("dlgAyuda").addEventListener("click", ev => { const b = ev.target.closest(".ayuda-video"); if (b) abrir(b.dataset.video); });
+})();
 $("dlgAyuda").querySelectorAll("details").forEach(d => d.addEventListener("toggle", () => { if (d.dataset.ayudaAuto) { delete d.dataset.ayudaAuto; return; } if (d.open) verAlAbrir(d); }));
 // v383 (MEJ-UI-020 L7, F-05): buscador de la Ayuda. Filtra los temas que ya existen (título y contenido, sin distinguir mayúsculas ni tildes; todas las palabras escritas);
 // abre los que coinciden y oculta los demás. Al vaciar el campo o cerrar la Ayuda, todo vuelve a como estaba antes de buscar. No duplica textos.

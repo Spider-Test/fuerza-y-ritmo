@@ -1945,6 +1945,38 @@ function pedirNombre(titulo, valor, ayuda) {
   });
 }
 
+// v385 (INC-UI-009): las ventanas de texto y de nombre (dlgTexto / dlgNombre) caben en la parte visible cuando el teclado del móvil la reduce.
+// Si la ventana centrada se sale del área visible (visualViewport), se coloca arriba de esa área con la altura disponible (y se oculta la ayuda),
+// para que el título, la caja de texto y Guardar/Cancelar se vean mientras se escribe. Si cabe, queda como siempre. Con zoom (escala > 1) no se toca.
+// Independiente del controlador del editor de Semana (INC-EDITOR-001) y del zoom: no los usa ni los cambia.
+(() => {
+  const vv = window.visualViewport;
+  if (!vv) return;
+  const ids = ["dlgTexto", "dlgNombre"];
+  const limpiar = d => { d.classList.remove("dlg-teclado"); d.style.removeProperty("--vv-top"); d.style.removeProperty("--vv-alto"); };
+  const ajustar = d => {
+    if (!d || !d.open) return;
+    limpiar(d);
+    if (vv.scale > 1.02) return;
+    const r = d.getBoundingClientRect(), arriba = vv.offsetTop, abajo = arriba + vv.height;
+    if (r.top >= arriba - 1 && r.bottom <= abajo + 1) return;
+    d.style.setProperty("--vv-top", Math.max(0, arriba) + "px");
+    d.style.setProperty("--vv-alto", vv.height + "px");
+    d.classList.add("dlg-teclado");
+  };
+  const pedir = () => requestAnimationFrame(() => ids.forEach(id => ajustar($(id))));
+  vv.addEventListener("resize", pedir, { passive: true });
+  vv.addEventListener("scroll", pedir, { passive: true });
+  window.addEventListener("resize", pedir, { passive: true });
+  ids.forEach(id => {
+    const d = $(id);
+    if (!d) return;
+    d.addEventListener("focusin", () => { pedir(); setTimeout(pedir, 350); });
+    d.addEventListener("close", () => limpiar(d));
+    new MutationObserver(() => { if (d.open) pedir(); }).observe(d, { attributes: true, attributeFilter: ["open"] });
+  });
+})();
+
 // Modo efímero de reordenación: un solo día o una sola lista, sin guardarlo ni sincronizarlo.
 let zonaReordenar = null, arrastreOrden = null, actualizandoOrden = false;
 // v344 (MEJ-LISTAS-005): el asa que mueve una lista ENTERA (clase asa-listas, dentro de la cabecera de la lista) pertenece a la zona «listas» (el conjunto), no a la zona de esa lista
@@ -2066,6 +2098,51 @@ const ctxFijo = (() => {
   return { pedir };
 })();
 
+// v385 (MEJ-SEM-008 fase 1): modo «Ver / Editar» de la Semana. Solo presentación: mismos datos y mismas funciones.
+// En Ver (por defecto) se ocultan los controles de planificar (⋯, «+ Añadir», «Reordenar», asas, ✕, «+ Serie», formularios, sugerencias) y la caja de texto
+// del día queda de solo lectura; se pueden plegar, cambiar de día o semana, empezar el entreno y marcar o desmarcar series hechas (registrar, no planificar).
+// En Editar todo es como en beta384. El último modo se recuerda en este dispositivo (leer/escribir ya protegen el almacenamiento; si falla, Ver).
+// Si hay una serie editándose (borrador de INC-SEM-010 o un campo de serie con el foco), no se pasa a Ver: se avisa y se conserva la edición.
+let modoEditar = leer("semana-modo-v1") === "editar";
+const BLOQUEO_VER = ".sv, .ej-nombre, .ej-nota, .borrar, .quitar, .mas-serie, .mas-nota, .cs-si, .cs-no, .bv-add, .menu-btn, .add-unico, .add-en-grupo, .add-ej, .asa, .negrita, .modo-orden";
+function edicionEnCurso() {
+  if (Object.keys(borradores).length) return true;
+  const a = document.activeElement;
+  return !!(a && a.closest && a.closest("#vistaSemana .bloques") && a.matches("input, textarea, select"));
+}
+function aplicarModoSemana() {
+  const vista = $("vistaSemana");
+  if (vista) vista.classList.toggle("semana-ver", !modoEditar);
+  dias.forEach(d => {
+    d.ed.contentEditable = modoEditar ? "true" : "false";
+    d.ed.setAttribute("aria-readonly", String(!modoEditar));
+    if (!modoEditar && document.activeElement === d.ed) d.ed.blur();
+    const b = d.col.querySelector(".modo-semana");
+    if (b) {
+      b.textContent = modoEditar ? "Listo" : "✎ Editar";
+      b.setAttribute("aria-pressed", String(modoEditar));
+      b.setAttribute("aria-label", modoEditar ? "Terminar de editar el plan y volver a Ver" : "Editar el plan del día");
+    }
+  });
+  actualizarModoOrden();
+}
+function cambiarModoSemana() {
+  if (modoEditar && edicionEnCurso()) { setEstado("Guarda o cancela la serie que estás editando antes de pasar a Ver"); return; }
+  if (modoEditar && zonaReordenar) terminarModoOrden();
+  modoEditar = !modoEditar;
+  escribir("semana-modo-v1", modoEditar ? "editar" : "ver");
+  aplicarModoSemana();
+  setEstado(modoEditar ? "Modo Editar: ya puedes cambiar el plan" : "Modo Ver");
+}
+// Red de seguridad del modo Ver: aunque un control de planificar quedara a la vista (o se pulse por programa, p. ej. el círculo de una serie que pide datos), no hace nada
+document.addEventListener("click", e => {
+  if (modoEditar) return;
+  const t = e.target && e.target.closest ? e.target.closest(BLOQUEO_VER) : null;
+  if (!t || !t.closest("#vistaSemana") || t.closest("dialog")) return;
+  e.stopPropagation(); e.preventDefault();
+  setEstado(!e.isTrusted && t.matches(".sv") ? "Esta serie necesita apuntar lo que salió: usa «Empezar entreno» o pulsa «Editar»" : "Estás en modo Ver: pulsa «Editar» para cambiar el plan");
+}, true);
+
 // ---------- Semana ----------
 const dias = DIAS.map((_, i) => {
   const col = document.createElement("section");
@@ -2099,6 +2176,13 @@ const dias = DIAS.map((_, i) => {
   dia.resumenEl.addEventListener("click", () => plegarDia(dia));
   col.querySelector(".dia-max").addEventListener("click", () => abrirDia(dia.id));
   instalarControlOrden(col, col.querySelector(".dia-cab"), NOMBRES[i]);
+  { // v385 (MEJ-SEM-008): «✎ Editar» / «Listo», en la fila de «Reordenar» pero independiente de ella (se ve también en un día vacío)
+    const cab = col.querySelector(".dia-cab"), barra = cab.querySelector(":scope > .orden-barra");
+    const salto = document.createElement("span"); salto.className = "dia-salto"; salto.setAttribute("aria-hidden", "true");
+    const bm = document.createElement("button"); bm.type = "button"; bm.className = "nav-btn modo-semana";
+    bm.addEventListener("click", cambiarModoSemana);
+    cab.insertBefore(salto, barra); cab.insertBefore(bm, barra);
+  }
   dia.empezarEl.addEventListener("click", () => empezarEntreno(dia));
   ed.addEventListener("focus", () => col.classList.add("escribiendo"));
   ed.addEventListener("blur", () => col.classList.remove("escribiendo"));
@@ -2112,6 +2196,7 @@ const dias = DIAS.map((_, i) => {
   plegarAdd(col.querySelector(".dia-cuerpo-in > .add-fila"), true);
   return dia;
 });
+aplicarModoSemana();   // v385 (MEJ-SEM-008): modo guardado (por defecto, Ver)
 
 // Resumen derivado en la pista de la descripción: nunca forma parte del HTML editable ni de la nota guardada.
 function pintarResumenDescripcion(dia) {
@@ -5110,7 +5195,7 @@ function bloque(dia, id, series, grupo, parte, copia) {
     if (prs.has(s.id)) { const p = document.createElement("span"); p.className = "pr"; p.textContent = "PR"; p.title = "Récord personal"; li.querySelector(".sv").after(p); }
     li.querySelector(".borrar").addEventListener("click", () => borrarSerie(s));
     li.dataset.sid = s.id;
-    mantenerPulsado(li, () => { if (!selSeries) empezarSelSeries(dia, s.id); });   // mantener pulsada una serie: elegir varias para agruparlas
+    mantenerPulsado(li, () => { if (!selSeries && modoEditar) empezarSelSeries(dia, s.id); });   // v385: en modo Ver no se eligen series para agrupar   // mantener pulsada una serie: elegir varias para agruparlas
     if (series.length > 1) li.appendChild(asaArrastre(li, () => [...ol.querySelectorAll(":scope > li[data-sid]")], n => reordenar(n.map(x => [db.series[x.dataset.sid]]), "Serie movida"), "Serie " + (s.calentamiento ? "de calentamiento" : numero)));
     ol.appendChild(li);
   });
@@ -6929,7 +7014,7 @@ function pintarListas() {
     }
     sec.querySelector("h3").textContent = l.nombre;
     const nGr = (l.items || []).filter(esGrupoL).length;
-    sec.querySelector(".sec-n").textContent = "· " + rec.length + (nGr ? " · " + nGr + (nGr === 1 ? " mesociclo" : " mesociclos") : "") + (nSem ? " · " + nSem + (nSem === 1 ? " bloque" : " bloques") : "");
+    sec.querySelector(".sec-n").textContent = "· " + rec.length + (nGr ? " · " + nGr + (nGr === 1 ? "\u00a0mesociclo" : "\u00a0mesociclos") : "") + (nSem ? " · " + nSem + (nSem === 1 ? "\u00a0bloque" : "\u00a0bloques") : "");   // v385 (INC-LISTAS-002): número y palabra juntos si el resumen pasa de línea
     const boton = sec.querySelector(".sec-toggle"), cuerpo = sec.querySelector(".sec-cuerpo");
     boton.setAttribute("aria-expanded", String(abierta)); cuerpo.inert = !abierta;
     boton.addEventListener("click", () => {
@@ -12587,7 +12672,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v384" + (BETA ? " beta" : "");
+const VERSION_APP = "v385" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

@@ -3327,3 +3327,27 @@ dialog.dlg-teclado .menu-det { display: none; }
   #app > .pie > #estado { padding-inline: 60px; box-sizing: border-box; }
   [data-zona-orden]:not(.reordenando) .series li:is(.fila-dist, .fila-dist-bloque) > .asa { display: none !important; }
 }
+
+/* v388 · MEJ-UI-020 L12 (F-16, F-17, F-21). Solo presentación.
+   F-16 · PC: franja opaca del color de fondo detrás de la barra de pestañas flotante, a todo el ancho, para que el contenido no se vea pasar
+   alrededor de la barra al desplazar. Va como sombra (no ocupa sitio ni crea desplazamiento horizontal) y se recorta en vertical: de 8 px por
+   encima de la barra a 4 px por debajo, justo donde empieza la cabecera fija del día (top: 64px). */
+@media (min-width: 761px) {
+  .tabbar { box-shadow: var(--sombra), 0 0 0 100vmax var(--bg); clip-path: inset(-8px -100vmax -4px -100vmax); }
+  /* La barra «Listas / Crear o importar / Plantillas y mesociclos» (sticky top: 0) se pega debajo de la franja, como la cabecera del día. */
+  .plan-nav { top: 64px; }
+}
+/* F-17 · Empezar entrenamiento: «+ Añadir instrucciones» sin instrucciones escritas, como botón discreto (las instrucciones escritas
+   siguen en la banda amarilla). Mismo tamaño táctil. */
+button.en-nota.vacia { background: transparent; border: 1px dashed var(--line); color: var(--muted-txt); font-style: normal; font-size: 14px; }
+/* F-21 · Selector de ejercicios: los cinco tipos en una sola fila en el móvil (antes «Movilidad» bajaba sola a una 2.ª línea a 390 px).
+   Por debajo de 380 px no caben enteros: tres arriba y dos abajo, repartidos, sin recortar ningún nombre. */
+@media (max-width: 760px) {
+  #selTipo { grid-template-columns: repeat(5, auto); gap: 2px; }
+  #selTipo button { padding-left: 4px; padding-right: 4px; font-size: 14px; text-overflow: clip; }
+}
+@media (max-width: 379px) {
+  #selTipo { grid-template-columns: repeat(6, 1fr); }
+  #selTipo button { grid-column: span 2; }
+  #selTipo button:nth-child(n+4) { grid-column: span 3; }
+}

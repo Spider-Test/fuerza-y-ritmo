@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v338">
+<link rel="stylesheet" href="estilos.css?v=v339">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -157,6 +157,12 @@
       <div class="sec-cab"><h3>Mesociclos</h3><span class="sec-botones"><button type="button" class="nav-btn ia-btn" data-asistente="meso">✨ Con IA</button><button type="button" class="nav-btn" id="selMesoEntrar" hidden>Seleccionar</button><button type="button" class="nav-btn" id="nuevoMeso">+ Nuevo</button></span></div>
       <div class="lista-tarjetas" id="listaMesos"></div>
     </section>
+    <section class="plan-sec" data-sec="documento">
+      <h3>Importar entrenamiento</h3>
+      <p class="vacio-lista">Trae un entrenamiento o un plan que ya tengas: un documento (PDF, Word, Excel, CSV o texto) o su texto pegado. La app lo lee y te enseña una vista previa para revisarlo; no guarda nada hasta que eliges dónde.</p>
+      <div class="botonera"><label class="anadir doc-btn">Importar documento…<input type="file" id="iaDocArchivo" accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xls,.ods,image/*,application/pdf" hidden></label><button type="button" class="nav-btn" id="impTextoAbrir">Pegar texto</button></div>
+      <p class="menu-det nota">Reconoce el formato de la app y planes sencillos con sesiones y ejercicios (por ejemplo «Sentadilla: 3x10»). Una foto o un PDF escaneado no tienen texto que la app pueda leer: te prepara un prompt para que se lo pases a una IA junto con el archivo. Si el plan trae ejercicios que no tienes, la app te pregunta antes de crearlos.</p>
+    </section>
     <section class="plan-sec" data-sec="importar">
       <h3>Importar carreras</h3>
       <p class="vacio-lista">Importa una actividad del reloj (FIT, GPX o TCX), COROS o un CSV de Strava/Garmin. Las vueltas se guardan como series y sus recuperaciones como descanso.</p>
@@ -165,8 +171,7 @@
     <section class="plan-sec" data-sec="ia">
       <h3>Crear con IA</h3>
       <p class="vacio-lista">«✨ Asistente IA»: la IA te hace las preguntas una a una y te da el entreno o el mesociclo. «Crear con IA»: eliges tú el objetivo en un formulario. En los dos, copias el prompt, lo pegas en ChatGPT, Claude u otra IA y pegas aquí su respuesta: la app crea las plantillas (o el mesociclo) y los ejercicios que falten.</p>
-      <div class="botonera"><button type="button" class="anadir" data-asistente="">✨ Asistente IA</button><button type="button" class="nav-btn" id="iaAbrir">Crear con IA</button><button type="button" class="nav-btn" id="iaPegarAbrir">Pegar entreno de IA</button><label class="nav-btn doc-btn">Importar documento…<input type="file" id="iaDocArchivo" accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xls,.ods,image/*,application/pdf" hidden></label></div>
-      <p class="menu-det nota">«Importar documento»: un plan en PDF, Word, Excel, CSV o texto (o una foto). La app saca su texto y te prepara el prompt para convertirlo; si ya viene en el formato de la app, lo lee directamente.</p>
+      <div class="botonera"><button type="button" class="anadir" data-asistente="">✨ Asistente IA</button><button type="button" class="nav-btn" id="iaAbrir">Crear con IA</button><button type="button" class="nav-btn" id="iaPegarAbrir">Pegar entreno de IA</button></div>
     </section>
     <section class="plan-sec" data-sec="rutinas">
       <h3>Rutinas tipo</h3>
@@ -674,6 +679,7 @@
     </div>
     <div id="iaVistaCaja" class="ia-paso" hidden>
       <h3 id="iaVistaTit" class="ia-tit"></h3>
+      <p class="nota ia-nuevos" id="iaNuevos" role="status" hidden></p>
       <div id="iaVista" class="ia-vista"></div>
       <p class="menu-det nota" id="iaAvisoDias" role="status"></p>
       <details id="iaDiaOp" class="ia-guardar" hidden>
@@ -877,7 +883,7 @@
       <p>En <b>Entrenos → Crear o importar</b> eliges objetivo, días, nivel, material y limitaciones. Copia el prompt, pégalo en ChatGPT, Claude u otra IA y pega su respuesta en el paso 2.</p>
       <p>La app te muestra una vista previa y lo guarda como plantillas, en una <b>lista de entrenamientos</b> (si cambia cada semana, cada semana va en su bloque) o como mesociclo. Crea los ejercicios que falten. Si algo no encaja, te dice qué línea falla.</p>
       <p><b>Entrenamiento suelto:</b> en «¿Qué quieres?» elige «Entreno suelto», el tipo de sesión (pierna, torso, series, umbral, tirada larga, natación, «Otro»…), la duración y la intensidad. Tus molestias activas y tus ritmos van en el prompt. Al pegar la respuesta, elige el día y pulsa <b>Añadir al día</b> (y, si quieres, guárdala también como plantilla).</p>
-      <p><b>Importar un documento:</b> en Entrenos → Crear o importar, «Importar documento…» admite PDF, Word (.docx), Excel (.xlsx), CSV, texto o una foto. La app extrae el texto y lo abre para revisarlo y editarlo. Reconoce el formato de la app y estructuras sencillas con sesiones y ejercicios como «Sentadilla: 3x10». Si no reconoce alguna línea, la conserva para corregirla o preparar una conversión con tu IA. Después puedes editar las cantidades, elegir una sesión y fecha para el calendario, o asignar días y revisar un mesociclo antes de rellenarlo. Un PDF escaneado o una foto no tienen texto que leer: la app te lo dice y te prepara el prompt para que adjuntes el archivo a la IA.</p>
+      <p><b>Importar un documento:</b> en Entrenos → Crear o importar → <b>Importar entrenamiento</b>, «Importar documento…» admite PDF, Word (.docx), Excel (.xlsx), CSV o texto, y «Pegar texto» lee un plan pegado. La app extrae el texto y lo abre para revisarlo y editarlo. Reconoce el formato de la app y estructuras sencillas con sesiones y ejercicios como «Sentadilla: 3x10». Si no reconoce alguna línea, la conserva para corregirla o preparar una conversión con tu IA. Después puedes editar las cantidades, elegir una sesión y fecha para el calendario, o asignar días y revisar un mesociclo antes de rellenarlo. Un PDF escaneado o una foto no tienen texto que leer: la app te lo dice y te prepara el prompt para que adjuntes el archivo a la IA. Si el plan (o la respuesta de una IA) trae ejercicios que no tienes, la vista previa lo indica y, al guardar, la app te pregunta antes de crearlos; si alguno ya lo tienes con otro nombre, elígelo en su desplegable.</p>
       <p><b>Media maratón y maratón:</b> además de 5 y 10 km. Puedes poner tu marca objetivo y la fecha de la carrera (las semanas se cuentan hasta ella). El prompt incluye tus marcas previstas de Marcas (VDOT y Riegel) y pide descarga y tapering antes de la carrera. Las tiradas largas pueden llevar ritmos distintos por tramos.</p>
       <p>En <b>Entrenos → Plantillas y mesociclos → Rutinas tipo</b> tienes algunos ejemplos listos. Todo se copia a tus plantillas y lo puedes editar como cualquier otra.</p>
       <p>Son sugerencias generales, no un plan médico ni personalizado.</p>
@@ -1178,6 +1184,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v338"></script>
+<script src="app.js?v=v339"></script>
 </body>
 </html>

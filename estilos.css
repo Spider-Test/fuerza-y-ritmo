@@ -3393,3 +3393,9 @@ button.en-nota.vacia { background: transparent; border: 1px dashed var(--line); 
   #asiPegar { order: -1; }
   #asiPegar[hidden] ~ #asiCopiar, #asiVolver { grid-column: 1 / -1; }
 }
+
+/* v391 (MEJ-IMP-001): aviso de ejercicios nuevos en la vista previa de la importación */
+.ia-nuevos { margin: 0 0 8px; padding: 8px 10px; border-radius: 8px; background: var(--gold-soft); color: var(--fg); }
+@media (max-width: 760px), (pointer: coarse) {
+  [data-sec="documento"] .botonera > .nav-btn, [data-sec="documento"] .botonera > .doc-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+}

@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v389">
+<link rel="stylesheet" href="estilos.css?v=v390">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -122,7 +122,7 @@
     <button type="button" class="plan-nav-btn" data-organizar="entrenos">Plantillas y mesociclos</button>
   </nav>
   <div id="vistaListas" hidden>
-    <div class="barra listas-barra"><h2 class="listas-tit">Listas de entrenos</h2><button type="button" class="nav-btn" id="nuevaLista">+ Nueva lista</button></div>
+    <div class="barra listas-barra"><h2 class="listas-tit">Listas de entrenos</h2><span class="sec-botones"><button type="button" class="nav-btn ia-btn" data-asistente="">✨ Con IA</button><button type="button" class="nav-btn" id="nuevaLista">+ Nueva lista</button></span></div>
     <div id="listasCont"></div>
   </div>
 
@@ -148,13 +148,13 @@
 
   <div id="vistaPlan" hidden>
     <section class="plan-sec" data-sec="plantillas">
-      <h3>Plantillas</h3>
+      <div class="sec-cab"><h3>Plantillas</h3><span class="sec-botones"><button type="button" class="nav-btn ia-btn" data-asistente="entreno">✨ Con IA</button></span></div>
       <div class="barra plant-barra"><input id="buscarPlantilla" type="search" placeholder="Buscar plantilla" aria-label="Buscar plantilla por nombre o ejercicio" autocomplete="off"><button type="button" class="nav-btn" id="selPlantEntrar">Seleccionar</button></div>
       <div class="sel-barra" id="selPlantBarra" hidden><span id="selPlantN"></span><button type="button" class="enlace" id="selPlantTodas">Seleccionar todas</button><button type="button" class="nav-btn" id="selPlantCancelar">Cancelar</button></div>
       <div class="lista-tarjetas" id="listaPlantillas"></div>
     </section>
     <section class="plan-sec" data-sec="mesociclos">
-      <div class="sec-cab"><h3>Mesociclos</h3><span class="sec-botones"><button type="button" class="nav-btn" id="selMesoEntrar" hidden>Seleccionar</button><button type="button" class="nav-btn" id="nuevoMeso">+ Nuevo</button></span></div>
+      <div class="sec-cab"><h3>Mesociclos</h3><span class="sec-botones"><button type="button" class="nav-btn ia-btn" data-asistente="meso">✨ Con IA</button><button type="button" class="nav-btn" id="selMesoEntrar" hidden>Seleccionar</button><button type="button" class="nav-btn" id="nuevoMeso">+ Nuevo</button></span></div>
       <div class="lista-tarjetas" id="listaMesos"></div>
     </section>
     <section class="plan-sec" data-sec="importar">
@@ -164,8 +164,8 @@
     </section>
     <section class="plan-sec" data-sec="ia">
       <h3>Crear con IA</h3>
-      <p class="vacio-lista">Elige tu objetivo, copia el prompt, pégalo en ChatGPT, Claude u otra IA y pega aquí su respuesta: la app crea las plantillas (o el mesociclo) y los ejercicios que falten.</p>
-      <div class="botonera"><button type="button" class="anadir" id="iaAbrir">Crear con IA</button><button type="button" class="nav-btn" id="iaPegarAbrir">Pegar entreno de IA</button><label class="nav-btn doc-btn">Importar documento…<input type="file" id="iaDocArchivo" accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xls,.ods,image/*,application/pdf" hidden></label></div>
+      <p class="vacio-lista">«✨ Asistente IA»: la IA te hace las preguntas una a una y te da el entreno o el mesociclo. «Crear con IA»: eliges tú el objetivo en un formulario. En los dos, copias el prompt, lo pegas en ChatGPT, Claude u otra IA y pegas aquí su respuesta: la app crea las plantillas (o el mesociclo) y los ejercicios que falten.</p>
+      <div class="botonera"><button type="button" class="anadir" data-asistente="">✨ Asistente IA</button><button type="button" class="nav-btn" id="iaAbrir">Crear con IA</button><button type="button" class="nav-btn" id="iaPegarAbrir">Pegar entreno de IA</button><label class="nav-btn doc-btn">Importar documento…<input type="file" id="iaDocArchivo" accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xls,.ods,image/*,application/pdf" hidden></label></div>
       <p class="menu-det nota">«Importar documento»: un plan en PDF, Word, Excel, CSV o texto (o una foto). La app saca su texto y te prepara el prompt para convertirlo; si ya viene en el formato de la app, lo lee directamente.</p>
     </section>
     <section class="plan-sec" data-sec="rutinas">
@@ -715,6 +715,27 @@
     <p class="video-error" id="videoError" role="status" hidden>No se ha podido cargar el vídeo. Comprueba la conexión e inténtalo de nuevo.</p>
   </div>
 </dialog>
+<dialog id="dlgAsistente" aria-labelledby="asiTit">
+  <form method="dialog" class="d-cab">
+    <h3 class="d-tit" id="asiTit">✨ Añadir con IA</h3>
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+  </form>
+  <div class="d-cuerpo asistente">
+    <div id="asiElegir">
+      <p>La IA te hará las preguntas una a una y te dará el resultado en el formato de la app. Funciona con ChatGPT, Claude, Gemini u otra IA: la app te prepara el mensaje y tú lo pegas allí.</p>
+      <button type="button" class="asi-op" data-asi="entreno"><b>🏋️ Un entrenamiento</b><span>Una sesión para un día, una plantilla o una lista</span></button>
+      <button type="button" class="asi-op" data-asi="meso"><b>📅 Un mesociclo</b><span>Un plan de varias semanas</span></button>
+      <button type="button" class="asi-op" data-asi="duda"><b>❓ Una duda sobre la app</b><span>Pregunta cómo se hace algo</span></button>
+    </div>
+    <div id="asiPaso" hidden>
+      <ol class="asi-pasos" id="asiPasos"></ol>
+      <label class="campo" id="asiRefL">Tener en cuenta <select id="asiRef"></select></label>
+      <label class="campo">Prompt para la IA <textarea id="asiTexto" readonly rows="7"></textarea></label>
+      <p class="menu-det nota" id="asiAviso" role="status"></p>
+      <div class="d-botones"><button type="button" class="nav-btn" id="asiVolver">‹ Otra opción</button><button type="button" class="nav-btn" id="asiPegar">Pegar la respuesta</button><button type="button" class="anadir" id="asiCopiar">Copiar prompt</button></div>
+    </div>
+  </div>
+</dialog>
 <dialog id="dlgAyuda" aria-label="Instrucciones de uso">
   <form method="dialog" class="d-cab">
     <h3 class="d-tit">Instrucciones de uso</h3>
@@ -725,6 +746,7 @@
     <p class="ayuda-sin" id="ayudaSin" role="status" hidden>No hay temas que coincidan.</p>
     <p>Toca cada apartado para verlo. Puedes volver aquí cuando quieras desde <b>Ajustes → Instrucciones de uso</b>. ¿Echas algo en falta o algo no va bien? Envíanos una sugerencia:</p>
     <button type="button" class="nav-btn sug-btn" id="sugAyuda">💬 Enviar una sugerencia o avisar de un fallo</button>
+    <button type="button" class="nav-btn sug-btn" data-asistente="duda">✨ Preguntar una duda a una IA</button>
     <details class="ayuda-videos"><summary>Vídeos cortos</summary>
       <p>Vídeos de menos de un minuto, con voz y subtítulos, que enseñan las tareas principales. Se descargan solo al pulsarlos (necesitan conexión).</p>
       <button type="button" class="ayuda-video" data-video="entrenar">▶ Entrenar y marcar series <span>26 s</span></button>
@@ -851,6 +873,7 @@
       <p>Pulsa <b>Guardar y rellenar calendario</b> para que aparezcan las series planificadas.</p>
     </details>
     <details><summary>Crear con IA y rutinas tipo</summary>
+      <p><b>✨ Con IA:</b> en Listas, Plantillas y Mesociclos (y en Entrenos → Crear o importar → «✨ Asistente IA») elige un entrenamiento, un mesociclo o una duda sobre la app. La app te prepara un prompt: pégalo en ChatGPT, Claude u otra IA y te hará las preguntas una a una (objetivo, tiempo, material, molestias…). Cuando te dé el resultado, pulsa «Pegar la respuesta» para revisarlo y guardarlo. En «Tener en cuenta» eliges qué le pasas a la IA para que lo use: lo que has entrenado las últimas 4 u 8 semanas, un mesociclo o una lista. El prompt incluye también los nombres de tus ejercicios, para que la IA los use y no cree duplicados; si propone uno nuevo, al pegar la respuesta puedes crearlo o elegir uno de tu catálogo. Para dudas, la IA contesta con estas mismas instrucciones. La app no envía nada por su cuenta: tú copias y pegas.</p>
       <p>En <b>Entrenos → Crear o importar</b> eliges objetivo, días, nivel, material y limitaciones. Copia el prompt, pégalo en ChatGPT, Claude u otra IA y pega su respuesta en el paso 2.</p>
       <p>La app te muestra una vista previa y lo guarda como plantillas, en una <b>lista de entrenamientos</b> (si cambia cada semana, cada semana va en su bloque) o como mesociclo. Crea los ejercicios que falten. Si algo no encaja, te dice qué línea falla.</p>
       <p><b>Entrenamiento suelto:</b> en «¿Qué quieres?» elige «Entreno suelto», el tipo de sesión (pierna, torso, series, umbral, tirada larga, natación, «Otro»…), la duración y la intensidad. Tus molestias activas y tus ritmos van en el prompt. Al pegar la respuesta, elige el día y pulsa <b>Añadir al día</b> (y, si quieres, guárdala también como plantilla).</p>
@@ -1155,6 +1178,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v389"></script>
+<script src="app.js?v=v390"></script>
 </body>
 </html>

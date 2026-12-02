@@ -10579,6 +10579,40 @@ $("iaRef").addEventListener("change", () => {
   pintarCamposIA();
 });
 $("iaRefModo").addEventListener("change", pintarCamposIA);
+// v390 (MEJ-001 fase A): reglas del formato de respuesta de la IA, las mismas de antes, compartidas con el asistente guiado «Añadir con IA»
+function formatoIA(sesion, carrera) {
+  if (sesion) return [
+    "Responde SOLO con la sesión dentro de un bloque de código, sin texto fuera, en este formato exacto (una app lo lee automáticamente):",
+    "```", EJEMPLO_SESION_IA, "```",
+    "Reglas del formato:",
+    "- Empieza por «RUTINA: nombre» y «NOTA:» con una o dos frases. Después UNA sola línea «## Nombre de la sesión» (sin día).",
+    "- Un ejercicio por línea: «- Nombre [tipo]: series». El tipo es fuerza, carrera, natacion o movilidad (estiramientos y movilidad). Incluye calentamiento y vuelta a la calma si encajan.",
+    "- Series: 4x8, 4x8-12 (ventana de repeticiones), 3xmáx, 5x1000m, 8x100m, 1x40min, 6x2min. Intensidad: @RPE8 o @75% en fuerza, @4:30/km en carrera, @1:50/100m en natación.",
+    "- Calentamiento o isométricos por tiempo: «- Bicicleta estática [fuerza]: 1x5min», «- Plancha [fuerza]: 3x45s».",
+    "- Movilidad y estiramientos en repeticiones o tiempo, y «por lado» si se hace a cada lado: «- Movilidad de cadera 90/90 [movilidad]: 2x8 por lado», «- Estiramiento de isquios [movilidad]: 2x30s por lado».",
+    "- Descanso: «desc 2:00» o «desc 90»; en carrera y natación también «rec 200m».",
+    "- Indicaciones (tempo, banda, EEP/RIR, pausas…): al final de la línea del ejercicio, «nota: …». Ejemplo: «- Remo con banda [fuerza]: 3x12 nota: Banda roja, tempo 2-0-1-1».",
+    "- Divide la sesión en partes con una línea «### Calentamiento», «### Parte principal» y «### Vuelta a la calma» antes de sus ejercicios.",
+    "- El calentamiento incluye movilidad [movilidad] de las articulaciones que se van a trabajar (cadera y tobillo para pierna, hombro y columna torácica para torso, movilidad dinámica antes de correr) y, si encaja, otros ejercicios: bici o trote suave, activación, técnica o series de aproximación [fuerza]. La vuelta a la calma puede llevar estiramientos [movilidad].",
+    "- Tramos que se repiten: «- SUPERSERIE x4: Ejercicio [tipo] 400m rec 200m | Ejercicio [tipo] 200m». Tirada por tramos: «- Tirada larga [carrera]: 1x8km @5:20/km + 1x6km @4:50/km»."];
+  return [
+    "Responde SOLO con el plan dentro de un bloque de código, sin texto fuera, en este formato exacto (una app lo lee automáticamente):",
+    "```", EJEMPLO_IA, "```",
+    "Reglas del formato:",
+    "- Empieza por «RUTINA: nombre». Después, «NOTA:» con una o dos frases sobre para quién es y cómo progresar.",
+    "- Si todas las semanas son iguales, pon «SEMANAS: número» y escribe las sesiones una sola vez. Si el plan cambia cada semana, escribe «SEMANA 1», «SEMANA 2»… y debajo las sesiones de esa semana.",
+    "- Cada sesión empieza por «## Nombre @ Día» (Lunes, Martes, Miércoles, Jueves, Viernes, Sábado o Domingo; varios días separados por comas).",
+    "- Un ejercicio por línea: «- Nombre [tipo]: series». El tipo es fuerza, carrera, natacion o movilidad (estiramientos y movilidad). Usa nombres de ejercicios comunes en español.",
+    "- Series: 4x8 (repeticiones), 4x8-12 (ventana de repeticiones), 3xmáx, 5x1000m, 8x100m, 1x40min, 6x2min. En fuerza también por tiempo: 1x5min (bici de calentamiento), 3x45s (plancha). En movilidad: 2x10 por lado, 2x30s por lado.",
+    "- Intensidad: @RPE8 o @75% (del 1RM) en fuerza, @4:30/km en carrera, @1:50/100m en natación. No pongas kilos fijos.",
+    "- Descanso: «desc 2:00» o «desc 90» (segundos). En carrera y natación la recuperación también puede ir en metros: «rec 200m».",
+    "- Indicaciones de un ejercicio (tempo, tipo de banda o resistencia, EEP/RIR, pausas…): al final de su línea, «nota: …». Ejemplo: «- Sentadilla [fuerza]: 4x6 @RPE8 nota: Tempo 3-1-1-0».",
+    "- Tramos que se repiten seguidos: «- SUPERSERIE x4: Ejercicio [tipo] 400m rec 200m | Ejercicio [tipo] 200m».",
+    "- Divide cada sesión en partes con una línea «### Calentamiento», «### Parte principal» y, si encaja, «### Vuelta a la calma» antes de sus ejercicios.",
+    "- El calentamiento incluye movilidad [movilidad] de las articulaciones que se van a trabajar ese día (por ejemplo cadera y tobillo para pierna, hombro y columna torácica para torso, o movilidad dinámica antes de correr) y, si encaja, otros ejercicios: bici o trote suave, activación, técnica o series de aproximación [fuerza]. La vuelta a la calma puede llevar estiramientos [movilidad].",
+    "- Tirada larga con ritmos distintos por tramos, en una línea: «- Tirada larga [carrera]: 1x8km @5:20/km + 1x6km @4:50/km + 1x2km @5:30/km».",
+    carrera && "- Como el plan prepara una carrera, escribe «SEMANA 1», «SEMANA 2»… hasta la última, que es la de la carrera, con progresión, semanas de descarga y un tapering (menos volumen, algo de ritmo de carrera) en las 1–2 semanas previas. La carrera va como «## Carrera @ Día» con «- " + nombreDist(carrera) + " [carrera]: 1x" + (carrera / 1000).toString().replace(".", ",") + "km @ritmo»."];
+}
 function textoPrompt() {
   if (docIA) return textoPromptDocumento();
   if ($("iaModo").value === "sesion") return textoPromptSesion();
@@ -10605,22 +10639,7 @@ function textoPrompt() {
     corre && f && "Mis ritmos de carrera actuales por km: " + ZONAS.map(([n, fr]) => n.split(" (")[0] + " " + fmtTiempo(ritmoZona(f.vdot, fr))).join(", ") + " (VDOT " + num(Math.round(f.vdot)) + "). Usa estos ritmos."
   ].filter(Boolean);
   return ["Actúa como entrenador. Diséñame un plan de entrenamiento con estos datos:", ...datos.map(d => "- " + d), "", ...bloqueReferenciaIA(),
-    "Responde SOLO con el plan dentro de un bloque de código, sin texto fuera, en este formato exacto (una app lo lee automáticamente):",
-    "```", EJEMPLO_IA, "```",
-    "Reglas del formato:",
-    "- Empieza por «RUTINA: nombre». Después, «NOTA:» con una o dos frases sobre para quién es y cómo progresar.",
-    "- Si todas las semanas son iguales, pon «SEMANAS: número» y escribe las sesiones una sola vez. Si el plan cambia cada semana, escribe «SEMANA 1», «SEMANA 2»… y debajo las sesiones de esa semana.",
-    "- Cada sesión empieza por «## Nombre @ Día» (Lunes, Martes, Miércoles, Jueves, Viernes, Sábado o Domingo; varios días separados por comas).",
-    "- Un ejercicio por línea: «- Nombre [tipo]: series». El tipo es fuerza, carrera, natacion o movilidad (estiramientos y movilidad). Usa nombres de ejercicios comunes en español.",
-    "- Series: 4x8 (repeticiones), 4x8-12 (ventana de repeticiones), 3xmáx, 5x1000m, 8x100m, 1x40min, 6x2min. En fuerza también por tiempo: 1x5min (bici de calentamiento), 3x45s (plancha). En movilidad: 2x10 por lado, 2x30s por lado.",
-    "- Intensidad: @RPE8 o @75% (del 1RM) en fuerza, @4:30/km en carrera, @1:50/100m en natación. No pongas kilos fijos.",
-    "- Descanso: «desc 2:00» o «desc 90» (segundos). En carrera y natación la recuperación también puede ir en metros: «rec 200m».",
-    "- Indicaciones de un ejercicio (tempo, tipo de banda o resistencia, EEP/RIR, pausas…): al final de su línea, «nota: …». Ejemplo: «- Sentadilla [fuerza]: 4x6 @RPE8 nota: Tempo 3-1-1-0».",
-    "- Tramos que se repiten seguidos: «- SUPERSERIE x4: Ejercicio [tipo] 400m rec 200m | Ejercicio [tipo] 200m».",
-    "- Divide cada sesión en partes con una línea «### Calentamiento», «### Parte principal» y, si encaja, «### Vuelta a la calma» antes de sus ejercicios.",
-    "- El calentamiento incluye movilidad [movilidad] de las articulaciones que se van a trabajar ese día (por ejemplo cadera y tobillo para pierna, hombro y columna torácica para torso, o movilidad dinámica antes de correr) y, si encaja, otros ejercicios: bici o trote suave, activación, técnica o series de aproximación [fuerza]. La vuelta a la calma puede llevar estiramientos [movilidad].",
-    "- Tirada larga con ritmos distintos por tramos, en una línea: «- Tirada larga [carrera]: 1x8km @5:20/km + 1x6km @4:50/km + 1x2km @5:30/km».",
-    carrera && "- Como el plan prepara una carrera, escribe «SEMANA 1», «SEMANA 2»… hasta la última, que es la de la carrera, con progresión, semanas de descarga y un tapering (menos volumen, algo de ritmo de carrera) en las 1–2 semanas previas. La carrera va como «## Carrera @ Día» con «- " + nombreDist(carrera) + " [carrera]: 1x" + (carrera / 1000).toString().replace(".", ",") + "km @ritmo»."].filter(Boolean).join("\n");
+    ...formatoIA(false, carrera)].filter(Boolean).join("\n");
 }
 // Un solo entrenamiento: tipo de sesión, duración, nivel, material, intensidad y molestias
 function textoPromptSesion() {
@@ -10641,19 +10660,7 @@ function textoPromptSesion() {
     esCarrera && f && "Mis ritmos de carrera actuales por km: " + ZONAS.map(([n, fr]) => n.split(" (")[0] + " " + fmtTiempo(ritmoZona(f.vdot, fr))).join(", ") + " (VDOT " + num(Math.round(f.vdot)) + "). Usa estos ritmos."
   ].filter(Boolean);
   return ["Actúa como entrenador. Diséñame UN SOLO entrenamiento (una sesión) con estos datos:", ...datos.map(d => "- " + d), "", ...bloqueReferenciaIA(),
-    "Responde SOLO con la sesión dentro de un bloque de código, sin texto fuera, en este formato exacto (una app lo lee automáticamente):",
-    "```", EJEMPLO_SESION_IA, "```",
-    "Reglas del formato:",
-    "- Empieza por «RUTINA: nombre» y «NOTA:» con una o dos frases. Después UNA sola línea «## Nombre de la sesión» (sin día).",
-    "- Un ejercicio por línea: «- Nombre [tipo]: series». El tipo es fuerza, carrera, natacion o movilidad (estiramientos y movilidad). Incluye calentamiento y vuelta a la calma si encajan.",
-    "- Series: 4x8, 4x8-12 (ventana de repeticiones), 3xmáx, 5x1000m, 8x100m, 1x40min, 6x2min. Intensidad: @RPE8 o @75% en fuerza, @4:30/km en carrera, @1:50/100m en natación.",
-    "- Calentamiento o isométricos por tiempo: «- Bicicleta estática [fuerza]: 1x5min», «- Plancha [fuerza]: 3x45s».",
-    "- Movilidad y estiramientos en repeticiones o tiempo, y «por lado» si se hace a cada lado: «- Movilidad de cadera 90/90 [movilidad]: 2x8 por lado», «- Estiramiento de isquios [movilidad]: 2x30s por lado».",
-    "- Descanso: «desc 2:00» o «desc 90»; en carrera y natación también «rec 200m».",
-    "- Indicaciones (tempo, banda, EEP/RIR, pausas…): al final de la línea del ejercicio, «nota: …». Ejemplo: «- Remo con banda [fuerza]: 3x12 nota: Banda roja, tempo 2-0-1-1».",
-    "- Divide la sesión en partes con una línea «### Calentamiento», «### Parte principal» y «### Vuelta a la calma» antes de sus ejercicios.",
-    "- El calentamiento incluye movilidad [movilidad] de las articulaciones que se van a trabajar (cadera y tobillo para pierna, hombro y columna torácica para torso, movilidad dinámica antes de correr) y, si encaja, otros ejercicios: bici o trote suave, activación, técnica o series de aproximación [fuerza]. La vuelta a la calma puede llevar estiramientos [movilidad].",
-    "- Tramos que se repiten: «- SUPERSERIE x4: Ejercicio [tipo] 400m rec 200m | Ejercicio [tipo] 200m». Tirada por tramos: «- Tirada larga [carrera]: 1x8km @5:20/km + 1x6km @4:50/km»."].filter(Boolean).join("\n");
+    ...formatoIA(true)].filter(Boolean).join("\n");
 }
 // ---------- Importar un documento de entrenamiento (PDF, Word, Excel, CSV, texto o foto) ----------
 let docIA = null;   // { nombre, texto, sinTexto } mientras el prompt es para convertir un documento
@@ -10917,6 +10924,129 @@ $("iaDocumentoAyuda").addEventListener("click", () => {
 $("iaAbrir").addEventListener("click", () => abrirIA("prompt"));
 $("iaDocArchivo").addEventListener("change", ev => { const f = ev.target.files[0]; ev.target.value = ""; if (f) importarDocumento(f); });
 $("iaPegarAbrir").addEventListener("click", () => { abrirIA("pegar"); $("iaRespuesta").focus(); });
+// v390 (MEJ-001 fase A, sin servidor): asistente «Añadir con IA». Prepara un prompt de serie con el que la IA externa
+// pregunta los datos uno a uno y responde en el formato de la app (entreno o mesociclo), o responde dudas con el texto de la Ayuda.
+// La respuesta se pega en el flujo de siempre («Pegar entreno de IA»); no se envía nada desde la app.
+function datosPropiosIA() {
+  const f = rendimiento().forma;
+  const rms = vivos("ejercicios").filter(e => tipoDe(e.id) === "fuerza" && rmReferencia(e.id) > 0)
+    .sort((a, b) => rmReferencia(b.id) - rmReferencia(a.id)).slice(0, 8).map(e => e.nombre + " " + num(rmReferencia(e.id)) + " kg");
+  return [
+    rms.length && "Mis 1RM aproximados: " + rms.join(", "),
+    molestiasActivas().length && "Molestias o lesiones que tengo ahora (adapta el entrenamiento para no agravarlas): " + molestiasActivas().map(m => m.zona + (m.descripcion ? " (" + m.descripcion + ")" : "")).join("; "),
+    f && "Mis ritmos de carrera actuales por km (úsalos si hay carrera): " + ZONAS.map(([n, fr]) => n.split(" (")[0] + " " + fmtTiempo(ritmoZona(f.vdot, fr))).join(", ") + " (VDOT " + num(Math.round(f.vdot)) + ")"
+  ].filter(Boolean);
+}
+function guiaAyudaIA() {
+  return [...$("dlgAyuda").querySelectorAll(".d-cuerpo > details")].filter(d => !d.classList.contains("ayuda-videos")).map(d => {
+    const c = d.cloneNode(true);
+    const tit = c.querySelector("summary").textContent.trim();
+    c.querySelectorAll("summary, .ayuda-video").forEach(x => x.remove());
+    return "## " + tit + "\n" + [...c.children].map(x => x.textContent.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
+  }).join("\n\n");
+}
+// v390: nombres de los ejercicios que ya existen, por tipo, para que la IA no invente nombres parecidos (evita duplicados al importar)
+function catalogoParaIA() {
+  return Object.keys(TIPOS).map(t => {
+    const ns = vivos("ejercicios").filter(e => tipoDe(e.id) === t).map(e => e.nombre).sort((a, b) => a.localeCompare(b, "es"));
+    return ns.length ? "- [" + t + "] " + ns.join("; ") : "";
+  }).filter(Boolean);
+}
+// v390: lo que la IA debe tener en cuenta (mesociclo, lista o últimas semanas), con el mismo resumen que usa «Crear con IA»
+function historialParaIA(val) {
+  const ref = val ? referenciaIA(val) : null;
+  if (!ref) return [];
+  const out = ["Ten en cuenta " + ref.titulo.charAt(0).toLowerCase() + ref.titulo.slice(1) + " para ajustar mi nivel, el volumen y las cargas. Pregúntame si quiero seguir progresando con los mismos ejercicios, cambiarlos por variantes o probar otro enfoque."];
+  if (ref.notas) out.push("Notas que tenía: " + ref.notas);
+  if (ref.estructura.length) out.push("Estructura:", ...ref.estructura);
+  else out.push("(No hay entrenamientos apuntados ahí.)");
+  if (ref.progreso.length) out.push("Cómo me fue (primera → última vez):", ...ref.progreso);
+  return out.concat("");
+}
+function pintarRefAsistente() {
+  const sel = $("asiRef"), antes = sel.dataset.listo ? sel.value : "u4";
+  sel.textContent = "";
+  const op = (v, t) => sel.appendChild(new Option(t, v));
+  op("", "Nada: desde cero");
+  op("u4", "Mis últimas 4 semanas");
+  op("u8", "Mis últimas 8 semanas");
+  vivos("mesociclos").sort((a, b) => (b.inicio || "").localeCompare(a.inicio || "")).forEach(m => op("m:" + m.id, "Mesociclo · " + m.nombre + (m.inicio ? " (" + fechaCorta(m.inicio) + ")" : "")));
+  listasOrdenadas().forEach(l => op("l:" + l.id, "Lista · " + l.nombre));
+  sel.value = [...sel.options].some(o => o.value === antes) ? antes : "u4";
+  sel.dataset.listo = "1";
+}
+function promptAsistente(modo) {
+  if (modo === "duda") {
+    const videos = [...$("dlgAyuda").querySelectorAll(".ayuda-videos .ayuda-video")].map(b => b.firstChild.textContent.replace("▶", "").trim());
+    return ["Eres el asistente de ayuda de la app de entrenamiento «Fuerza y Ritmo». Respóndeme dudas sobre cómo usar la app basándote SOLO en sus instrucciones, que te pego debajo.",
+      "- Contesta corto y en pasos, con la pestaña, el botón o el menú exactos (por ejemplo «Semana → ⋯ del día → Copiar el día»).",
+      "- Si las instrucciones no lo explican, dímelo claramente y no te lo inventes. Puedo avisar de lo que falte desde Ajustes → Instrucciones de uso → «Enviar una sugerencia».",
+      videos.length && "- Si encaja, recomiéndame uno de los vídeos cortos de la Ayuda (Ajustes → Instrucciones de uso → Vídeos cortos): " + videos.join(", ") + ".",
+      "- Empieza preguntándome cuál es mi duda.", "", "INSTRUCCIONES DE LA APP:", "<<<", guiaAyudaIA(), ">>>"].filter(x => typeof x === "string").join("\n");
+  }
+  const meso = modo === "meso", propios = datosPropiosIA(), catalogo = catalogoParaIA();
+  return [
+    meso ? "Actúa como mi entrenador personal. Quiero preparar un PLAN DE VARIAS SEMANAS (un mesociclo) para guardarlo en mi app de entrenamiento."
+      : "Actúa como mi entrenador personal. Quiero preparar UN entrenamiento (una sesión) para guardarlo en mi app de entrenamiento.",
+    "Antes de diseñar nada, hazme las preguntas que necesites UNA A UNA y espera mi respuesta antes de pasar a la siguiente (como mucho unas 8). Pregúntame, por ejemplo, " + (meso
+      ? "mi objetivo (fuerza, hipertrofia, una carrera y su distancia, o fuerza y carrera), cuántas semanas, cuántos días por semana y cuáles, cuánto dura cada sesión, mi nivel, el material del que dispongo, si preparo una carrera (fecha y marca objetivo) y si tengo molestias o algo que evitar."
+      : "qué tipo de sesión quiero y para qué, cuánto tiempo tengo, mi nivel, el material del que dispongo, la intensidad, si quiero superseries o circuitos y si tengo molestias o algo que evitar."),
+    "Si contesto «no sé» o «como veas», elige tú la opción más prudente. Cuando tengas la información, resúmeme en pocas líneas lo que vas a preparar y pregúntame si lo confirmo o quiero cambiar algo.",
+    "Usa lo que permite la app cuando encaje: partes (calentamiento, parte principal y vuelta a la calma), superseries, descansos, ejercicios «por lado», intensidad en % del 1RM o RPE, series por distancia o por tiempo con su ritmo, e indicaciones en «nota:».",
+    propios.length && "Datos que ya tengo en la app (no me los preguntes):",
+    ...propios.map(d => "- " + d),
+    "",
+    ...historialParaIA($("asiRef").value),
+    catalogo.length && "Ejercicios que ya tengo en la app. Cuando el ejercicio exista, usa EXACTAMENTE ese nombre y su tipo:",
+    ...catalogo,
+    puedeCrearEjercicios() ? "Si necesitas un ejercicio que no está en la lista, usa un nombre claro y común en español con su [tipo]: la app lo creará al guardar." : "Usa SOLO ejercicios de esta lista: mi cuenta no puede crear ejercicios nuevos.",
+    "",
+    "Cuando lo confirme, sigue estas instrucciones:",
+    ...formatoIA(!meso, 0),
+    catalogo.length && "- Los ejercicios del ejemplo solo enseñan el formato: usa los nombres de mi lista de ejercicios" + (puedeCrearEjercicios() ? " y crea uno nuevo solo si hace falta." : "."),
+    meso && "- Si el plan prepara una carrera, escribe «SEMANA 1», «SEMANA 2»… hasta la de la carrera, con progresión, semanas de descarga y un tapering (menos volumen, algo de ritmo de carrera) en las 1–2 semanas previas; la carrera va como «## Carrera @ Día».",
+    "Si después te pido cambios, vuelve a darme el bloque completo en el mismo formato.",
+    "",
+    "Empieza ya con tu primera pregunta."
+  ].filter(x => typeof x === "string").join("\n");
+}
+const TIT_ASISTENTE = { entreno: "Un entrenamiento con IA", meso: "Un mesociclo con IA", duda: "Una duda sobre la app" };
+const PASOS_ASISTENTE = {
+  entreno: ["Copia el prompt.", "Pégalo en ChatGPT, Claude u otra IA y contesta a sus preguntas.", "Cuando te dé el entrenamiento, copia su respuesta y pulsa «Pegar la respuesta»: lo revisas y eliges si va a un día, a una plantilla o a una lista."],
+  meso: ["Copia el prompt.", "Pégalo en ChatGPT, Claude u otra IA y contesta a sus preguntas.", "Cuando te dé el plan, copia su respuesta y pulsa «Pegar la respuesta»: lo revisas y la app crea el mesociclo (o lo guarda en una lista)."],
+  duda: ["Copia el prompt.", "Pégalo en ChatGPT, Claude u otra IA.", "Escríbele tu duda: te contestará con lo que explican las instrucciones de la app."]
+};
+function verAsistente(m) {
+  const modo = TIT_ASISTENTE[m] ? m : "";
+  $("dlgAsistente").dataset.modo = modo;
+  $("asiElegir").hidden = !!modo;
+  $("asiPaso").hidden = !modo;
+  $("asiTit").textContent = modo ? TIT_ASISTENTE[modo] : "✨ Añadir con IA";
+  $("asiAviso").textContent = "";
+  if (!modo) return;
+  $("asiPasos").replaceChildren(...PASOS_ASISTENTE[modo].map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
+  $("asiRefL").hidden = modo === "duda";
+  if (modo !== "duda") pintarRefAsistente();
+  $("asiTexto").value = promptAsistente(modo);
+  $("asiPegar").hidden = modo === "duda";
+}
+function abrirAsistenteIA(m) {
+  verAsistente(m);
+  if (!$("dlgAsistente").open) $("dlgAsistente").showModal();
+}
+document.addEventListener("click", ev => { const b = ev.target.closest("[data-asistente]"); if (b) abrirAsistenteIA(b.dataset.asistente); });
+$("asiElegir").addEventListener("click", ev => { const b = ev.target.closest("[data-asi]"); if (b) verAsistente(b.dataset.asi); });
+$("asiVolver").addEventListener("click", () => verAsistente(""));
+$("asiRef").addEventListener("change", () => { $("asiTexto").value = promptAsistente($("dlgAsistente").dataset.modo); $("asiAviso").textContent = ""; });
+$("asiCopiar").addEventListener("click", () => {
+  const t = $("asiTexto").value, modo = $("dlgAsistente").dataset.modo;
+  const hecho = () => { $("asiAviso").textContent = "Prompt copiado. Pégalo en ChatGPT, Claude u otra IA" + (modo === "duda" ? " y escríbele tu duda." : ", contesta a sus preguntas y vuelve aquí para pegar su respuesta."); };
+  (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(hecho, () => {
+    $("asiTexto").focus(); $("asiTexto").select();
+    $("asiAviso").textContent = document.execCommand && document.execCommand("copy") ? "Prompt copiado." : "Mantén pulsado el texto y elige Copiar.";
+  });
+});
+$("asiPegar").addEventListener("click", () => { $("dlgAsistente").close(); abrirIA("pegar"); $("iaRespuesta").focus(); });
 pintarRutinas();
 
 // ---------- Ajustes de este dispositivo: barra y salto de los botones − y + ----------
@@ -12753,7 +12883,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v389" + (BETA ? " beta" : "");
+const VERSION_APP = "v390" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

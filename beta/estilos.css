@@ -413,6 +413,7 @@ dialog::backdrop { background: rgba(0,0,0,0.45); }
 .campo select, .ia-paso select { font-size: 16px; border: 1px solid var(--line); background: var(--card); color: var(--fg); border-radius: 8px; padding: 8px 10px; font-weight: 400; }
 .ia-paso { display: flex; flex-direction: column; gap: 10px; }
 .ia-paso textarea { font-size: 14px; line-height: 1.4; resize: vertical; }
+@media (max-width: 760px) { .ia-paso textarea:not([readonly]) { font-size: 16px; } }   /* oficial v340 / beta v392: iOS amplía la pantalla al escribir en una caja con letra de menos de 16 px («Pegar texto»); el prompt de solo lectura sigue a 12 px */
 #iaTexto { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--muted-txt); }
 .ia-tit { color: var(--fg); font-size: 18px; }
 .ia-vista { display: flex; flex-direction: column; gap: 10px; }

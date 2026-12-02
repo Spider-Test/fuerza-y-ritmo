@@ -10759,15 +10759,52 @@ function tipoRutinaImportada(r) {
   if (r.multi || r.semanas > 1 || /\bmesociclo\b/i.test(r.nombre)) return "mesociclo";
   return r.bloques.reduce((n, b) => n + b.sesiones.length, 0) === 1 ? "entrenamiento" : "elegir";
 }
+// v391 (MEJ-IMP-001): ejercicios que la importación crearía al guardar (sin vincular a uno del catálogo y sin otro igual, por nombre y tipo).
+// La importación no crea ejercicios sin confirmación expresa: se avisa en la vista previa y se pregunta al guardar.
+function ejerciciosNuevosIA(r) {
+  const vistos = new Map(), lista = vivos("ejercicios");
+  r.bloques.flatMap(b => b.sesiones).flatMap(s => s.items).flatMap(it => it.bloque ? it.tramos : [it]).forEach(e => {
+    if (catalogoElegidoIA.get(e) || lista.some(x => x.tipo === e.tipo && compacto(x.nombre) === compacto(e.ejercicio))) return;
+    const k = e.tipo + "|" + compacto(e.ejercicio);
+    if (!vistos.has(k)) vistos.set(k, e.ejercicio);
+  });
+  return [...vistos.values()];
+}
+function actualizarNuevosIA() {
+  const el = $("iaNuevos"), nuevos = rutinaIA ? ejerciciosNuevosIA(rutinaIA) : [];
+  el.hidden = !nuevos.length;
+  if (!nuevos.length) return;
+  const n = nuevos.length, lista = nuevos.join(", ");
+  el.textContent = puedeCrearEjercicios()
+    ? (n === 1 ? "1 ejercicio no está en tu catálogo: " : n + " ejercicios no están en tu catálogo: ") + lista + ". Al guardar te preguntaré antes de crearlo" + (n === 1 ? "" : "s") + ". Si alguno ya lo tienes con otro nombre, elígelo en su desplegable."
+    : (n === 1 ? "1 ejercicio no está en tu catálogo: " : n + " ejercicios no están en tu catálogo: ") + lista + ". Tu cuenta no puede crear ejercicios: elige en su desplegable uno de tu catálogo.";
+}
+async function confirmarNuevosIA(r) {
+  if (!puedeCrearEjercicios()) return true;   // sin permiso, exigirImportados avisa y no guarda nada
+  const nuevos = ejerciciosNuevosIA(r), n = nuevos.length;
+  if (!n) return true;
+  return confirmar(n === 1 ? "¿Crear 1 ejercicio nuevo?" : "¿Crear " + n + " ejercicios nuevos?",
+    "No " + (n === 1 ? "está" : "están") + " en tu catálogo: " + nuevos.join(", ") + ". Se crearán " + (creaComun() ? "en el catálogo común" : "como ejercicios personales") + " al guardar. Si alguno ya lo tienes con otro nombre, pulsa Cancelar y elígelo en la vista previa.",
+    n === 1 ? "Crearlo y guardar" : "Crearlos y guardar");
+}
+async function abrirMesoConfirmado() {
+  if (!rutinaIA || !validarEdicionIA()) return;
+  const r = rutinaIA;
+  if (!(await confirmarNuevosIA(r)) || rutinaIA !== r) return;
+  abrirMesoImportado();
+}
 function orientarImportacionIA() {
   const tipo = tipoRutinaImportada(rutinaIA);
-  if (tipo === "mesociclo") { abrirMesoImportado(); return; }
+  // v391: con ejercicios nuevos, el mesociclo pasa por la vista previa y se pregunta antes de crearlos (si se cancela, se quedan aquí para vincularlos)
+  if (tipo === "mesociclo" && !(puedeCrearEjercicios() && ejerciciosNuevosIA(rutinaIA).length)) { abrirMesoImportado(); return; }
   pasoIA("vista");
   $("iaVistaTit").textContent = rutinaIA.nombre.replace(/_/g, " ");
   $("iaAvisoDias").textContent = tipo === "entrenamiento"
     ? "Edita las partes y los ejercicios aquí. Los cambios no se guardan hasta que elijas dónde añadir el entreno."
+    : tipo === "mesociclo" ? "Es un plan de varias semanas. Revisa los ejercicios que no tienes y pulsa «Abrir editor de mesociclo»."
     : "Hay varias sesiones, pero no se indica una duración en semanas. Elige una sesión para el calendario o abre el editor de mesociclo para organizar el plan.";
   $("iaVistaCaja").scrollIntoView({ block: "start" });
+  if (tipo === "mesociclo") abrirMesoConfirmado();
 }
 function abrirMesoImportado() {
   if (!rutinaIA || !validarEdicionIA()) return;
@@ -10830,8 +10867,9 @@ function pintarVistaIA() {
   const r = rutinaIA;
   $("iaVistaCaja").hidden = !r;
   $("iaGuardarBarra").hidden = !r;
-  if (!r) return;
+  if (!r) { $("iaNuevos").hidden = true; return; }
   vistaRutina(r, $("iaVista"));
+  actualizarNuevosIA();
   const n = sesionesImportadas().length;
   $("iaPlantillas").textContent = "Guardar todas como plantillas (" + n + ")";
   $("iaPlantillas").hidden = n < 2;
@@ -10872,14 +10910,20 @@ $("iaRevisar").addEventListener("click", () => {
   if (!r.error) orientarImportacionIA();
 });
 $("iaRespuesta").addEventListener("input", () => { rutinaIA = null; $("iaError").textContent = ""; pintarVistaIA(); });
-$("iaPlantillas").addEventListener("click", () => { if (!rutinaIA || !validarEdicionIA()) return; $("dlgIA").close(); guardarRutina(rutinaIA, false); });
-$("iaLista").addEventListener("click", () => {
+$("iaPlantillas").addEventListener("click", async () => {
   if (!rutinaIA || !validarEdicionIA()) return;
   const r = rutinaIA;
+  if (!(await confirmarNuevosIA(r)) || rutinaIA !== r) return;   // v391 (MEJ-IMP-001)
+  $("dlgIA").close(); guardarRutina(r, false);
+});
+$("iaLista").addEventListener("click", async () => {
+  if (!rutinaIA || !validarEdicionIA()) return;
+  const r = rutinaIA;
+  if (!(await confirmarNuevosIA(r)) || rutinaIA !== r) return;   // v391 (MEJ-IMP-001)
   $("dlgIA").close();
   elegirLista("¿En qué lista guardo «" + r.nombre + "»?", l => guardarRutina(r, false, null, null, l));
 });
-$("iaMeso").addEventListener("click", abrirMesoImportado);
+$("iaMeso").addEventListener("click", abrirMesoConfirmado);   // v391: pregunta antes de crear ejercicios nuevos
 $("iaVolverTexto").addEventListener("click", () => { pasoIA("pegar"); $("iaPegar").scrollIntoView({ block: "start" }); });
 function actualizarGuardadoIA(cambiarNombre = false) {
   const destino = $("iaDestino").value;
@@ -10898,7 +10942,7 @@ $("iaContinuar").addEventListener("click", () => {
 });
 $("iaDestino").addEventListener("change", () => actualizarGuardadoIA());
 $("iaDiaSesion").addEventListener("change", () => actualizarGuardadoIA(true));
-$("iaAnadirDia").addEventListener("click", () => {
+$("iaAnadirDia").addEventListener("click", async () => {
   const r = rutinaIA, f = $("iaDiaFecha").value, destino = $("iaDestino").value;
   if (!r || !validarEdicionIA()) return;
   const original = sesionesImportadas()[Number($("iaDiaSesion").value)]?.s;
@@ -10906,6 +10950,7 @@ $("iaAnadirDia").addEventListener("click", () => {
   if (!original || !titulo) { avisoImportacionIA("Escribe el nombre del entreno para guardarlo."); $("iaDiaOp").open=true; $("iaNombreSesion").focus(); return; }
   if (destino !== "plantilla" && !fechaSerieValida(f)) { avisoImportacionIA("Elige un día válido para el calendario."); $("iaDiaOp").open=true; $("iaDiaFecha").focus(); $("iaDiaFecha").reportValidity(); return; }
   const s = { ...original, nombre: titulo };
+  if (!(await confirmarNuevosIA({ ...r, bloques: [{ sesiones: [s] }] })) || rutinaIA !== r) return;   // v391 (MEJ-IMP-001)
   if (destino !== "calendario") guardarRutina({ ...r, multi: false, bloques: [{ sesiones: [s] }] }, false);
   if (destino === "plantilla") { $("dlgIA").close(); return; }
   const nombre = nombreEntrenoLibre(f, s.nombre);   // v281: numeración común «Nombre (1)», «Nombre (2)»… (antes empezaba en (2) y solo miraba series y entrenos vacíos)
@@ -10924,6 +10969,8 @@ $("iaDocumentoAyuda").addEventListener("click", () => {
 $("iaAbrir").addEventListener("click", () => abrirIA("prompt"));
 $("iaDocArchivo").addEventListener("change", ev => { const f = ev.target.files[0]; ev.target.value = ""; if (f) importarDocumento(f); });
 $("iaPegarAbrir").addEventListener("click", () => { abrirIA("pegar"); $("iaRespuesta").focus(); });
+$("impTextoAbrir").addEventListener("click", () => { abrirIA("pegar"); $("iaRespuesta").focus(); });   // v391 (MEJ-IMP-001): «Pegar texto» en «Importar entrenamiento»
+$("iaVista").addEventListener("change", () => actualizarNuevosIA());   // v391: al vincular un ejercicio del catálogo se actualiza el aviso
 // v390 (MEJ-001 fase A, sin servidor): asistente «Añadir con IA». Prepara un prompt de serie con el que la IA externa
 // pregunta los datos uno a uno y responde en el formato de la app (entreno o mesociclo), o responde dudas con el texto de la Ayuda.
 // La respuesta se pega en el flujo de siempre («Pegar entreno de IA»); no se envía nada desde la app.
@@ -12883,7 +12930,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v390" + (BETA ? " beta" : "");
+const VERSION_APP = "v391" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";
@@ -13738,7 +13785,7 @@ document.querySelectorAll("#vistaPlan > .plan-sec[data-sec]").forEach(sec => {
   });
 });
 const GRUPOS_PLAN = {
-  crear: ["importar", "ia", "compartido"],
+  crear: ["documento", "importar", "ia", "compartido"],   // v391 (MEJ-IMP-001): «Importar entrenamiento» con sección propia
   entrenos: ["plantillas", "mesociclos", "rutinas"],
   cuenta: ["copia", "ajustes", "ayuda", "papelera", "sugerencias", "usuarios"]   // v387: + papelera (MEJ-PAPELERA-001)
 };

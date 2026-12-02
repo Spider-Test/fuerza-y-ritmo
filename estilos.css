@@ -3351,3 +3351,14 @@ button.en-nota.vacia { background: transparent; border: 1px dashed var(--line); 
   #selTipo button { grid-column: span 2; }
   #selTipo button:nth-child(n+4) { grid-column: span 3; }
 }
+
+/* v389 (MEJ-VIDEO-001): vídeos cortos de la Ayuda (botones y ventana del vídeo) */
+.ayuda-video { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 44px; margin: 6px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--accent-txt); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.ayuda-video span { color: var(--muted-txt); font-weight: 400; font-size: 0.85em; white-space: nowrap; }
+.ayuda-video-tema { display: inline-flex; width: auto; margin: 0; }
+#dlgVideo { width: min(440px, calc(100vw - 24px)); }
+.video-cuerpo { padding: 10px; gap: 8px; align-items: center; }
+#videoAyuda { display: block; aspect-ratio: 720 / 1558; height: min(calc(88vh - 130px), 760px, calc((min(440px, 100vw - 24px) - 22px) * 2.164)); height: min(calc(88dvh - 130px), 760px, calc((min(440px, 100vw - 24px) - 22px) * 2.164)); width: auto; max-width: 100%; object-fit: contain; background: #000; border-radius: 10px; }
+#videoAyuda[hidden] { display: none; }
+.video-error { margin: 0; padding: 12px 4px; color: var(--muted-txt); text-align: center; }
+#dlgAyuda:focus { outline: none; }   /* al cerrar el vídeo, Safari deja el foco en la propia ventana de la Ayuda y la marcaba con un marco azul */

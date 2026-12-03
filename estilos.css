@@ -751,6 +751,16 @@ dialog.pantalla[open] { display: flex; flex-direction: column; }
 .imp-v select { font-size: 14px; border: 1px solid var(--line); background: var(--card); color: var(--fg); border-radius: 8px; padding: 4px 6px; }
 .imp-n { color: var(--muted-txt); text-align: right; }
 .imp-v.c-serie .imp-d { font-weight: 700; color: var(--carrera); }
+.imp-v.nado.c-serie .imp-d { color: var(--natacion); }   /* beta v393 (MEJ-IMP-002): series de natación en la vista previa */
+.imp-corregir { gap: 8px; flex-wrap: wrap; }   /* beta v394: corregir metros o unir intervalos de natación en la vista previa */
+.imp-ed { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 4px; }
+.imp-ed button { font-size: 14px; min-height: 36px; padding: 4px 10px; }
+.imp-sel { width: 22px; height: 22px; margin-right: 4px; vertical-align: middle; accent-color: var(--accent); }   /* beta v395: seleccionar intervalos para unirlos */
+.imp-unir-barra .imp-eliminar { color: var(--error); }
+.imp-unir-barra { position: sticky; bottom: 0; z-index: 1; gap: 8px; flex-wrap: nowrap; padding: 8px 0; background: var(--bg); }
+.imp-unir-barra button { white-space: nowrap; }
+.imp-unir-barra .nav-btn:last-child:not(.imp-eliminar) { min-width: 44px; }
+@media (max-width: 760px) { .imp-ed .nav-btn, .imp-corregir .nav-btn, .imp-unir-barra .nav-btn, .imp-unir-barra .anadir { min-height: 44px; } }
 .imp-v.c-rec .imp-d, .imp-v.c-parado .imp-d, .imp-v.c-calent .imp-d, .imp-v.c-calma .imp-d { color: var(--muted-txt); }
 .imp-v.c-ignorar .imp-d { text-decoration: line-through; color: var(--muted-txt); }
 @media (max-width: 760px) { .imp-v select, .imp-modo { font-size: 16px; min-height: 40px; } }
@@ -2323,6 +2333,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 .comp-previa { display: flex; flex-direction: column; gap: 10px; }
 .comp-campo { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted-txt); }
 .comp-campo input, .comp-campo select, .comp-fila select { font: inherit; font-size: 15px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--fg); max-width: 100%; }
+@media (max-width: 760px) { .comp-campo input, .comp-campo select, .comp-fila select { font-size: 16px; } }   /* INC-UI-010: iOS amplía la pantalla al escribir en una caja con letra de menos de 16 px («Compartir») */
 .comp-check { display: flex; gap: 10px; align-items: flex-start; font-size: 14px; line-height: 1.35; }
 .comp-check input { margin-top: 3px; flex: none; width: 18px; height: 18px; }
 .comp-check-t { display: flex; flex-direction: column; gap: 2px; }

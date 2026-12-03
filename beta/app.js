@@ -12930,7 +12930,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v392" + (BETA ? " beta" : "");
+const VERSION_APP = "v393" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";
@@ -13140,6 +13140,7 @@ const INTENSIDAD_FIT = { 0: "serie", 1: "parado", 2: "calent", 3: "calma", 4: "r
 const DEPORTE_FIT = { 1: "running", 2: "cycling", 5: "swimming", 11: "walking", 17: "hiking" };
 function leerFIT(buf) {
   const f = decodificarFIT(buf), ses = f[18][0] || {};
+  const nado = ses[5] === 5 || (ses[5] == null && f[19].some(l => l[25] === 5));   // MEJ-IMP-002: natación (sport 5)
   const recs = f[20].filter(r => r[253] != null).map(r => ({
     t: r[253], d: r[5] != null ? r[5] / 100 : NaN,
     ele: r[78] != null ? r[78] / 5 - 500 : r[2] != null ? r[2] / 5 - 500 : NaN,   // altitud del barómetro si la hay
@@ -13165,14 +13166,17 @@ function leerFIT(buf) {
     v.fc = l[15] || (fcs.length ? Math.round(fcs.reduce((a, b) => a + b, 0) / fcs.length) : 0);
     v.fcMax = l[16] || (fcs.length ? Math.max(...fcs) : 0);
     const cad = l[17] || (cads.length ? cads.reduce((a, b) => a + b, 0) / cads.length : 0);
-    v.cad = cad ? Math.round(cad * 2) : 0;   // el FIT guarda zancadas por minuto (un pie); se muestran pasos
+    v.cad = cad && !nado ? Math.round(cad * 2) : 0;   // el FIT guarda zancadas por minuto (un pie); se muestran pasos. En natación es brazadas: no se guarda
+    if (nado) { if (ESTILO_FIT[l[38]]) v.estilo = ESTILO_FIT[l[38]]; if (l[32] > 0) v.largos = l[32]; }   // MEJ-IMP-002: estilo y largos, solo si el reloj los guarda
     v.objetivo = objetivoPaso(l[71]);
     Object.assign(v, analizarPulso(tramo.map(x => ({ t: x.t, fc: x.fc })), recs.length ? recs[0].t : 0) || {});
     return v;
   }).filter(v => v.tiempo > 0);
   const inicio = (ses[2] != null ? ses[2] : recs.length ? recs[0].t : laps[0][2]) ;
   const nombre = (f[26][0] && f[26][0][8]) || "";
-  return vueltas.length ? [{ inicio: (inicio + FIT_EPOCA) * 1000, nombre, deporte: DEPORTE_FIT[ses[5]] || "", vueltas, fit: true }] : [];
+  // Piscina: largo del vaso (en metros aunque sea de yardas) y si es de yardas; solo si el reloj lo guarda
+  const piscina = nado && ses[44] > 0 ? { largo: ses[44] / 100, yardas: ses[46] === 1 } : null;
+  return vueltas.length ? [{ inicio: (inicio + FIT_EPOCA) * 1000, nombre, deporte: DEPORTE_FIT[ses[5]] || (nado ? "swimming" : ""), vueltas, fit: true, ...(piscina ? { piscina } : {}) }] : [];
 }
 function filasCSV(texto) {
   const primera = texto.split("\n")[0], sep = (primera.match(/;/g) || []).length > (primera.match(/,/g) || []).length ? ";" : ",";
@@ -13220,7 +13224,7 @@ function leerCSVActividades(texto, archivo) {
   return filas.slice(1).map(f => {
     const tt = String((iM >= 0 && f[iM]) || (iE >= 0 && f[iE]) || "").trim(), tiempo = /:/.test(tt) ? leerTiempo(tt.replace(/\.\d+$/, "")) : parseFloat(tt.replace(",", "."));
     let d = parseFloat(String(f[iD] || "").replace(/\s/g, "").replace(",", "."));
-    if (d > 0 && d < 300) d *= 1000;   // en km
+    if (d > 0 && d < (iT >= 0 && esNatacion(f[iT]) ? 20 : 300)) d *= 1000;   // en km (MEJ-IMP-002: en natación, los metros van desde 20: «750» o «200» son metros)
     const v = { distancia: d || 0, tiempo: tiempo || 0 };
     if (iS >= 0 && parseFloat(f[iS]) >= 0) {
       // Si solo trae la subida, la bajada se toma igual (casi todas las carreras vuelven al punto de salida)
@@ -13289,16 +13293,38 @@ function patronSeries(v) {
 }
 let importadas = [];
 const noEsCarrera = d => /bik|cycl|ride|cicl|bici|swim|nata|walk|camin|hik|sender|yoga|weight|fuerza|gym/.test(norm(d));
+// ---------- MEJ-IMP-002: natación (piscina o aguas abiertas) con el mismo importador ----------
+// Se reconoce por el deporte del archivo (FIT 5, «Pool Swim», «Natación»…); si no lo dice (TCX «Other», CSV de vueltas), se elige en «Guardar como».
+// Solo se guarda lo que trae el archivo: distancia, tiempo, descansos, pulso y, del FIT, el estilo de cada intervalo. Brazadas, SWOLF y el largo del vaso no tienen sitio en las series (grupo 4).
+const esNatacion = d => /swim|natac|nado|piscina|pool|open ?water|aguas abiertas/.test(norm(d || ""));
+const ESTILO_FIT = { 0: "Crol", 1: "Espalda", 2: "Braza", 3: "Mariposa", 6: "Estilos" };   // 4 (técnica) y 5 (mixto) no dicen el estilo
+const ESTILOS_NADO = ["Crol", "Espalda", "Braza", "Mariposa", "Estilos"], NADO_GENERICO = "Natación";
+const ritmoNado = (t, d) => d > 0 ? fmtTiempo(t / (d / 100)) + "/100 m" : "";
+// Intervalos de natación: sin distancia es descanso; con intensidad del reloj (FIT), la que diga; el resto, series (sin adivinar por el ritmo)
+function clasificarNado(vueltas) {
+  const v = vueltas.map(x => ({ ...x, ritmo: x.distancia > 0 ? x.tiempo / (x.distancia / 1000) : Infinity }));
+  const reloj = v.some(x => x.intensidad != null && x.intensidad !== 0 && INTENSIDAD_FIT[x.intensidad]);
+  v.forEach(x => { x.clase = x.distancia < 1 ? "parado" : reloj ? INTENSIDAD_FIT[x.intensidad] || "serie" : "serie"; });
+  const series = v.filter(x => x.clase === "serie"), estilos = new Set(series.map(x => x.estilo || ""));
+  return { continuo: series.length < 2 || (!v.some(x => x.clase !== "serie") && estilos.size <= 1), vueltas: v, delReloj: reloj };
+}
+// Ejercicio de cada serie de natación: el elegido en la vista previa o, con «Según el archivo», el estilo del intervalo (si no lo trae, «Natación»)
+const ejercicioNado = (a, v) => a.estiloNado && a.estiloNado !== "archivo" ? a.estiloNado : (v && v.estilo) || NADO_GENERICO;
+const tipoImportacion = a => a.tipoApp || (esNatacion(a.deporte) ? "natacion" : "carrera");
 function prepararActividad(a) {
   const d0 = new Date(a.inicio), fecha = iso(d0), hora = String(d0.getHours()).padStart(2, "0") + ":" + String(d0.getMinutes()).padStart(2, "0");
   const total = a.vueltas.reduce((x, v) => ({ d: x.d + v.distancia, t: x.t + v.tiempo }), { d: 0, t: 0 });
-  const c = clasificarVueltas(a.vueltas), grupo = (a.nombre || "Carrera").slice(0, 40) + " · " + hora;
-  // Ya importada: misma sesión ese día, o casi la misma distancia de carrera ese día
-  const delDia = seriesVivas().filter(s => s.fecha === fecha && tipoDe(s.ejercicio_id) === "carrera");
+  const tipo = tipoImportacion(a), nado = tipo === "natacion";
+  const c = nado ? clasificarNado(a.vueltas) : clasificarVueltas(a.vueltas), grupo = (a.nombre || (nado ? "Natación" : "Carrera")).slice(0, 40) + " · " + hora;
+  // Ya importada: misma sesión ese día, o casi la misma distancia de ese deporte ese día
+  const delDia = seriesVivas().filter(s => s.fecha === fecha && tipoDe(s.ejercicio_id) === tipo);
   const kmDia = delDia.reduce((x, s) => x + n0(s.distancia) + n0(s.rec_dist), 0);
   const dup = delDia.some(s => s.grupo === grupo) || (kmDia > 0 && Math.abs(kmDia - total.d) <= total.d * 0.03);
-  return { ...a, fecha, hora, grupo, total, vueltas: c.vueltas, modo: c.continuo ? "rodaje" : "vueltas", bloque: patronSeries(c.vueltas).regular, dup, otro: noEsCarrera(a.deporte), importar: !dup && !noEsCarrera(a.deporte) };
+  const otro = !nado && noEsCarrera(a.deporte), estiloNado = nado ? (a.estiloNado || (c.vueltas.some(v => v.estilo) ? "archivo" : NADO_GENERICO)) : undefined;
+  return { ...a, tipoApp: tipo, estiloNado, fecha, hora, grupo, total, vueltas: c.vueltas, modo: c.continuo ? "rodaje" : "vueltas", bloque: patronSeries(c.vueltas).regular, dup, otro, importar: !dup && !otro };
 }
+// Vuelve a preparar una actividad de la vista previa con otro deporte o estilo (sin las marcas ni agrupaciones hechas a mano)
+const rePreparar = (a, cambios) => prepararActividad({ ...a, ...cambios, vueltas: a.vueltas.map(({ clase, ritmo, marcada, grupoManual, ...v }) => v) });
 async function leerArchivosImport(archivos) {
   $("impAviso").textContent = "";
   const nuevas = [];
@@ -13338,9 +13364,33 @@ function pintarImportar() {
     const chk = cab.querySelector("input");
     chk.checked = a.importar;
     chk.addEventListener("change", () => { a.importar = chk.checked; pintarBotonImport(); });
+    const nado = a.tipoApp === "natacion";
+    // Natación: tiempo nadando (sin los descansos) y ritmo por 100 m; los descansos aparte
+    const tNado = nado ? a.vueltas.filter(v => v.clase !== "parado").reduce((x, v) => x + v.tiempo, 0) : 0, tDesc = nado ? a.total.t - tNado : 0;
     cab.querySelector(".imp-t").textContent = NOMBRES[(new Date(a.inicio).getDay() + 6) % 7] + " " + fechaCorta(a.fecha) + " · " + a.hora + (a.nombre ? " · " + a.nombre : "") +
-      " — " + fmtDist(a.total.d) + " en " + fmtTiempo(a.total.t) + " (" + fmtTiempo(a.total.t / (a.total.d / 1000)) + "/km)";
+      " — " + fmtDist(a.total.d) + " en " + (nado ? fmtTiempo(tNado) + " (" + ritmoNado(tNado, a.total.d) + ")" + (tDesc >= 1 ? " + " + fmtTiempo(tDesc) + " de descanso" : "")
+        : fmtTiempo(a.total.t) + " (" + fmtTiempo(a.total.t / (a.total.d / 1000)) + "/km)");
     caja.appendChild(cab);
+    // MEJ-IMP-002: qué deporte es (para los archivos que no lo dicen, o lo dicen mal)
+    const dep = document.createElement("select");
+    dep.className = "imp-modo imp-dep";
+    dep.innerHTML = '<option value="carrera">Guardar como carrera</option><option value="natacion">Guardar como natación</option>';
+    dep.value = a.tipoApp;
+    dep.setAttribute("aria-label", "Deporte de esta actividad");
+    dep.addEventListener("change", () => { importadas[k] = rePreparar(a, { tipoApp: dep.value, estiloNado: undefined }); pintarImportar(); });
+    caja.appendChild(dep);
+    if (nado) {
+      const largos = a.vueltas.reduce((x, v) => x + n0(v.largos), 0), pis = a.piscina;
+      if (pis || largos) caja.appendChild(nota((pis ? "Piscina de " + (pis.yardas ? Math.round(pis.largo / 0.9144) + " yd (se guarda en metros)" : num(Math.round(pis.largo * 10) / 10) + " m") : "") + (pis && largos ? " · " : "") + (largos ? largos + " largos" : "") + ". El largo del vaso y los largos no se guardan; sí la distancia."));
+      const est = document.createElement("select");
+      est.className = "imp-modo imp-estilo";
+      const conEstilo = a.vueltas.some(v => v.estilo);
+      est.innerHTML = (conEstilo ? '<option value="archivo">Estilo: según el archivo</option>' : "") + [NADO_GENERICO, ...ESTILOS_NADO].map(n => '<option value="' + n + '">' + (n === NADO_GENERICO ? "Estilo: sin especificar (Natación)" : "Estilo: " + n) + "</option>").join("");
+      est.value = a.estiloNado;
+      est.setAttribute("aria-label", "Estilo de las series de natación");
+      est.addEventListener("change", () => { a.estiloNado = est.value; a.bloque = a.bloque && bloqueNadoPosible(a); pintarImportar(); });
+      caja.appendChild(est);
+    }
     if (a.fechaDudosa) {
       const fl = document.createElement("label");
       fl.className = "imp-fecha";
@@ -13352,7 +13402,7 @@ function pintarImportar() {
         if (!fi.value) return;
         const d = new Date(a.inicio), n = deIso(fi.value);
         n.setHours(d.getHours(), d.getMinutes());
-        importadas[k] = prepararActividad({ inicio: n.getTime(), nombre: a.nombre, deporte: a.deporte, fechaDudosa: true, vueltas: a.vueltas.map(v => ({ ...v })) });
+        importadas[k] = prepararActividad({ inicio: n.getTime(), nombre: a.nombre, deporte: a.deporte, tipoApp: a.tipoApp, estiloNado: a.estiloNado, fechaDudosa: true, vueltas: a.vueltas.map(v => ({ ...v })) });
         pintarImportar();
       });
       caja.appendChild(fl);
@@ -13362,7 +13412,8 @@ function pintarImportar() {
     if (a.vueltas.length > 1) {
       const modo = document.createElement("select");
       modo.className = "imp-modo";
-      modo.innerHTML = '<option value="rodaje">Como un rodaje (una sola serie)</option><option value="vueltas">Vuelta a vuelta (series y recuperaciones)</option>';
+      modo.innerHTML = nado ? '<option value="rodaje">Todo seguido (una serie)</option><option value="vueltas">Intervalo a intervalo</option>'
+        : '<option value="rodaje">Como un rodaje (una sola serie)</option><option value="vueltas">Vuelta a vuelta (series y recuperaciones)</option>';
       modo.value = a.modo;
       modo.setAttribute("aria-label", "Cómo guardar esta actividad");
       modo.addEventListener("change", () => { a.modo = modo.value; pintarImportar(); });
@@ -13373,7 +13424,7 @@ function pintarImportar() {
       tabla.className = "imp-vueltas";
       a.vueltas.forEach((v, i) => {
         const fila = document.createElement("div");
-        fila.className = "imp-v c-" + v.clase;
+        fila.className = "imp-v c-" + v.clase + (nado ? " nado" : "");
         fila.innerHTML = '<span class="imp-n"></span><span class="imp-d"></span><select></select>';
         fila.querySelector(".imp-n").textContent = i + 1;
         // Casilla para agrupar a mano las series en un bloque
@@ -13384,8 +13435,10 @@ function pintarImportar() {
           chk.addEventListener("change", () => { v.marcada = chk.checked; pintarImportar(); });
           fila.querySelector(".imp-n").prepend(chk);
         } else if (v.grupoManual != null) fila.querySelector(".imp-n").textContent = "▣ " + (i + 1);
-        const aj = v.factor && v.distancia >= 50 && isFinite(v.ritmo) ? v.ritmo / v.factor : 0;
-        fila.querySelector(".imp-d").textContent = fmtDist(v.distancia) + " · " + fmtTiempo(v.tiempo) + (isFinite(v.ritmo) && v.distancia >= 50 ? " · " + fmtTiempo(v.ritmo) + "/km" : "") +
+        const aj = !nado && v.factor && v.distancia >= 50 && isFinite(v.ritmo) ? v.ritmo / v.factor : 0;
+        if (nado) fila.querySelector(".imp-d").textContent = fmtDist(v.distancia) + " · " + fmtTiempo(v.tiempo) + (v.distancia >= 1 ? " · " + ritmoNado(v.tiempo, v.distancia) : "") +
+          (v.clase === "serie" ? " · " + ejercicioNado(a, v) : "") + (v.largos ? " · " + v.largos + " largos" : "") + (v.fc ? " · ♥ " + v.fc + (v.fcMax ? "/" + v.fcMax : "") : "");
+        else fila.querySelector(".imp-d").textContent = fmtDist(v.distancia) + " · " + fmtTiempo(v.tiempo) + (isFinite(v.ritmo) && v.distancia >= 50 ? " · " + fmtTiempo(v.ritmo) + "/km" : "") +
           (aj && Math.abs(aj - v.ritmo) >= 1 ? " (aj. " + fmtTiempo(aj) + ")" : "") + (n0(v.subida) + n0(v.bajada) > 0 ? " · +" + Math.round(n0(v.subida)) + " m / −" + Math.round(n0(v.bajada)) + " m" : "") +
           (v.fc ? " · ♥ " + v.fc + (v.fcMax ? "/" + v.fcMax : "") : "") + (v.cad ? " · " + v.cad + " ppm" : "") + (v.objetivo ? " · " + v.objetivo : "");
         const sel = fila.querySelector("select");
@@ -13402,7 +13455,9 @@ function pintarImportar() {
       if (marcadas.length >= 2 || grupos.length) {
         const bot = document.createElement("div");
         bot.className = "botonera imp-agrupar";
-        if (marcadas.length >= 2) {
+        const mezcla = nado && new Set(marcadas.map(v => ejercicioNado(a, v))).size > 1;
+        if (mezcla) caja.appendChild(nota("Solo se pueden agrupar series del mismo estilo."));
+        if (marcadas.length >= 2 && !mezcla) {
           const n = marcadas.length / periodoRepetido(marcadas.map(v => Math.round(v.distancia / 50)));
           const b = document.createElement("button");
           b.type = "button"; b.className = "anadir";
@@ -13421,8 +13476,9 @@ function pintarImportar() {
       }
       if (grupos.length) caja.appendChild(nota("Las vueltas con ▣ se guardarán como " + (grupos.length === 1 ? "una superserie" : grupos.length + " superseries") + " (×N según cuántas veces se repite su patrón)."));
       const p = patronSeries(a.vueltas);
-      caja.appendChild(nota(p.n ? p.n + (p.n === 1 ? " serie" : " series") + " → «" + p.nombre + "». Las recuperaciones y los descansos se guardan como descanso de la serie anterior; el calentamiento y la vuelta a la calma no cuentan para marcas." : "No hay ninguna vuelta marcada como serie."));
-      if (p.regular) {
+      if (nado) caja.appendChild(nota(p.n ? p.n + (p.n === 1 ? " serie" : " series") + " de natación, cada una con su estilo. Los descansos se guardan como descanso de la serie anterior; el calentamiento y la vuelta a la calma no cuentan para marcas." : "No hay ningún intervalo marcado como serie."));
+      else caja.appendChild(nota(p.n ? p.n + (p.n === 1 ? " serie" : " series") + " → «" + p.nombre + "». Las recuperaciones y los descansos se guardan como descanso de la serie anterior; el calentamiento y la vuelta a la calma no cuentan para marcas." : "No hay ninguna vuelta marcada como serie."));
+      if (p.regular && (!nado || bloqueNadoPosible(a))) {
         const b = document.createElement("label");
         b.className = "permiso";
         b.innerHTML = '<input type="checkbox"> Agrupar las series como superserie ×' + p.n;
@@ -13441,7 +13497,10 @@ function pintarBotonImport() {
   $("impGuardar").disabled = !n;
   $("impGuardar").textContent = n ? "Importar " + n + (n === 1 ? " actividad" : " actividades") : "Marca alguna actividad";
 }
+// Natación: una superserie ×N solo si todas sus series son del mismo ejercicio
+const bloqueNadoPosible = a => new Set(a.vueltas.filter(v => v.clase === "serie").map(v => ejercicioNado(a, v))).size === 1;
 function guardarActividad(a) {
+  if (a.tipoApp === "natacion") return guardarNatacion(a);
   let orden = Date.now() + Math.round(Math.random() * 1000);
   const filas = [];
   const fila = (ej, extra) => { const f = { id: nuevoId(), fecha: a.fecha, ejercicio_id: ej, orden: orden++, peso: 0, reps: 0, distancia: 0, tiempo: 0, descanso: 0, rec_dist: 0, pct: 0,
@@ -13480,6 +13539,46 @@ function guardarActividad(a) {
       if (v.clase === "serie") ultima = fila(idSerie, { distancia: d, tiempo: t, ...enBloque, ...desnivel([v], d, t), ...pulso([v]) });
       else if ((v.clase === "rec" || v.clase === "parado") && ultima) { ultima.descanso += t; if (v.clase === "rec") ultima.rec_dist += d; if (v.fcHist) ultima.fc_hist = sumaHist([ultima.fc_hist, v.fcHist]); }
       else if (v.clase === "calent" || v.clase === "calma") { fila(idPorNombre(v.clase === "calent" ? "Calentamiento carrera" : "Vuelta a la calma", "carrera"), { distancia: d, tiempo: t, calentamiento: true, ...desnivel([v], d, t), ...pulso([v]) }); ultima = null; }
+    });
+  }
+  filas.forEach(f => cambiar("series", f, true));
+  return filas.length;
+}
+// MEJ-IMP-002: natación. Mismas reglas que la carrera (series hechas en su fecha y grupo, descansos en la serie anterior, calentamiento y vuelta
+// a la calma aparte), con el ejercicio de su estilo, sin desnivel ni cadencia. Todo seguido: una serie con el tiempo nadando y los descansos como descanso.
+function guardarNatacion(a) {
+  let orden = Date.now() + Math.round(Math.random() * 1000);
+  const filas = [];
+  const fila = (ej, extra) => { const f = { id: nuevoId(), fecha: a.fecha, ejercicio_id: ej, orden: orden++, peso: 0, reps: 0, distancia: 0, tiempo: 0, descanso: 0, rec_dist: 0, pct: 0,
+    ciclo_id: "", calentamiento: false, hecha: true, grupo: a.grupo, meso_id: "", bloque_id: "", ronda: 0, borrado: false, ...extra }; filas.push(f); return f; };
+  const pulso = vs => {
+    const conFc = vs.filter(v => v.fc > 0), t = conFc.reduce((x, v) => x + v.tiempo, 0);
+    return { fc_media: t > 0 ? Math.round(conFc.reduce((x, v) => x + v.fc * v.tiempo, 0) / t) : 0, fc_max: Math.max(0, ...vs.map(v => n0(v.fcMax))), cadencia: 0,
+      fc_pico: Math.max(0, ...vs.map(v => n0(v.fcPico))), fc_hist: vs.some(v => v.fcHist) ? sumaHist(vs.map(v => v.fcHist)) : [] };
+  };
+  const vivas = a.vueltas.filter(v => v.clase !== "ignorar");
+  if (a.modo === "rodaje") {
+    const nadando = vivas.filter(v => v.clase !== "parado"), estilos = new Set(nadando.map(v => ejercicioNado(a, v)));
+    const nombre = estilos.size === 1 ? [...estilos][0] : NADO_GENERICO;
+    exigirEjercicios([[nombre, "natacion"]]);
+    fila(idPorNombre(nombre, "natacion"), { distancia: Math.round(nadando.reduce((x, v) => x + v.distancia, 0)), tiempo: Math.round(nadando.reduce((x, v) => x + v.tiempo, 0)),
+      descanso: Math.round(vivas.filter(v => v.clase === "parado").reduce((x, v) => x + v.tiempo, 0)), ...pulso(vivas) });
+  } else {
+    const nombres = [...new Set(vivas.filter(v => v.clase === "serie").map(v => ejercicioNado(a, v)))];
+    exigirEjercicios([...nombres.map(n => [n, "natacion"]), ...(vivas.some(v => v.clase === "calent") ? [["Calentamiento natación", "natacion"]] : []), ...(vivas.some(v => v.clase === "calma") ? [["Vuelta a la calma natación", "natacion"]] : [])]);
+    const p = patronSeries(a.vueltas), bloque = a.bloque && p.regular && bloqueNadoPosible(a) ? nuevoId() : "";
+    const manual = {};
+    [...new Set(a.vueltas.filter(v => v.grupoManual != null && v.clase === "serie").map(v => v.grupoManual))].forEach(g => {
+      const vs = a.vueltas.filter(v => v.grupoManual === g && v.clase === "serie");
+      manual[g] = { id: nuevoId(), p: periodoRepetido(vs.map(v => Math.round(v.distancia / 50))), k: 0 };
+    });
+    let ultima = null, ronda = 0;
+    a.vueltas.forEach(v => {
+      const d = Math.round(v.distancia), t = Math.round(v.tiempo), m = v.clase === "serie" && manual[v.grupoManual];
+      // Las rondas cuentan solo las series (los descansos van dentro de la serie anterior)
+      if (v.clase === "serie") ultima = fila(idPorNombre(ejercicioNado(a, v), "natacion"), { distancia: d, tiempo: t, ...(m ? { bloque_id: m.id, ronda: Math.floor(m.k++ / m.p) + 1 } : { bloque_id: bloque, ronda: bloque ? ++ronda : 0 }), ...pulso([v]) });
+      else if ((v.clase === "rec" || v.clase === "parado") && ultima) { ultima.descanso += t; if (v.clase === "rec") ultima.rec_dist += d; if (v.fcHist) ultima.fc_hist = sumaHist([ultima.fc_hist, v.fcHist]); }
+      else if (v.clase === "calent" || v.clase === "calma") { fila(idPorNombre(v.clase === "calent" ? "Calentamiento natación" : "Vuelta a la calma natación", "natacion"), { distancia: d, tiempo: t, calentamiento: true, ...pulso([v]) }); ultima = null; }
     });
   }
   filas.forEach(f => cambiar("series", f, true));

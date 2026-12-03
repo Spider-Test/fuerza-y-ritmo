@@ -12930,7 +12930,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v394" + (BETA ? " beta" : "");
+const VERSION_APP = "v395" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";
@@ -13324,13 +13324,14 @@ function prepararActividad(a) {
   return { ...a, tipoApp: tipo, estiloNado, fecha, hora, grupo, total, vueltas: c.vueltas, modo: c.continuo ? "rodaje" : "vueltas", bloque: patronSeries(c.vueltas).regular, dup, otro, importar: !dup && !otro };
 }
 // Vuelve a preparar una actividad de la vista previa con otro deporte o estilo (sin las marcas ni agrupaciones hechas a mano)
-const rePreparar = (a, cambios) => prepararActividad({ ...a, ...cambios, vueltas: a.vueltas.map(({ clase, ritmo, marcada, grupoManual, ...v }) => v) });
+const rePreparar = (a, cambios) => prepararActividad({ ...a, ...cambios, vueltas: a.vueltas.map(({ clase, ritmo, marcada, grupoManual, sel, ...v }) => v) });
 // v394 (MEJ-IMP-002, ampliación): corregir en la vista previa lo que el reloj apunta mal en natación, antes de guardar nada.
-// −/+ un largo de la piscina (25 m si el archivo no lo dice) y unir un intervalo con el siguiente (el reloj partió una serie en dos).
+// −/+ un largo de la piscina (25 m si el archivo no lo dice), también en los intervalos que el reloj dejó en 0 m, y unir los intervalos
+// que se seleccionen (v395: aunque haya en medio un «descanso» de 0 s; lo que queda en medio sin seleccionar pasa detrás del unido).
 // «Deshacer las correcciones» vuelve a los intervalos del archivo. Solo cambia la vista previa: se guarda al pulsar «Importar».
 const pasoNado = a => a.piscina && a.piscina.largo > 0 ? a.piscina.largo : 25;
 const etiquetaPaso = a => a.piscina && a.piscina.yardas ? Math.round(a.piscina.largo / 0.9144) + " yd" : num(Math.round(pasoNado(a) * 10) / 10) + " m";
-function antesDeCorregir(a) { if (!a.vueltasOrig) a.vueltasOrig = a.vueltas.map(v => ({ ...v })); }
+function antesDeCorregir(a) { if (!a.vueltasOrig) a.vueltasOrig = a.vueltas.map(({ sel, ...v }) => ({ ...v })); }
 const totalVueltas = a => { a.total = a.vueltas.reduce((x, v) => ({ d: x.d + v.distancia, t: x.t + v.tiempo }), { d: 0, t: 0 }); };
 function cambiarMetrosNado(a, i, signo) {
   const v = a.vueltas[i]; if (!v) return;
@@ -13338,11 +13339,13 @@ function cambiarMetrosNado(a, i, signo) {
   if (v.distOrig == null) v.distOrig = v.distancia;
   v.distancia = Math.max(0, Math.round((v.distancia + signo * pasoNado(a)) * 100) / 100);
   v.ritmo = v.distancia > 0 ? v.tiempo / (v.distancia / 1000) : Infinity;
+  // v395: un «descanso» de 0 m al que se le ponen metros es natación (serie); una serie que se deja en 0 m pasa a descanso
+  if (v.distancia > 0 && v.clase === "parado") v.clase = "serie";
+  else if (v.distancia <= 0 && v.clase === "serie") v.clase = "parado";
   totalVueltas(a); a.bloque = a.bloque && patronSeries(a.vueltas).regular && bloqueNadoPosible(a);
 }
-function unirIntervalos(a, i) {
-  const x = a.vueltas[i], y = a.vueltas[i + 1]; if (!x || !y) return;
-  antesDeCorregir(a);
+// Suma dos intervalos en uno (metros, tiempo, largos, pulso ponderado por tiempo, estilo si coincide)
+function fusionarIntervalos(x, y) {
   const serie = x.clase === "serie" || y.clase === "serie", base = serie && x.clase !== "serie" ? y : x;
   const tf = v => v.fc > 0 ? v.tiempo : 0, tfc = tf(x) + tf(y);
   const u = { ...base, distancia: x.distancia + y.distancia, tiempo: x.tiempo + y.tiempo, clase: serie ? "serie" : x.clase,
@@ -13354,13 +13357,35 @@ function unirIntervalos(a, i) {
   // Estilo: el de los dos si coincide o si solo uno lo tiene; si son distintos, ninguno (se guarda como «Natación» salvo que se elija otro)
   const estilo = x.estilo && y.estilo ? (x.estilo === y.estilo ? x.estilo : "") : x.estilo || y.estilo || "";
   if (estilo) u.estilo = estilo; else delete u.estilo;
-  delete u.marcada; delete u.grupoManual;
-  a.vueltas.splice(i, 2, u);
+  delete u.marcada; delete u.grupoManual; delete u.sel;
+  return u;
+}
+// Une los intervalos seleccionados en uno, en el sitio del primero. Lo que haya en medio sin seleccionar (p. ej. un descanso de 0 s)
+// no se pierde: pasa detrás del intervalo unido, en su orden (un descanso queda así como descanso de esa serie)
+function unirSeleccionados(a) {
+  const idx = a.vueltas.map((v, i) => v.sel ? i : -1).filter(i => i >= 0);
+  if (idx.length < 2) return;
+  antesDeCorregir(a);
+  const ini = idx[0], fin = idx[idx.length - 1];
+  const unido = idx.map(i => a.vueltas[i]).reduce(fusionarIntervalos);
+  if (unido.distancia > 0 && unido.clase === "parado") unido.clase = "serie";
+  const enMedio = a.vueltas.slice(ini, fin + 1).filter(v => !v.sel);
+  a.vueltas = [...a.vueltas.slice(0, ini), unido, ...enMedio, ...a.vueltas.slice(fin + 1)];
+  a.vueltas.forEach(v => { delete v.sel; });
+  totalVueltas(a); a.bloque = a.bloque && patronSeries(a.vueltas).regular && bloqueNadoPosible(a);
+}
+// v395 (propuesta del usuario): quitar de la vista previa los intervalos seleccionados (un largo fantasma, un descanso que sobra).
+// No se importan; «Deshacer las correcciones» los recupera. Siempre queda al menos uno.
+function eliminarSeleccionados(a) {
+  const quedan = a.vueltas.filter(v => !v.sel);
+  if (!quedan.length || quedan.length === a.vueltas.length) return;
+  antesDeCorregir(a);
+  a.vueltas = quedan;
   totalVueltas(a); a.bloque = a.bloque && patronSeries(a.vueltas).regular && bloqueNadoPosible(a);
 }
 function deshacerCorreccionesNado(a) {
   if (!a.vueltasOrig) return;
-  a.vueltas = a.vueltasOrig.map(v => ({ ...v })); delete a.vueltasOrig;
+  a.vueltas = a.vueltasOrig.map(({ sel, ...v }) => ({ ...v })); delete a.vueltasOrig;
   totalVueltas(a);
 }
 async function leerArchivosImport(archivos) {
@@ -13464,7 +13489,7 @@ function pintarImportar() {
       b.type = "button"; b.className = "nav-btn";
       b.textContent = a.editando ? "Listo" : "Corregir metros o unir intervalos";
       b.setAttribute("aria-expanded", a.editando ? "true" : "false");
-      b.addEventListener("click", () => { a.editando = !a.editando; pintarImportar(); });
+      b.addEventListener("click", () => { a.editando = !a.editando; a.vueltas.forEach(v => { delete v.sel; }); pintarImportar(); });
       bc.appendChild(b);
       if (a.vueltasOrig) {
         const d = document.createElement("button");
@@ -13474,7 +13499,7 @@ function pintarImportar() {
         bc.appendChild(d);
       }
       caja.appendChild(bc);
-      if (a.editando) caja.appendChild(nota("Con − y + quitas o añades un largo (" + etiquetaPaso(a) + "). «Unir con el siguiente» suma ese intervalo y el de debajo en uno (metros y tiempo). No se guarda nada hasta pulsar «Importar»."));
+      if (a.editando) caja.appendChild(nota("Con − y + quitas o añades un largo (" + etiquetaPaso(a) + "), también donde el reloj puso 0 m. Para unir, marca los intervalos y pulsa «Unir los seleccionados»: se suman metros y tiempo; lo que quede en medio sin marcar (por ejemplo un descanso de 0 s) pasa detrás. «Eliminar» quita los marcados de la importación y ✕ los desmarca. «Deshacer las correcciones» lo recupera todo. No se guarda nada hasta pulsar «Importar»."));
     }
     // Natación: al corregir se ven los intervalos también en «Todo seguido» (p. ej. una actividad de un solo intervalo)
     if (a.modo === "vueltas" || (nado && a.editando)) {
@@ -13486,7 +13511,13 @@ function pintarImportar() {
         fila.innerHTML = '<span class="imp-n"></span><span class="imp-d"></span><select></select>';
         fila.querySelector(".imp-n").textContent = i + 1;
         // Casilla para agrupar a mano las series en un bloque
-        if (a.modo === "vueltas" && v.clase === "serie" && v.grupoManual == null) {
+        if (nado && a.editando) {
+          const chk = document.createElement("input");
+          chk.type = "checkbox"; chk.className = "imp-sel"; chk.checked = !!v.sel;
+          chk.setAttribute("aria-label", "Seleccionar el intervalo " + (i + 1) + " para unirlo");
+          chk.addEventListener("change", () => { v.sel = chk.checked; pintarImportar(); });
+          fila.querySelector(".imp-n").prepend(chk);
+        } else if (a.modo === "vueltas" && v.clase === "serie" && v.grupoManual == null) {
           const chk = document.createElement("input");
           chk.type = "checkbox"; chk.className = "imp-marca"; chk.checked = !!v.marcada;
           chk.setAttribute("aria-label", "Elegir la vuelta " + (i + 1) + " para agruparla");
@@ -13509,17 +13540,37 @@ function pintarImportar() {
           const ed = document.createElement("div");
           ed.className = "imp-ed";
           const bt = (txt, et, fn, off) => { const x = document.createElement("button"); x.type = "button"; x.className = "nav-btn"; x.textContent = txt; x.setAttribute("aria-label", et); x.disabled = !!off; x.addEventListener("click", () => { fn(); pintarImportar(); }); ed.appendChild(x); };
-          // Un descanso parado no lleva metros: solo se puede unir (si el reloj lo apuntó mal, cámbialo antes a «Serie»)
-          if (v.clase !== "parado") {
-            bt("− " + etiquetaPaso(a), "Quitar " + etiquetaPaso(a) + " al intervalo " + (i + 1), () => cambiarMetrosNado(a, i, -1), v.distancia <= 0);
-            bt("+ " + etiquetaPaso(a), "Añadir " + etiquetaPaso(a) + " al intervalo " + (i + 1), () => cambiarMetrosNado(a, i, 1));
-          }
-          if (i < a.vueltas.length - 1) { bt("Unir con el siguiente", "Unir el intervalo " + (i + 1) + " con el " + (i + 2), () => unirIntervalos(a, i)); ed.lastChild.classList.add("imp-unir"); }
+          // v395: también en los «descansos» de 0 m (el reloj a veces no cuenta un largo); al ponerle metros pasa a serie
+          bt("− " + etiquetaPaso(a), "Quitar " + etiquetaPaso(a) + " al intervalo " + (i + 1), () => cambiarMetrosNado(a, i, -1), v.distancia <= 0);
+          bt("+ " + etiquetaPaso(a), "Añadir " + etiquetaPaso(a) + " al intervalo " + (i + 1), () => cambiarMetrosNado(a, i, 1));
           fila.appendChild(ed);
         }
         tabla.appendChild(fila);
       });
       caja.appendChild(tabla);
+      if (nado && a.editando) {
+        const n = a.vueltas.filter(v => v.sel).length, barra = document.createElement("div");
+        barra.className = "botonera imp-unir-barra";
+        const u = document.createElement("button");
+        u.type = "button"; u.className = "anadir"; u.disabled = n < 2;
+        u.textContent = n >= 2 ? "Unir " + n : n ? "Unir" : "Marca 2 o más para unirlos";
+        u.setAttribute("aria-label", n >= 2 ? "Unir los " + n + " seleccionados" : "Unir: marca 2 o más intervalos");
+        u.addEventListener("click", () => { unirSeleccionados(a); pintarImportar(); });
+        barra.appendChild(u);
+        if (n) {
+          const e = document.createElement("button");
+          e.type = "button"; e.className = "nav-btn imp-eliminar"; e.disabled = n >= a.vueltas.length;
+          e.textContent = "Eliminar " + n;
+          e.setAttribute("aria-label", "Eliminar " + (n === 1 ? "el seleccionado" : "los " + n + " seleccionados") + " de la importación");
+          e.addEventListener("click", () => { eliminarSeleccionados(a); pintarImportar(); });
+          barra.appendChild(e);
+          const q = document.createElement("button");
+          q.type = "button"; q.className = "nav-btn"; q.textContent = "✕"; q.setAttribute("aria-label", "Quitar selección"); q.title = "Quitar selección";
+          q.addEventListener("click", () => { a.vueltas.forEach(v => { delete v.sel; }); pintarImportar(); });
+          barra.appendChild(q);
+        }
+        caja.appendChild(barra);
+      }
     }
     if (a.modo === "vueltas") {
       // Agrupar a mano: las vueltas marcadas forman un bloque ×N (N según el patrón de distancias que se repite)

@@ -3413,3 +3413,17 @@ button.en-nota.vacia { background: transparent; border: 1px dashed var(--line); 
 @media (max-width: 760px), (pointer: coarse) {
   [data-sec="documento"] .botonera > .nav-btn, [data-sec="documento"] .botonera > .doc-btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
 }
+
+
+/* v396 (MEJ-RM-001): 1RM estimado de Bilbo en la pantalla del entreno (solo informativo) y «Calcular desde una serie…» en la ficha. */
+.en-rmbilbo { margin: 8px 0 0; padding: 8px 10px; border-left: 4px solid var(--accent, #2f7d5b); background: var(--accent-soft); border-radius: 8px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.rm-calc-btn { margin-top: 8px; }
+.rm-calc { margin-top: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
+.rm-calc-campos { gap: 10px; flex-wrap: wrap; }
+.rm-calc-campos .campo { flex: 1 1 120px; min-width: 0; }
+.rm-calc-campos input { width: 100%; }
+.rm-calc-res { margin: 6px 0; font-weight: 600; }
+@media (max-width: 760px) {
+  .rm-calc-btn, .rm-calc .nav-btn, .rm-calc .anadir { min-height: 44px; }
+  .rm-calc input { font-size: 16px; }   /* sin ampliación del iPhone al escribir */
+}

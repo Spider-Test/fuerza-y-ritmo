@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://qqyedigitphvitejquxo.supabase.co blob: data:">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://qtdvehlewuuljolistlw.supabase.co blob: data:">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fuerza y Ritmo</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v393">
+<link rel="stylesheet" href="estilos.css?v=v340">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -164,9 +164,9 @@
       <p class="menu-det nota">Reconoce el formato de la app y planes sencillos con sesiones y ejercicios (por ejemplo «Sentadilla: 3x10»). Una foto o un PDF escaneado no tienen texto que la app pueda leer: te prepara un prompt para que se lo pases a una IA junto con el archivo. Si el plan trae ejercicios que no tienes, la app te pregunta antes de crearlos.</p>
     </section>
     <section class="plan-sec" data-sec="importar">
-      <h3>Importar carreras y natación</h3>
-      <p class="vacio-lista">Importa una actividad del reloj (FIT, GPX o TCX), COROS o un CSV de Strava/Garmin, de carrera o de natación. Las vueltas o intervalos se guardan como series y sus recuperaciones como descanso.</p>
-      <div class="botonera"><button type="button" class="anadir" id="impAbrir">Elegir archivo de actividad…</button></div>
+      <h3>Importar carreras</h3>
+      <p class="vacio-lista">Importa una actividad del reloj (FIT, GPX o TCX), COROS o un CSV de Strava/Garmin. Las vueltas se guardan como series y sus recuperaciones como descanso.</p>
+      <div class="botonera"><button type="button" class="anadir" id="impAbrir">Elegir archivo de carrera…</button></div>
     </section>
     <section class="plan-sec" data-sec="ia">
       <h3>Crear con IA</h3>
@@ -327,8 +327,8 @@
     <button class="cerrar" aria-label="Cerrar" autofocus>✕</button>
   </form>
   <div class="d-cuerpo">
-    <p id="detAvisoLectura" class="aviso-estim" hidden>Ficha en modo consulta: se abre desde el entreno y aquí no se edita. Al cerrarla vuelves a la misma serie.</p>
     <p id="detAvisoComun" class="aviso-estim" hidden>Ejercicio del catálogo común: solo lo editan el administrador y quien él autorice. Tus series y tu 1RM son solo tuyos.</p>
+    <p id="detAvisoLectura" class="aviso-estim" hidden>Ficha en modo consulta: se abre desde el entrenamiento y aquí no se edita. Al cerrarla vuelves a la misma serie.</p>
     <label id="detCompSec" class="permiso" hidden><input type="checkbox" id="detComp"> En el catálogo común (lo ven todos los usuarios aprobados)</label>
     <section id="detMedidaSec" hidden>
       <h3>Cómo se hace y cómo mides tu progreso</h3>
@@ -434,6 +434,23 @@
     </div>
   </form>
 </dialog>
+<dialog id="dlgFechaPlant" aria-label="Elegir fecha">
+  <form method="dialog" class="d-cab">
+    <h3 class="d-tit">Añadir a una fecha</h3>
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+  </form>
+  <div class="d-cuerpo">
+    <p class="menu-det" id="fpResumen" style="padding:0"></p>
+    <label class="campo">Fecha <input id="fpFecha" type="date" min="1000-01-01" max="9999-12-31" aria-describedby="fpElegida"></label>
+    <p class="eb-nota" id="fpElegida" role="status"></p>
+    <p class="aviso" id="fpAviso" role="status"></p>
+    <div class="d-botones">
+      <button type="button" class="nav-btn" id="fpCancelar">Cancelar</button>
+      <button type="button" class="anadir" id="fpAnadir" disabled>Añadir</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="dlgRitmos" aria-labelledby="crTitulo">
   <form method="dialog" class="d-cab">
     <h3 id="crTitulo" class="d-tit">Calculadora de ritmos</h3>
@@ -476,6 +493,14 @@
   </form>
 </dialog>
 
+<dialog id="dlgCalent" aria-label="Calentamiento guardado">
+  <form method="dialog" class="d-cab">
+    <h3 class="d-tit" id="calTit">Calentamiento</h3>
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+  </form>
+  <div class="d-cuerpo" id="calCuerpo"></div>
+</dialog>
+
 <dialog id="dlgBloque" aria-label="Nueva superserie">
   <form method="dialog" class="d-cab">
     <h3 class="d-tit">Nueva superserie</h3>
@@ -493,31 +518,6 @@
     <div class="d-botones">
       <button type="button" class="nav-btn" id="blqVacio" title="Una superserie sin ejercicios: luego arrastras ejercicios del entreno dentro con ≡">Crear vacío</button>
       <button type="button" class="anadir" id="blqCrear">Crear superserie</button>
-    </div>
-  </div>
-</dialog>
-
-<dialog id="dlgCalent" aria-label="Calentamiento guardado">
-  <form method="dialog" class="d-cab">
-    <h3 class="d-tit" id="calTit">Calentamiento</h3>
-    <button class="cerrar" aria-label="Cerrar">✕</button>
-  </form>
-  <div class="d-cuerpo" id="calCuerpo"></div>
-</dialog>
-
-<dialog id="dlgFechaPlant" aria-label="Elegir fecha">
-  <form method="dialog" class="d-cab">
-    <h3 class="d-tit">Añadir a una fecha</h3>
-    <button class="cerrar" aria-label="Cerrar">✕</button>
-  </form>
-  <div class="d-cuerpo">
-    <p class="menu-det" id="fpResumen" style="padding:0"></p>
-    <label class="campo">Fecha <input id="fpFecha" type="date" min="1000-01-01" max="9999-12-31" aria-describedby="fpElegida"></label>
-    <p class="eb-nota" id="fpElegida" role="status"></p>
-    <p class="aviso" id="fpAviso" role="status"></p>
-    <div class="d-botones">
-      <button type="button" class="nav-btn" id="fpCancelar">Cancelar</button>
-      <button type="button" class="anadir" id="fpAnadir" disabled>Añadir</button>
     </div>
   </div>
 </dialog>
@@ -888,9 +888,8 @@
       <p>En <b>Entrenos → Plantillas y mesociclos → Rutinas tipo</b> tienes algunos ejemplos listos. Todo se copia a tus plantillas y lo puedes editar como cualquier otra.</p>
       <p>Son sugerencias generales, no un plan médico ni personalizado.</p>
     </details>
-    <details><summary>Importar carreras y natación</summary>
+    <details><summary>Importar carreras</summary>
       <p>En <b>Entrenos → Crear o importar → Importar carreras</b> subes un archivo GPX o TCX del reloj o de Strava, el CSV de actividades de Strava o Garmin, o el <b>CSV de vueltas de COROS</b> (en la app de COROS, la actividad → exportar vueltas). Cada carrera se guarda en su fecha con distancia y tiempo, y alimenta Marcas y ritmos.</p>
-      <p><b>Natación:</b> con los mismos archivos (mejor el FIT del reloj). Si el archivo dice que es natación (piscina o aguas abiertas), sale como natación; si no lo dice (por ejemplo un TCX), elige <b>Guardar como natación</b> en la vista previa. Cada intervalo se guarda como una serie con su distancia y tiempo, y los descansos como descanso de la serie anterior. El ejercicio es el <b>estilo</b>: del FIT se toma el de cada intervalo (crol, espalda, braza, mariposa o estilos); si el archivo no lo trae, se guarda como «Natación» o eliges uno en <b>Estilo</b>. Se guardan también las pulsaciones. El largo de la piscina y los largos se muestran pero no se guardan; en piscinas de yardas, la distancia se guarda en metros. Alimenta <b>Marcas → Mejores marcas en piscina</b>.</p>
       <p><b>Archivos FIT (lo más completo):</b> en la app de COROS, abre la actividad → compartir (arriba) → <b>Exportar archivo .fit</b>; en COROS Training Hub (web), la actividad → Exportar → FIT. En Garmin Connect (web), la actividad → ⚙ → <b>Exportar original</b> (descarga un .zip: descomprímelo y elige el .fit). Del FIT se toman la fecha y la hora, cada vuelta con su tipo según el reloj (sin adivinar por el ritmo), el nombre del entrenamiento programado y sus objetivos, el desnivel del barómetro, y las pulsaciones media y máxima y la cadencia.</p>
       <p><b>Dónde ver tus pulsaciones:</b> en <b>Marcas → Pulsaciones</b> (el primer apartado): FC máxima, de dónde sale (y un botón para ir a esa actividad), FC en reposo, zonas Z1–Z5 con sus pulsaciones, el tiempo en cada zona de las últimas 4 semanas y la gráfica de tu pico de FC en cada actividad. Con <b>Editar</b> eliges cómo se calcula y pones tu edad o tu FC en reposo. En el día, cada carrera importada muestra su FC media y máxima debajo del total, y cada serie la suya.</p>
       <p><b>FC máxima automática:</b> se calcula con el pico mantenido (media de 10 segundos) de tus archivos FIT y TCX de los últimos 6 meses, descartando los primeros minutos, los saltos bruscos y los valores imposibles. Ajustes y Marcas te dicen de dónde sale («168 ppm · Series 1000 m del 2 nov»). En <b>Ajustes → Cómo se calcula tu FC máxima</b> eliges: <b>automática</b> (con tus archivos; mientras no haya, por tu edad), <b>por tu edad</b> (fórmula de Tanaka: 208 − 0,7 × edad) o <b>a mano</b>. Debajo ves lo que da cada opción y cuál se usa. Si un archivo supera la que usas, te avisa. La FC en reposo (opcional) hace que las zonas se calculen sobre tu reserva.</p>
@@ -1077,13 +1076,13 @@
   </div>
 </dialog>
 
-<dialog id="dlgImport" aria-label="Importar carreras y natación">
+<dialog id="dlgImport" aria-label="Importar carreras">
   <form method="dialog" class="d-cab">
-    <h3 class="d-tit">Importar carreras y natación</h3>
+    <h3 class="d-tit">Importar carreras</h3>
     <button class="cerrar" aria-label="Cerrar">✕</button>
   </form>
   <div class="d-cuerpo">
-    <p class="menu-det nota">Elige uno o varios archivos: GPX o TCX exportados del reloj (Garmin, Coros, Suunto, Polar…) o de una actividad de Strava, el CSV de actividades de Strava o Garmin Connect, o el CSV de vueltas de una actividad de la app de COROS. Revisa cada vuelta antes de importar. La natación se reconoce sola si el archivo dice el deporte (FIT, CSV de Strava o Garmin); si no, elige «Guardar como natación».</p>
+    <p class="menu-det nota">Elige uno o varios archivos: GPX o TCX exportados del reloj (Garmin, Coros, Suunto, Polar…) o de una actividad de Strava, el CSV de actividades de Strava o Garmin Connect, o el CSV de vueltas de una actividad de la app de COROS. Revisa cada vuelta antes de importar.</p>
     <div class="botonera"><label class="anadir imp-elegir">Elegir archivo…<input type="file" id="impArchivo" accept=".fit,.gpx,.tcx,.csv,.xml,application/gpx+xml,text/csv,application/octet-stream" multiple hidden></label></div>
     <p class="aviso" id="impAviso" role="status"></p>
     <div id="impLista" class="imp-lista"></div>
@@ -1185,6 +1184,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v393"></script>
+<script src="app.js?v=v340"></script>
 </body>
 </html>

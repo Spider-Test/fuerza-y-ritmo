@@ -752,6 +752,11 @@ dialog.pantalla[open] { display: flex; flex-direction: column; }
 .imp-n { color: var(--muted-txt); text-align: right; }
 .imp-v.c-serie .imp-d { font-weight: 700; color: var(--carrera); }
 .imp-v.nado.c-serie .imp-d { color: var(--natacion); }   /* beta v393 (MEJ-IMP-002): series de natación en la vista previa */
+.imp-corregir { gap: 8px; flex-wrap: wrap; }   /* beta v394: corregir metros o unir intervalos de natación en la vista previa */
+.imp-ed { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 4px; }
+.imp-ed button { font-size: 14px; min-height: 36px; padding: 4px 10px; }
+.imp-ed .imp-unir { margin-left: auto; }
+@media (max-width: 760px) { .imp-ed .nav-btn, .imp-corregir .nav-btn { min-height: 44px; } }
 .imp-v.c-rec .imp-d, .imp-v.c-parado .imp-d, .imp-v.c-calent .imp-d, .imp-v.c-calma .imp-d { color: var(--muted-txt); }
 .imp-v.c-ignorar .imp-d { text-decoration: line-through; color: var(--muted-txt); }
 @media (max-width: 760px) { .imp-v select, .imp-modo { font-size: 16px; min-height: 40px; } }

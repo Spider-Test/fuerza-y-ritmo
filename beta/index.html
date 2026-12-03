@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v393">
+<link rel="stylesheet" href="estilos.css?v=v394">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -890,7 +890,7 @@
     </details>
     <details><summary>Importar carreras y natación</summary>
       <p>En <b>Entrenos → Crear o importar → Importar carreras</b> subes un archivo GPX o TCX del reloj o de Strava, el CSV de actividades de Strava o Garmin, o el <b>CSV de vueltas de COROS</b> (en la app de COROS, la actividad → exportar vueltas). Cada carrera se guarda en su fecha con distancia y tiempo, y alimenta Marcas y ritmos.</p>
-      <p><b>Natación:</b> con los mismos archivos (mejor el FIT del reloj). Si el archivo dice que es natación (piscina o aguas abiertas), sale como natación; si no lo dice (por ejemplo un TCX), elige <b>Guardar como natación</b> en la vista previa. Cada intervalo se guarda como una serie con su distancia y tiempo, y los descansos como descanso de la serie anterior. El ejercicio es el <b>estilo</b>: del FIT se toma el de cada intervalo (crol, espalda, braza, mariposa o estilos); si el archivo no lo trae, se guarda como «Natación» o eliges uno en <b>Estilo</b>. Se guardan también las pulsaciones. El largo de la piscina y los largos se muestran pero no se guardan; en piscinas de yardas, la distancia se guarda en metros. Alimenta <b>Marcas → Mejores marcas en piscina</b>.</p>
+      <p><b>Natación:</b> con los mismos archivos (mejor el FIT del reloj). Si el archivo dice que es natación (piscina o aguas abiertas), sale como natación; si no lo dice (por ejemplo un TCX), elige <b>Guardar como natación</b> en la vista previa. Si el reloj ha apuntado mal algún largo o ha partido una serie en dos, pulsa <b>Corregir metros o unir intervalos</b>: con − y + quitas o añades un largo a cada intervalo y con <b>Unir con el siguiente</b> juntas dos intervalos en uno (se suman metros y tiempo). <b>Deshacer las correcciones</b> vuelve a lo que traía el archivo; nada se guarda hasta pulsar «Importar». Cada intervalo se guarda como una serie con su distancia y tiempo, y los descansos como descanso de la serie anterior. El ejercicio es el <b>estilo</b>: del FIT se toma el de cada intervalo (crol, espalda, braza, mariposa o estilos); si el archivo no lo trae, se guarda como «Natación» o eliges uno en <b>Estilo</b>. Se guardan también las pulsaciones. El largo de la piscina y los largos se muestran pero no se guardan; en piscinas de yardas, la distancia se guarda en metros. Alimenta <b>Marcas → Mejores marcas en piscina</b>.</p>
       <p><b>Archivos FIT (lo más completo):</b> en la app de COROS, abre la actividad → compartir (arriba) → <b>Exportar archivo .fit</b>; en COROS Training Hub (web), la actividad → Exportar → FIT. En Garmin Connect (web), la actividad → ⚙ → <b>Exportar original</b> (descarga un .zip: descomprímelo y elige el .fit). Del FIT se toman la fecha y la hora, cada vuelta con su tipo según el reloj (sin adivinar por el ritmo), el nombre del entrenamiento programado y sus objetivos, el desnivel del barómetro, y las pulsaciones media y máxima y la cadencia.</p>
       <p><b>Dónde ver tus pulsaciones:</b> en <b>Marcas → Pulsaciones</b> (el primer apartado): FC máxima, de dónde sale (y un botón para ir a esa actividad), FC en reposo, zonas Z1–Z5 con sus pulsaciones, el tiempo en cada zona de las últimas 4 semanas y la gráfica de tu pico de FC en cada actividad. Con <b>Editar</b> eliges cómo se calcula y pones tu edad o tu FC en reposo. En el día, cada carrera importada muestra su FC media y máxima debajo del total, y cada serie la suya.</p>
       <p><b>FC máxima automática:</b> se calcula con el pico mantenido (media de 10 segundos) de tus archivos FIT y TCX de los últimos 6 meses, descartando los primeros minutos, los saltos bruscos y los valores imposibles. Ajustes y Marcas te dicen de dónde sale («168 ppm · Series 1000 m del 2 nov»). En <b>Ajustes → Cómo se calcula tu FC máxima</b> eliges: <b>automática</b> (con tus archivos; mientras no haya, por tu edad), <b>por tu edad</b> (fórmula de Tanaka: 208 − 0,7 × edad) o <b>a mano</b>. Debajo ves lo que da cada opción y cuál se usa. Si un archivo supera la que usas, te avisa. La FC en reposo (opcional) hace que las zonas se calculen sobre tu reserva.</p>
@@ -1185,6 +1185,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v393"></script>
+<script src="app.js?v=v394"></script>
 </body>
 </html>

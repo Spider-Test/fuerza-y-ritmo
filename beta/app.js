@@ -12930,7 +12930,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v393" + (BETA ? " beta" : "");
+const VERSION_APP = "v394" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";
@@ -13325,6 +13325,44 @@ function prepararActividad(a) {
 }
 // Vuelve a preparar una actividad de la vista previa con otro deporte o estilo (sin las marcas ni agrupaciones hechas a mano)
 const rePreparar = (a, cambios) => prepararActividad({ ...a, ...cambios, vueltas: a.vueltas.map(({ clase, ritmo, marcada, grupoManual, ...v }) => v) });
+// v394 (MEJ-IMP-002, ampliación): corregir en la vista previa lo que el reloj apunta mal en natación, antes de guardar nada.
+// −/+ un largo de la piscina (25 m si el archivo no lo dice) y unir un intervalo con el siguiente (el reloj partió una serie en dos).
+// «Deshacer las correcciones» vuelve a los intervalos del archivo. Solo cambia la vista previa: se guarda al pulsar «Importar».
+const pasoNado = a => a.piscina && a.piscina.largo > 0 ? a.piscina.largo : 25;
+const etiquetaPaso = a => a.piscina && a.piscina.yardas ? Math.round(a.piscina.largo / 0.9144) + " yd" : num(Math.round(pasoNado(a) * 10) / 10) + " m";
+function antesDeCorregir(a) { if (!a.vueltasOrig) a.vueltasOrig = a.vueltas.map(v => ({ ...v })); }
+const totalVueltas = a => { a.total = a.vueltas.reduce((x, v) => ({ d: x.d + v.distancia, t: x.t + v.tiempo }), { d: 0, t: 0 }); };
+function cambiarMetrosNado(a, i, signo) {
+  const v = a.vueltas[i]; if (!v) return;
+  antesDeCorregir(a);
+  if (v.distOrig == null) v.distOrig = v.distancia;
+  v.distancia = Math.max(0, Math.round((v.distancia + signo * pasoNado(a)) * 100) / 100);
+  v.ritmo = v.distancia > 0 ? v.tiempo / (v.distancia / 1000) : Infinity;
+  totalVueltas(a); a.bloque = a.bloque && patronSeries(a.vueltas).regular && bloqueNadoPosible(a);
+}
+function unirIntervalos(a, i) {
+  const x = a.vueltas[i], y = a.vueltas[i + 1]; if (!x || !y) return;
+  antesDeCorregir(a);
+  const serie = x.clase === "serie" || y.clase === "serie", base = serie && x.clase !== "serie" ? y : x;
+  const tf = v => v.fc > 0 ? v.tiempo : 0, tfc = tf(x) + tf(y);
+  const u = { ...base, distancia: x.distancia + y.distancia, tiempo: x.tiempo + y.tiempo, clase: serie ? "serie" : x.clase,
+    distOrig: (x.distOrig != null ? x.distOrig : x.distancia) + (y.distOrig != null ? y.distOrig : y.distancia), unidos: (x.unidos || 1) + (y.unidos || 1),
+    fc: tfc > 0 ? Math.round((n0(x.fc) * tf(x) + n0(y.fc) * tf(y)) / tfc) : 0, fcMax: Math.max(n0(x.fcMax), n0(y.fcMax)), fcPico: Math.max(n0(x.fcPico), n0(y.fcPico)) };
+  u.ritmo = u.distancia > 0 ? u.tiempo / (u.distancia / 1000) : Infinity;
+  const largos = n0(x.largos) + n0(y.largos); if (largos) u.largos = largos; else delete u.largos;
+  if (x.fcHist || y.fcHist) u.fcHist = sumaHist([x.fcHist, y.fcHist]); else delete u.fcHist;
+  // Estilo: el de los dos si coincide o si solo uno lo tiene; si son distintos, ninguno (se guarda como «Natación» salvo que se elija otro)
+  const estilo = x.estilo && y.estilo ? (x.estilo === y.estilo ? x.estilo : "") : x.estilo || y.estilo || "";
+  if (estilo) u.estilo = estilo; else delete u.estilo;
+  delete u.marcada; delete u.grupoManual;
+  a.vueltas.splice(i, 2, u);
+  totalVueltas(a); a.bloque = a.bloque && patronSeries(a.vueltas).regular && bloqueNadoPosible(a);
+}
+function deshacerCorreccionesNado(a) {
+  if (!a.vueltasOrig) return;
+  a.vueltas = a.vueltasOrig.map(v => ({ ...v })); delete a.vueltasOrig;
+  totalVueltas(a);
+}
 async function leerArchivosImport(archivos) {
   $("impAviso").textContent = "";
   const nuevas = [];
@@ -13402,7 +13440,7 @@ function pintarImportar() {
         if (!fi.value) return;
         const d = new Date(a.inicio), n = deIso(fi.value);
         n.setHours(d.getHours(), d.getMinutes());
-        importadas[k] = prepararActividad({ inicio: n.getTime(), nombre: a.nombre, deporte: a.deporte, tipoApp: a.tipoApp, estiloNado: a.estiloNado, fechaDudosa: true, vueltas: a.vueltas.map(v => ({ ...v })) });
+        importadas[k] = prepararActividad({ inicio: n.getTime(), nombre: a.nombre, deporte: a.deporte, tipoApp: a.tipoApp, estiloNado: a.estiloNado, fechaDudosa: true, vueltas: a.vueltas.map(v => ({ ...v })), ...(a.vueltasOrig ? { vueltasOrig: a.vueltasOrig } : {}) });
         pintarImportar();
       });
       caja.appendChild(fl);
@@ -13419,7 +13457,27 @@ function pintarImportar() {
       modo.addEventListener("change", () => { a.modo = modo.value; pintarImportar(); });
       caja.appendChild(modo);
     }
-    if (a.modo === "vueltas") {
+    if (nado) {
+      const bc = document.createElement("div");
+      bc.className = "botonera imp-corregir";
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "nav-btn";
+      b.textContent = a.editando ? "Listo" : "Corregir metros o unir intervalos";
+      b.setAttribute("aria-expanded", a.editando ? "true" : "false");
+      b.addEventListener("click", () => { a.editando = !a.editando; pintarImportar(); });
+      bc.appendChild(b);
+      if (a.vueltasOrig) {
+        const d = document.createElement("button");
+        d.type = "button"; d.className = "nav-btn";
+        d.textContent = "Deshacer las correcciones";
+        d.addEventListener("click", () => { deshacerCorreccionesNado(a); pintarImportar(); });
+        bc.appendChild(d);
+      }
+      caja.appendChild(bc);
+      if (a.editando) caja.appendChild(nota("Con − y + quitas o añades un largo (" + etiquetaPaso(a) + "). «Unir con el siguiente» suma ese intervalo y el de debajo en uno (metros y tiempo). No se guarda nada hasta pulsar «Importar»."));
+    }
+    // Natación: al corregir se ven los intervalos también en «Todo seguido» (p. ej. una actividad de un solo intervalo)
+    if (a.modo === "vueltas" || (nado && a.editando)) {
       const tabla = document.createElement("div");
       tabla.className = "imp-vueltas";
       a.vueltas.forEach((v, i) => {
@@ -13428,7 +13486,7 @@ function pintarImportar() {
         fila.innerHTML = '<span class="imp-n"></span><span class="imp-d"></span><select></select>';
         fila.querySelector(".imp-n").textContent = i + 1;
         // Casilla para agrupar a mano las series en un bloque
-        if (v.clase === "serie" && v.grupoManual == null) {
+        if (a.modo === "vueltas" && v.clase === "serie" && v.grupoManual == null) {
           const chk = document.createElement("input");
           chk.type = "checkbox"; chk.className = "imp-marca"; chk.checked = !!v.marcada;
           chk.setAttribute("aria-label", "Elegir la vuelta " + (i + 1) + " para agruparla");
@@ -13437,7 +13495,8 @@ function pintarImportar() {
         } else if (v.grupoManual != null) fila.querySelector(".imp-n").textContent = "▣ " + (i + 1);
         const aj = !nado && v.factor && v.distancia >= 50 && isFinite(v.ritmo) ? v.ritmo / v.factor : 0;
         if (nado) fila.querySelector(".imp-d").textContent = fmtDist(v.distancia) + " · " + fmtTiempo(v.tiempo) + (v.distancia >= 1 ? " · " + ritmoNado(v.tiempo, v.distancia) : "") +
-          (v.clase === "serie" ? " · " + ejercicioNado(a, v) : "") + (v.largos ? " · " + v.largos + " largos" : "") + (v.fc ? " · ♥ " + v.fc + (v.fcMax ? "/" + v.fcMax : "") : "");
+          (v.clase === "serie" ? " · " + ejercicioNado(a, v) : "") + (v.largos ? " · " + v.largos + " largos" : "") + (v.fc ? " · ♥ " + v.fc + (v.fcMax ? "/" + v.fcMax : "") : "") +
+          (v.unidos > 1 ? " · " + v.unidos + " intervalos unidos" : "") + (v.distOrig != null && Math.abs(v.distOrig - v.distancia) > .01 ? " (el reloj: " + fmtDist(v.distOrig) + ")" : "");
         else fila.querySelector(".imp-d").textContent = fmtDist(v.distancia) + " · " + fmtTiempo(v.tiempo) + (isFinite(v.ritmo) && v.distancia >= 50 ? " · " + fmtTiempo(v.ritmo) + "/km" : "") +
           (aj && Math.abs(aj - v.ritmo) >= 1 ? " (aj. " + fmtTiempo(aj) + ")" : "") + (n0(v.subida) + n0(v.bajada) > 0 ? " · +" + Math.round(n0(v.subida)) + " m / −" + Math.round(n0(v.bajada)) + " m" : "") +
           (v.fc ? " · ♥ " + v.fc + (v.fcMax ? "/" + v.fcMax : "") : "") + (v.cad ? " · " + v.cad + " ppm" : "") + (v.objetivo ? " · " + v.objetivo : "");
@@ -13446,9 +13505,23 @@ function pintarImportar() {
         sel.value = v.clase;
         sel.setAttribute("aria-label", "Vuelta " + (i + 1));
         sel.addEventListener("change", () => { v.clase = sel.value; a.bloque = a.bloque && patronSeries(a.vueltas).regular; pintarImportar(); });
+        if (nado && a.editando) {
+          const ed = document.createElement("div");
+          ed.className = "imp-ed";
+          const bt = (txt, et, fn, off) => { const x = document.createElement("button"); x.type = "button"; x.className = "nav-btn"; x.textContent = txt; x.setAttribute("aria-label", et); x.disabled = !!off; x.addEventListener("click", () => { fn(); pintarImportar(); }); ed.appendChild(x); };
+          // Un descanso parado no lleva metros: solo se puede unir (si el reloj lo apuntó mal, cámbialo antes a «Serie»)
+          if (v.clase !== "parado") {
+            bt("− " + etiquetaPaso(a), "Quitar " + etiquetaPaso(a) + " al intervalo " + (i + 1), () => cambiarMetrosNado(a, i, -1), v.distancia <= 0);
+            bt("+ " + etiquetaPaso(a), "Añadir " + etiquetaPaso(a) + " al intervalo " + (i + 1), () => cambiarMetrosNado(a, i, 1));
+          }
+          if (i < a.vueltas.length - 1) { bt("Unir con el siguiente", "Unir el intervalo " + (i + 1) + " con el " + (i + 2), () => unirIntervalos(a, i)); ed.lastChild.classList.add("imp-unir"); }
+          fila.appendChild(ed);
+        }
         tabla.appendChild(fila);
       });
       caja.appendChild(tabla);
+    }
+    if (a.modo === "vueltas") {
       // Agrupar a mano: las vueltas marcadas forman un bloque ×N (N según el patrón de distancias que se repite)
       const marcadas = a.vueltas.filter(v => v.marcada && v.clase === "serie" && v.grupoManual == null);
       const grupos = [...new Set(a.vueltas.filter(v => v.grupoManual != null).map(v => v.grupoManual))];

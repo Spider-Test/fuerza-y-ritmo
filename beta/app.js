@@ -7977,6 +7977,7 @@ function abrirFichaSoloLectura(id) {
   $("detAvisoLectura").hidden = false;
 }
 $("detalle").addEventListener("close", () => {
+  if ($("toast").parentNode === $("detalle")) capaArriba().appendChild($("toast"));   // v397 (INC-UI-011): el aviso sigue visible al cerrar la ficha
   detalleContextoCarga = null;
   $("detEmbed").textContent = "";
   if (fichaEntreno) {
@@ -12173,7 +12174,7 @@ function pintarCabDia(dia) {
 
 // ---------- Deshacer, deslizar y récords ----------
 let deshacerPend = null, timerAviso = null;
-const capaArriba = () => ($("dlgPapelera").open ? $("dlgPapelera") : $("dlgEnSeries").open ? $("dlgEnSeries") : $("dlgEntreno").open ? $("dlgEntreno") : document.body);   // v387: + papelera   // v328: el aviso con Deshacer va en la capa más alta
+const capaArriba = () => ($("detalle").open ? $("detalle") : $("dlgPapelera").open ? $("dlgPapelera") : $("dlgEnSeries").open ? $("dlgEnSeries") : $("dlgEntreno").open ? $("dlgEntreno") : document.body);   // v397 (INC-UI-011): + ficha del ejercicio, que se abre encima de las demás   // v387: + papelera   // v328: el aviso con Deshacer va en la capa más alta
 function avisoDeshacer(texto, deshacer, pr, arriba) {   // v331: «arriba» (solo tras ✓ Hecha en la pantalla de serie) lo coloca en una zona libre y lo acorta; los demás usos no cambian
   const t = $("toast");
   deshacerSug = null;
@@ -12978,7 +12979,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v396" + (BETA ? " beta" : "");
+const VERSION_APP = "v397" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

@@ -2251,8 +2251,9 @@ function mesoDe(fechaIso) {
 }
 // Aviso de la semana del mesociclo en curso
 function pintarBanda() {
-  const lunes = lunesVista(), m = mesoDe(iso(lunes));
-  $("mesoBanda").hidden = !m;
+  const lunes = lunesVista(), m = mesoDe(iso(lunes)), tp = m ? "" : textoBandaPrograma(lunes);   // v400 (MEJ-DOM-001): semana del plan de dominadas
+  $("mesoBanda").hidden = !m && !tp;
+  if (tp) $("mesoBanda").textContent = tp;
   if (m) {
     const semana = Math.floor((lunes - lunesDe(deIso(m.inicio))) / (7 * 864e5)) + 1;
     $("mesoBanda").textContent = "Mesociclo «" + m.nombre + "» · semana " + semana + " de " + n0(m.semanas) + (esDescarga(m, semana - 1) ? " · Descarga" : "");
@@ -9110,13 +9111,16 @@ function quitarMesoDelCalendario(mesoId) {
   seriesVivas().filter(s => s.meso_id === mesoId && !hecha(s)).forEach(s => { cambiar("series", { ...s, borrado: true }, true); n++; });
   return n;
 }
-// ---------- v399 (MEJ-DOM-001, FASE_07 · entrega 1): «Mejora tus dominadas» · Alta frecuencia (repartido) ----------
+// ---------- v399–v401 (MEJ-DOM-001, FASE_07): «Mejora tus dominadas» · Alta frecuencia (repartido) ----------
 // Reglas propias y transparentes (no copian ningún programa externo): series por semana fijas por nivel (24, 28, 32, 36, 40; descarga 18 + test),
 // reps de cada serie = % del máximo redondeado (hacia abajo por defecto, nunca el máximo entero); dos descansos (el domingo por defecto,
 // cambiable); el día siguiente a un descanso es fuerte y después se alterna fuerte/ligero (semana circular); las series se reparten con
 // pesos fuerte 1 y ligero 0,6 (lo que sobra al redondear va al día con más decimales y, si empatan, al más temprano).
-// Entrega 1: configurar el plan, ver las semanas y poner la primera en Semana. Cerrar la semana (superar o repetir nivel), la descarga,
-// el test, el estado del día y cambiar los descansos con el plan en marcha llegan en las entregas 2 y 3.
+// v400: historial de semanas (programa.hist) y cierre de semana (superar / repetir / ir a la descarga), descarga con test y máximo nuevo.
+// v401: pestaña «Métodos» en Entrenos con pantalla propia del plan: «Hoy» (estado del día, apuntar series, test y cerrar la semana con dos
+// preguntas) y «Plan» (todas las semanas, una a una, y cambiar los descansos de una semana concreta). Descansos por semana en programa.dsem
+// (índice de semana -> [d1, d2]); estado del día en programa.estados (fecha -> "cargado" | "dolor") y series previstas de ese día en programa.orig.
+// Nunca se mueve ni se borra una serie hecha. Pendiente: aviso de cuerda (falta saber cómo está la cuerda en la app).
 function mesosNormales() { return vivos("mesociclos").filter(m => !tienePrograma(m)); }
 function domRepsSerie(max, pct, redondeo) {
   const v = n0(max) * n0(pct) / 100;
@@ -9132,11 +9136,14 @@ function domPatron(descansos) {
 }
 function domReparto(total, dias) {
   const suma = dias.reduce((a, x) => a + DOM_PESOS[x.tipo], 0);
+  if (!dias.length || !suma) return dias.map(() => 0);
   const exacto = dias.map(x => total * DOM_PESOS[x.tipo] / suma), base = exacto.map(v => Math.floor(v + 1e-9));
   const fr = i => Math.round((exacto[i] - base[i]) * 1e6);
   dias.map((x, i) => i).sort((a, b) => fr(b) - fr(a) || a - b).slice(0, total - base.reduce((a, b) => a + b, 0)).forEach(i => base[i]++);
   return base;
 }
+const DOM_CIERRES = ["", "sup", "rep", "desc", "fin"];
+const domParDescansos = v => Array.isArray(v) && v.length === 2 && v.every(d => Number.isInteger(d) && d >= 0 && d <= 6) && v[0] !== v[1] ? v.slice() : null;
 // Configuración del plan, comprobada (protege de datos manipulados o importados): null si no es válida
 function domConfig(m) {
   if (!metodoDe(m)) return null;
@@ -9145,19 +9152,55 @@ function domConfig(m) {
   if (max < 3 || max > 100 || pct < 40 || pct > 60 || nivel < 1 || nivel > 5) return null;
   if (desc.length !== 2 || desc[0] === desc[1] || desc.some(d => d < 0 || d > 6)) return null;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(m.inicio || "") || deIso(m.inicio).getDay() !== 1) return null;
-  return { metodo: p.metodo, max, pct, redondeo: p.redondeo === "cerca" ? "cerca" : "abajo", descansos: desc, nivel, ejercicio_id: p.ejercicio_id || "" };
-}
-// Semanas del plan suponiendo que se supera cada nivel (vista previa); la descarga deja el último día de trabajo para el test
-function domSemanas(c) {
-  const rps = domRepsSerie(c.max, c.pct, c.redondeo), pat = domPatron(c.descansos), sem = [];
-  for (let nv = c.nivel; nv <= 5; nv++) {
-    const tot = DOM_SERIES_NIVEL[nv - 1], rep = domReparto(tot, pat);
-    sem.push({ tipo: "nivel", nivel: nv, rps, series: tot, dias: pat.map((x, i) => ({ d: x.d, tipo: x.tipo, series: rep[i] })) });
+  let hist = null;
+  if (Array.isArray(p.hist)) {
+    hist = p.hist.slice(0, 52).map(e => {
+      const r = e && e.t === "d" ? { t: "d", c: DOM_CIERRES.includes(e.c) ? e.c : "" } : { t: "n", n: Math.min(5, Math.max(1, Math.trunc(n0(e && e.n)) || 1)), c: DOM_CIERRES.includes(e && e.c) ? e.c : "" };
+      if (e && (e.mol === "si" || e.mol === "no")) r.mol = e.mol;
+      if (e && ["nada", "algo", "mucho"].includes(e.cost)) r.cost = e.cost;
+      return r;
+    });
   }
-  const test = pat[pat.length - 1], resto = pat.slice(0, -1), rep = domReparto(DOM_SERIES_DESCARGA, resto);
-  sem.push({ tipo: "descarga", rps, series: DOM_SERIES_DESCARGA, dias: resto.map((x, i) => ({ d: x.d, tipo: x.tipo, series: rep[i] })).concat({ d: test.d, tipo: "T", series: 0 }) });
-  return sem;
+  const dsem = {}, estados = {}, orig = {};
+  if (p.dsem && typeof p.dsem === "object") Object.keys(p.dsem).filter(k => /^\d{1,2}$/.test(k)).forEach(k => { const v = domParDescansos(p.dsem[k]); if (v) dsem[k] = v; });
+  if (p.estados && typeof p.estados === "object") Object.keys(p.estados).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).forEach(k => { if (p.estados[k] === "cargado" || p.estados[k] === "dolor") estados[k] = p.estados[k]; });
+  if (p.orig && typeof p.orig === "object") Object.keys(p.orig).filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k)).forEach(k => { const v = Math.trunc(n0(p.orig[k])); if (v >= 0 && v <= 60) orig[k] = v; });
+  return { metodo: p.metodo, max, pct, redondeo: p.redondeo === "cerca" ? "cerca" : "abajo", descansos: desc, nivel, ejercicio_id: p.ejercicio_id || "",
+    hist, terminado: !!p.terminado, maxFinal: Math.max(0, Math.trunc(n0(p.maxFinal))), dsem, estados, orig };
 }
+const domDesc = (c, w) => (c.dsem && c.dsem[String(w)]) || c.descansos;
+const domDiaSemana = f => (deIso(f).getDay() + 6) % 7;
+// Historial de semanas puestas. Los planes de la v399 no lo tienen: si su semana 1 está en Semana, es el nivel de inicio en curso
+function domHist(m, c) {
+  if (c.hist) return c.hist;
+  const lunes = deIso(m.inicio), fin = iso(sumarDias(lunes, 7)), ini = iso(lunes);
+  return domSeries(m).some(s => s.fecha >= ini && s.fecha < fin) ? [{ t: "n", n: c.nivel, c: "" }] : [];
+}
+function domSemana(c, e, desc) {
+  const rps = domRepsSerie(c.max, c.pct, c.redondeo), pat = domPatron(desc || c.descansos);
+  if (e.t === "d") {
+    const test = pat[pat.length - 1], resto = pat.slice(0, -1), rep = domReparto(DOM_SERIES_DESCARGA, resto);
+    return { tipo: "descarga", rps, series: DOM_SERIES_DESCARGA, dias: resto.map((x, i) => ({ d: x.d, tipo: x.tipo, series: rep[i] })).concat({ d: test.d, tipo: "T", series: 0 }) };
+  }
+  const tot = DOM_SERIES_NIVEL[e.n - 1], rep = domReparto(tot, pat);
+  return { tipo: "nivel", nivel: e.n, rps, series: tot, dias: pat.map((x, i) => ({ d: x.d, tipo: x.tipo, series: rep[i] })) };
+}
+// Lo que viene tras una semana cerrada (o, si sigue en curso, suponiendo que se supera)
+function domSiguiente(e) {
+  if (!e || e.t === "d") return null;
+  if (e.c === "rep") return { t: "n", n: e.n };
+  if (e.c === "desc") return { t: "d" };
+  return e.n < 5 ? { t: "n", n: e.n + 1 } : { t: "d" };
+}
+// Línea completa del plan: semanas ya puestas (con su estado) y las previstas si se supera cada nivel
+function domLinea(c, hist) {
+  const filas = hist.map(e => ({ e, estado: e.c || "curso" }));
+  let sig = hist.length ? (c.terminado ? null : domSiguiente(hist[hist.length - 1])) : { t: "n", n: c.nivel };
+  for (let k = 0; sig && k < 12; k++) { filas.push({ e: sig, estado: "previsto" }); sig = domSiguiente(sig); }
+  return filas;
+}
+// Semanas de la vista previa para un plan nuevo (se usa también en las pruebas): del nivel de inicio a la descarga
+function domSemanas(c) { return domLinea(c, []).map((f, w) => domSemana(c, f.e, domDesc(c, w))); }
 const domGrupo = (s, x) => x.tipo === "T" ? "Dominadas · test" : s.tipo === "descarga" ? "Dominadas · descarga" : x.tipo === "F" ? "Dominadas · día fuerte" : "Dominadas · día ligero";
 const domTitSemana = s => s.tipo === "descarga" ? "Descarga" : "Nivel " + s.nivel;
 function domEjercicio() {
@@ -9165,32 +9208,54 @@ function domEjercicio() {
   return c.find(e => e.compartido) || c[0] || null;
 }
 const domSeries = m => seriesVivas().filter(s => s.meso_id === m.id);
-// Pone en Semana la semana «w» del plan (0 = la primera). Nunca duplica: si esa semana ya tiene series del plan, no hace nada (-1)
-function domPonerSemana(m, c, w) {
-  const s = domSemanas(c)[w], lunes = sumarDias(deIso(m.inicio), w * 7), ini = iso(lunes), fin = iso(sumarDias(lunes, 7));
-  if (!s || domSeries(m).some(x => x.fecha >= ini && x.fecha < fin)) return -1;
+const domRango = (m, w) => { const l = sumarDias(deIso(m.inicio), w * 7); return [iso(l), iso(sumarDias(l, 7))]; };
+const domSeriesSemana = (m, w) => { const [a, b] = domRango(m, w); return domSeries(m).filter(s => s.fecha >= a && s.fecha < b); };
+const domSemanaDe = (m, f) => Math.floor((lunesDe(deIso(f)) - lunesDe(deIso(m.inicio))) / (7 * 864e5) + 0.5);
+function domPonerDia(m, c, fecha, n, reps, grupo, test) {
+  const items = [{ ejercicio_id: c.ejercicio_id, series: test ? [{ max_reps: true }] : Array.from({ length: n }, () => ({ reps })) }];
+  const inicio = Math.max(Date.now(), seriesDelDia(fecha).reduce((mx, z) => Math.max(mx, n0(z.orden)), 0) + 1);
+  pegarItems(fecha, items, grupo, m.id, 0, inicio);
+  return contarSeries(items);
+}
+// Pone en Semana la semana «w» del plan con el contenido «e». Nunca duplica: si esa semana ya tiene series del plan, no hace nada (-1)
+function domPonerSemana(m, c, w, e) {
+  const s = domSemana(c, e, domDesc(c, w)), lunes = sumarDias(deIso(m.inicio), w * 7);
+  if (domSeriesSemana(m, w).length) return -1;
   let n = 0;
-  s.dias.forEach(x => {
-    const fecha = iso(sumarDias(lunes, x.d));
-    const items = [{ ejercicio_id: c.ejercicio_id, series: x.tipo === "T" ? [{ max_reps: true }] : Array.from({ length: x.series }, () => ({ reps: s.rps })) }];
-    const inicio = Math.max(Date.now(), seriesDelDia(fecha).reduce((mx, z) => Math.max(mx, n0(z.orden)), 0) + 1);
-    pegarItems(fecha, items, domGrupo(s, x), m.id, 0, inicio);
-    n += contarSeries(items);
-  });
+  s.dias.forEach(x => { n += domPonerDia(m, c, iso(sumarDias(lunes, x.d)), x.series, s.rps, domGrupo(s, x), x.tipo === "T"); });
   return n;
 }
+// Cómo fue una semana: series de trabajo (sin el test), hechas, con las reps previstas o más, repeticiones previstas y hechas, test y días «Cargado»/«Dolor»
+function domEvalSemana(m, c, w) {
+  const hist = domHist(m, c), e = hist[w] || { t: "n", n: c.nivel }, s = domSemana(c, e, domDesc(c, w));
+  const rps = s.rps, ss = domSeriesSemana(m, w), trab = ss.filter(x => !x.max_reps), test = ss.find(x => x.max_reps);
+  const hechas = trab.filter(hecha), ok = hechas.filter(x => n0(x.reps) >= rps), [a, b] = domRango(m, w);
+  const ajustados = Object.keys(c.estados).filter(f => f >= a && f < b).length;
+  return { rps, total: trab.length, hechas: hechas.length, ok: ok.length, previstas: s.series * rps, realizadas: hechas.reduce((t, x) => t + n0(x.reps), 0), ajustados,
+    numeros: trab.length > 0 && ok.length === trab.length && trab.length >= s.series && !ajustados,
+    test: test && hecha(test) && n0(test.reps) > 0 ? Math.trunc(n0(test.reps)) : 0, testPend: !!test && !(hecha(test) && n0(test.reps) > 0) };
+}
+function domEstadoTexto(m, c) {
+  const hist = domHist(m, c);
+  if (c.terminado) return "Terminado · máximo " + c.max + (c.maxFinal ? " → " + c.maxFinal : " (sin test)");
+  if (!hist.length) return "Aún no está en Semana";
+  const w = hist.length - 1, ev = domEvalSemana(m, c, w), s = domSemana(c, hist[w], domDesc(c, w));
+  return "Semana " + (w + 1) + " · " + domTitSemana(s) + " · " + ev.hechas + " de " + ev.total + " series hechas";
+}
+// ---- Pestaña «Métodos» ----
+let metPlanId = null, metVista = "hoy", metSemSel = null, metResp = {}, metReps = null, metCambio = null, metRepintar = false;
+const metPlanes = () => vivos("mesociclos").filter(tienePrograma).sort((a, b) => (b.inicio || "").localeCompare(a.inicio || ""));
 function pintarProgramas() {
   const lp = $("listaProgramas"), lm = $("metodosProgramas");
   if (!lp || !lm) return;
   lp.textContent = ""; lm.textContent = "";
-  const ps = vivos("mesociclos").filter(tienePrograma).sort((a, b) => (b.inicio || "").localeCompare(a.inicio || ""));
-  contadorSec("programas", ps.length);
+  const ps = metPlanes();
+  $("metTusPlanes").hidden = !ps.length;
   ps.forEach(m => {
     const c = domConfig(m), met = metodoDe(m);
     if (!met || !c) { const t = tarjeta(m.nombre || "Programa", [met ? "Los datos de este plan no son válidos: no se puede usar." : "Método no disponible en esta versión de la app."], () => {}); t.disabled = true; lp.appendChild(t); return; }
-    const ss = domSeries(m), hechas = ss.filter(hecha).length;
-    lp.appendChild(tarjeta(m.nombre, [met.nombre + " · máximo " + c.max + " → " + domRepsSerie(c.max, c.pct, c.redondeo) + " por serie · descansos " + c.descansos.map(d => NOMBRES[d].toLowerCase()).join(" y "),
-      "Desde el " + fechaCorta(m.inicio) + " · " + (ss.length ? hechas + " de " + ss.length + " series hechas" : "aún no está en Semana")], () => abrirDom(m.id)));
+    lp.appendChild(tarjeta(m.nombre, [met.nombre + " · máximo " + c.max + " → " + domRepsSerie(c.max, c.pct, c.redondeo) + " por serie",
+      "Desde el " + fechaCorta(m.inicio) + " · " + domEstadoTexto(m, c)], () => abrirPlanDom(m.id)));
   });
   Object.values(METODOS_PROGRAMA).forEach(met => lm.appendChild(tarjeta("Mejora tus dominadas · " + met.nombre, [met.resumen, "Empezar un plan"], () => abrirDom(null))));
   METODOS_PROXIMAMENTE.forEach(n => {
@@ -9201,12 +9266,283 @@ function pintarProgramas() {
     lm.appendChild(t);
   });
 }
+function pintarMetodos() {
+  const m = metPlanId ? db.mesociclos[metPlanId] : null, c = m && !m.borrado ? domConfig(m) : null;
+  if (!c) metPlanId = null;
+  $("metLista").hidden = !!c; $("metPlan").hidden = !c;
+  if (!c) { pintarProgramas(); return; }
+  // Si estás escribiendo en esta pantalla (repeticiones, descansos), no se repinta debajo de tus dedos: se repinta al terminar
+  const a = document.activeElement;
+  if (a && $("metPlan").contains(a) && /^(INPUT|SELECT)$/.test(a.tagName)) { metRepintar = true; return; }
+  metRepintar = false;
+  $("metTit").textContent = m.nombre;
+  $("metSub").textContent = metodoDe(m).nombre + " · máximo " + c.max + " → " + domRepsSerie(c.max, c.pct, c.redondeo) + " repeticiones por serie";
+  document.querySelectorAll("#metSel button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.metv === metVista)));
+  $("metHoy").hidden = metVista !== "hoy"; $("metPlanCont").hidden = metVista !== "plan";
+  if (metVista === "hoy") pintarHoyDom(m, c); else pintarPlanDom(m, c);
+}
+function abrirPlanDom(id, vista) {
+  metPlanId = id; metVista = vista || "hoy"; metSemSel = null; metResp = {}; metReps = null; metCambio = null;
+  if ($("vistaMetodos").hidden) { verPestana("listas"); mostrarSubVistaOrganizar("metodos"); }
+  pintarMetodos();
+  window.scrollTo(0, 0);
+}
+const domEl = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+const domBtn = (txt, cls, fn) => { const b = domEl("button", cls, txt); b.type = "button"; b.addEventListener("click", fn); return b; };
+// «Hoy»: lo que toca hoy, cómo llegas, apuntar series o el test, y cerrar la semana
+function pintarHoyDom(m, c) {
+  const cont = $("metHoy"); cont.textContent = "";
+  const hoy = iso(new Date()), hist = domHist(m, c);
+  if (c.terminado) {
+    const cj = domEl("section", "met-caja");
+    cj.appendChild(domEl("h3", "", "Plan terminado"));
+    cj.appendChild(domEl("p", "", c.maxFinal ? "Test: " + c.maxFinal + " dominadas seguidas (empezaste con " + c.max + ")." : "Terminado sin resultado de test (empezaste con " + c.max + ")."));
+    cj.appendChild(domBtn("Empezar otro plan" + (c.maxFinal ? " con " + c.maxFinal : ""), "anadir", () => domOtro(m, c)));
+    cont.appendChild(cj); return;
+  }
+  if (!hist.length) {
+    const cj = domEl("section", "met-caja");
+    cj.appendChild(domEl("p", "", "Este plan aún no está en Semana."));
+    cj.appendChild(domBtn("Poner la semana 1 en Semana", "anadir", () => abrirDom(m.id)));
+    cont.appendChild(cj); return;
+  }
+  const w = domSemanaDe(m, hoy), dia = domEl("section", "met-caja met-hoy");
+  dia.appendChild(domEl("h3", "", "Hoy · " + NOMBRES[domDiaSemana(hoy)] + " " + fechaCorta(hoy)));
+  if (hoy < m.inicio) dia.appendChild(domEl("p", "", "El plan empieza el lunes " + fechaCorta(m.inicio) + ". En «Plan» ves lo que toca cada día."));
+  else if (w >= hist.length) dia.appendChild(domEl("p", "", "Esta semana aún no está puesta: cierra la semana " + hist.length + " (aquí abajo) para poner la siguiente."));
+  else {
+    const e = hist[w], s = domSemana(c, e, domDesc(c, w)), x = s.dias.find(y => y.d === domDiaSemana(hoy));
+    const ss = domSeries(m).filter(z => z.fecha === hoy), trab = ss.filter(z => !z.max_reps).sort((a, b) => n0(a.orden) - n0(b.orden)), test = ss.find(z => z.max_reps);
+    const estado = c.estados[hoy] || "tope", trabajo = !!x || trab.length || estado !== "tope";
+    dia.appendChild(domEl("p", "met-tipo", domTitSemana(s) + (x ? " · " + (x.tipo === "T" ? "día de test" : x.tipo === "F" ? "día fuerte" : "día ligero") : " · descanso")));
+    if (trabajo && !test) {
+      dia.appendChild(domEl("p", "met-preg", "¿Cómo llegas hoy?"));
+      const g = domEl("div", "tabs seg met-estado"); g.setAttribute("role", "group"); g.setAttribute("aria-label", "Cómo llegas hoy");
+      [["tope", "A tope"], ["cargado", "Cargado"], ["dolor", "Dolor"]].forEach(([k, t]) => { const b = domBtn(t, "", () => domEstadoDia(m, c, hoy, k)); b.setAttribute("aria-pressed", String(estado === k)); g.appendChild(b); });
+      dia.appendChild(g);
+      dia.appendChild(domEl("p", "menu-det nota", estado === "cargado" ? "Hoy con un 30 % menos de series." : estado === "dolor" ? "Hoy toca descansar. Si el dolor sigue, revísalo antes de volver a entrenar." : "«Cargado» quita un 30 % de las series de hoy; «Dolor» lo convierte en descanso. Lo hecho no se toca."));
+    }
+    if (test) {
+      if (hecha(test) && n0(test.reps) > 0) dia.appendChild(domEl("p", "met-grande", "Test: " + Math.trunc(n0(test.reps)) + " dominadas seguidas"));
+      else {
+        dia.appendChild(domEl("p", "", "Hoy toca el test: haz el máximo de dominadas estrictas seguidas, bien descansado. No cuenta como volumen."));
+        dia.appendChild(contadorReps(c.max, v => domGuardarTest(m, test, v), "Guardar el test"));
+      }
+    } else if (trab.length) {
+      const hechas = trab.filter(hecha), hechasReps = hechas.reduce((t, z) => t + n0(z.reps), 0), objetivo = trab.reduce((t, z) => t + n0(z.reps), 0);
+      const tot = domEl("p", "met-grande"); tot.innerHTML = '<b></b><span></span>'; tot.querySelector("b").textContent = hechasReps; tot.querySelector("span").textContent = " / " + objetivo + " repeticiones";
+      dia.appendChild(tot);
+      const bolas = domEl("div", "met-bolas"); bolas.setAttribute("aria-label", hechas.length + " de " + trab.length + " series hechas");
+      trab.forEach(z => { const b = domEl("span", "met-bola" + (hecha(z) ? " hecha" : "")); bolas.appendChild(b); });
+      dia.appendChild(bolas);
+      dia.appendChild(domEl("p", "menu-det", hechas.length + " de " + trab.length + " series hechas. Repártelas durante el día y para antes del fallo."));
+      const sig = trab.find(z => !hecha(z));
+      if (sig) dia.appendChild(contadorReps(n0(sig.reps) || s.rps, v => domApuntar(m, sig, v), "Apuntar la serie " + (hechas.length + 1)));
+      else dia.appendChild(domEl("p", "met-ok", "✓ Hecho por hoy"));
+    } else if (estado === "dolor") { /* ya explicado arriba */ }
+    else dia.appendChild(domEl("p", "", x ? "Hoy no quedan series del plan." : "Hoy descansas."));
+  }
+  cont.appendChild(dia);
+  const wa = hist.length - 1;
+  if (!hist[wa].c && hoy >= domRango(m, wa)[0]) cont.appendChild(cajaCierre(m, c, wa));   // solo cuando la semana ya ha empezado
+}
+function contadorReps(inicial, alGuardar, texto) {
+  const f = domEl("div", "met-contador");
+  if (metReps === null) metReps = inicial;
+  const menos = domBtn("−", "nav-btn met-paso", () => { metReps = Math.max(1, metReps - 1); inp.value = metReps; });
+  const inp = domEl("input"); inp.type = "number"; inp.inputMode = "numeric"; inp.min = "1"; inp.max = "100"; inp.value = metReps; inp.id = "metReps"; inp.setAttribute("aria-label", "Repeticiones");
+  inp.addEventListener("input", () => { const v = Math.trunc(n0(inp.value)); if (v > 0) metReps = Math.min(100, v); });
+  inp.addEventListener("blur", () => { if (metRepintar) setTimeout(pintarMetodos, 0); });
+  const mas = domBtn("+", "nav-btn met-paso", () => { metReps = Math.min(100, metReps + 1); inp.value = metReps; });
+  f.append(menos, inp, mas);
+  const caja = domEl("div"); caja.appendChild(f);
+  caja.appendChild(domBtn(texto, "anadir met-apuntar", () => { const v = Math.trunc(n0(inp.value)); if (!(v >= 1 && v <= 100)) { setEstado("Escribe las repeticiones (de 1 a 100)."); return; } const r = metReps; metReps = null; alGuardar(v || r); }));
+  return caja;
+}
+function cajaCierre(m, c, w) {
+  const hist = domHist(m, c), e = hist[w], ev = domEvalSemana(m, c, w), s = domSemana(c, e, domDesc(c, w)), [a] = domRango(m, w);
+  const cj = domEl("section", "met-caja met-cierre");
+  cj.appendChild(domEl("h3", "", "Cerrar la semana " + (w + 1) + " · " + domTitSemana(s)));
+  cj.appendChild(domEl("p", "menu-det", "Desde el " + fechaCorta(a) + ". La siguiente semana se pone al cerrar esta."));
+  if (e.t === "d") {
+    cj.appendChild(domEl("p", "", "Descarga: " + ev.hechas + " de " + ev.total + " series hechas. " + (ev.test ? "Test: " + ev.test + " dominadas seguidas." : "El test está el último día de trabajo.")));
+    cj.appendChild(domBtn(ev.test ? "Terminar el plan con máximo " + ev.test : "Terminar el plan", "anadir", () => domTerminar(m, c)));
+    return cj;
+  }
+  const pct = ev.previstas ? Math.round(ev.realizadas / ev.previstas * 100) : 0;
+  const cifras = domEl("div", "met-cifras");
+  [[ev.previstas, "previstas"], [ev.realizadas, "hechas"], [pct + " %", "cumplido"]].forEach(([v, t]) => { const d = domEl("div", "met-cifra"); d.appendChild(domEl("b", "", String(v))); d.appendChild(domEl("span", "", t)); cifras.appendChild(d); });
+  cj.appendChild(cifras);
+  const pregunta = (txt, clave, ops) => {
+    cj.appendChild(domEl("p", "met-preg", txt));
+    const g = domEl("div", "tabs seg"); g.setAttribute("role", "group"); g.setAttribute("aria-label", txt);
+    ops.forEach(([k, t]) => { const b = domBtn(t, "", () => { metResp[clave] = k; pintarMetodos(); }); b.setAttribute("aria-pressed", String(metResp[clave] === k)); g.appendChild(b); });
+    cj.appendChild(g);
+  };
+  pregunta("¿Has tenido molestias en las articulaciones?", "mol", [["no", "No"], ["si", "Sí"]]);
+  pregunta("¿Te ha costado acabar las series?", "cost", [["nada", "Nada"], ["algo", "Algo"], ["mucho", "Mucho"]]);
+  const respondido = metResp.mol && metResp.cost, supera = ev.numeros && metResp.mol === "no" && metResp.cost !== "mucho";
+  cj.appendChild(domEl("p", "", !respondido ? "Responde las dos preguntas y la app te propone qué hacer. Decides tú." :
+    supera ? "La app propone «Superado»: cumpliste todo, sin molestias. Decides tú." :
+    "La app propone repetir el nivel" + (!ev.numeros ? " (" + (ev.ajustados ? "hubo días «Cargado» o «Dolor»" : ev.hechas + " de " + ev.total + " series hechas, " + ev.ok + " con " + ev.rps + " o más") + ")" : metResp.mol === "si" ? " (has tenido molestias)" : " (te ha costado mucho)") + ". Decides tú."));
+  const bot = domEl("div", "d-botones met-botones");
+  bot.appendChild(domBtn("✓ Superado: " + (e.n < 5 ? "pasar al nivel " + (e.n + 1) : "pasar a la descarga"), respondido && supera ? "anadir" : "nav-btn", () => domCerrar(m, c, "sup")));
+  bot.appendChild(domBtn("Repetir el nivel " + e.n, respondido && !supera ? "anadir" : "nav-btn", () => domCerrar(m, c, "rep")));
+  if (e.n < 5) bot.appendChild(domBtn("Ir ya a la descarga y el test", "enlace", () => domCerrar(m, c, "desc")));
+  cj.appendChild(bot);
+  return cj;
+}
+// «Plan»: todas las semanas, una a una, con los días y lo hecho; cambiar los descansos de una semana
+function pintarPlanDom(m, c) {
+  const cont = $("metPlanCont"); cont.textContent = "";
+  const hist = domHist(m, c), lin = domLinea(c, hist), abierta = hist.length && !hist[hist.length - 1].c && !c.terminado ? hist.length - 1 : -1;
+  if (metSemSel === null || metSemSel >= lin.length) metSemSel = abierta >= 0 ? abierta : Math.max(0, Math.min(lin.length - 1, hist.length));
+  cont.appendChild(domEl("p", "menu-det", c.terminado ? "Plan terminado: estas fueron sus semanas." : hist.length ? "Vas por la semana " + (abierta >= 0 ? abierta + 1 : hist.length) + ". Cada semana se pone en Semana al cerrar la anterior; las «previstas» suponen que superas cada nivel." : "Así queda si superas cada nivel."));
+  const sel = domEl("div", "met-semanas"); sel.setAttribute("role", "group"); sel.setAttribute("aria-label", "Semanas del plan");
+  lin.forEach((f, w) => { const b = domBtn(String(w + 1), "met-sem met-" + f.estado, () => { metSemSel = w; metCambio = null; pintarMetodos(); }); b.setAttribute("aria-pressed", String(w === metSemSel)); b.setAttribute("aria-label", "Semana " + (w + 1) + (DOM_ESTADO[f.estado] ? ", " + DOM_ESTADO[f.estado] : ", prevista")); sel.appendChild(b); });
+  cont.appendChild(sel);
+  const w = metSemSel, f = lin[w], desc = domDesc(c, w), s = domSemana(c, f.e, desc), [a, b] = domRango(m, w), puesta = w < hist.length;
+  const cj = domEl("section", "met-caja");
+  const tit = domEl("h3", "", "Semana " + (w + 1) + " · " + domTitSemana(s)); cj.appendChild(tit);
+  cj.appendChild(domEl("p", "menu-det", fmt(deIso(a)) + " – " + fechaCorta(iso(sumarDias(deIso(b), -1))) + " · " + (DOM_ESTADO[f.estado] || "prevista") + " · " + s.series + " series de " + s.rps + " = " + s.series * s.rps + " repeticiones" + (s.tipo === "descarga" ? " + test" : "")));
+  const ss = puesta ? domSeriesSemana(m, w) : [], lista = domEl("div", "met-dias");
+  for (let d = 0; d < 7; d++) {
+    const x = s.dias.find(y => y.d === d), fecha = iso(sumarDias(deIso(a), d)), deDia = ss.filter(z => z.fecha === fecha), fila = domEl("div", "met-dia" + (x ? "" : " met-libre"));
+    fila.appendChild(domEl("b", "met-dl", NOMBRES[d].slice(0, 1) === "M" && d === 2 ? "X" : NOMBRES[d].slice(0, 1)));
+    fila.appendChild(domEl("span", "met-dt", !x ? "Descanso" : x.tipo === "T" ? "Test" : x.tipo === "F" ? "Fuerte" : "Ligero"));
+    let der = !x ? "—" : x.tipo === "T" ? "máximo" : x.series + " × " + s.rps;
+    if (puesta) {
+      const tr = deDia.filter(z => !z.max_reps), t = deDia.find(z => z.max_reps);
+      if (t) der = hecha(t) && n0(t.reps) > 0 ? "test: " + Math.trunc(n0(t.reps)) : "máximo";
+      else if (tr.length) der = tr.filter(hecha).length + "/" + tr.length + " · " + tr.length + " × " + s.rps;
+      else if (x) der = c.estados[fecha] === "dolor" ? "descanso (dolor)" : "—";
+      if (c.estados[fecha] === "cargado") der += " · cargado";
+    }
+    fila.appendChild(domEl("span", "met-dr", der));
+    lista.appendChild(fila);
+  }
+  cj.appendChild(lista);
+  const editable = !c.terminado && (w >= hist.length || w === abierta);
+  if (editable && metCambio === null) cj.appendChild(domBtn("Cambiar los descansos de esta semana", "nav-btn", () => { metCambio = desc.slice(); pintarMetodos(); }));
+  else if (editable) {
+    const fila = domEl("div", "fila");
+    [0, 1].forEach(i => {
+      const lab = domEl("label", "campo", i ? "Otro día de descanso " : "Día de descanso "), sl = domEl("select");
+      NOMBRES.forEach((n, k) => { const o = domEl("option", "", n); o.value = k; sl.appendChild(o); });
+      sl.value = String(metCambio[i]); sl.id = "metDesc" + (i + 1);
+      sl.addEventListener("change", () => { metCambio[i] = +sl.value; });
+      lab.appendChild(sl); fila.appendChild(lab);
+    });
+    cj.appendChild(fila);
+    cj.appendChild(domEl("p", "menu-det nota", puesta ? "Solo cambia esta semana. Los días que ya han pasado o tienen series hechas se quedan como están; lo que falta se reparte en los días que quedan." : "Solo cambia esta semana, cuando llegue."));
+    const bt = domEl("div", "d-botones");
+    bt.appendChild(domBtn("Cancelar", "nav-btn", () => { metCambio = null; pintarMetodos(); }));
+    bt.appendChild(domBtn("Aplicar a esta semana", "anadir", () => domCambiarDescansos(m, c, w, metCambio.slice())));
+    cj.appendChild(bt);
+  } else if (!c.terminado && w < abierta) cj.appendChild(domEl("p", "menu-det nota", "Semana cerrada: ya no se cambia."));
+  cont.appendChild(cj);
+  const pie = domEl("div", "d-botones met-pie");
+  pie.appendChild(domBtn("Ajustes del plan", "nav-btn", () => abrirDom(m.id)));
+  cont.appendChild(pie);
+}
+// Guarda el plan modificado (y lo que haga «hacer») con un solo «Deshacer»
+function domGuardarCambio(m, cambiarPlan, hacer, texto, despues) {
+  const antes = { ...m, dias: JSON.parse(JSON.stringify(m.dias)) }, previas = new Map(domSeries(m).map(s => [s.id, { ...s }]));
+  const nuevo = { ...m, dias: JSON.parse(JSON.stringify(m.dias)) };
+  cambiarPlan(nuevo.dias.programa, nuevo);
+  cambiar("mesociclos", nuevo, true);
+  const r = hacer ? hacer(nuevo, domConfig(nuevo)) : null;
+  if (r && r.error) { cambiar("mesociclos", antes, true); return r; }
+  persistir();
+  const ahora = domSeries(nuevo), deshacer = [["mesociclos", antes]]
+    .concat([...previas.values()].filter(s => !db.series[s.id] || db.series[s.id].borrado || JSON.stringify(db.series[s.id]) !== JSON.stringify(s)).map(s => ["series", s]))
+    .concat(ahora.filter(s => !previas.has(s.id)).map(s => ["series", { ...s, borrado: true }]));
+  if (despues) despues(nuevo);
+  pintarTodo(); pintarMetodos();
+  avisoDeshacer(typeof texto === "function" ? texto(r) : texto, deshacer);
+  return r;
+}
+// Cambiar los descansos de la semana «w». Puesta: solo se rehacen los días que no han pasado y no tienen series hechas. Futura: se guarda para cuando llegue
+function domCambiarDescansos(m, c, w, desc) {
+  if (!domParDescansos(desc)) { setEstado("Los dos días de descanso tienen que ser distintos."); return; }
+  const hist = domHist(m, c), puesta = w < hist.length, hoy = iso(new Date());
+  if (puesta) {
+    const [a] = domRango(m, w), ss = domSeriesSemana(m, w);
+    const fijo = d => { const f = iso(sumarDias(deIso(a), d)), de = ss.filter(z => z.fecha === f); return de.some(hecha) || (f < hoy && de.length); };
+    const malos = desc.filter(fijo);
+    if (malos.length) { setEstado("No puede ser día de descanso: " + malos.map(d => NOMBRES[d].toLowerCase()).join(" y ") + " (ya pasó o tiene series hechas)."); return; }
+  }
+  domGuardarCambio(m, p => { p.dsem = { ...(p.dsem || {}), [String(w)]: desc }; p.hist = hist.map(e => ({ ...e })); },
+    puesta ? (nm, nc) => domRecolocar(nm, nc, w) : null,
+    "Descansos de la semana " + (w + 1) + ": " + desc.map(d => NOMBRES[d].toLowerCase()).join(" y "), () => { metCambio = null; });
+}
+function domRecolocar(m, c, w) {
+  const hist = domHist(m, c), e = hist[w], desc = domDesc(c, w), s = domSemana(c, e, desc), [a] = domRango(m, w), hoy = iso(new Date());
+  const ss = domSeriesSemana(m, w), fechaDe = d => iso(sumarDias(deIso(a), d));
+  const fijo = d => { const de = ss.filter(z => z.fecha === fechaDe(d)); return de.some(hecha) || (fechaDe(d) < hoy && de.length > 0); };
+  const fijos = new Set([0, 1, 2, 3, 4, 5, 6].filter(fijo));
+  const enFijos = ss.filter(z => !z.max_reps && fijos.has(domDiaSemana(z.fecha))).length, testHecho = ss.some(z => z.max_reps && hecha(z));
+  ss.filter(z => !fijos.has(domDiaSemana(z.fecha)) && !hecha(z)).forEach(z => cambiar("series", { ...z, borrado: true }, true));
+  const libres = s.dias.filter(x => x.tipo !== "T" && !fijos.has(x.d) && fechaDe(x.d) >= hoy);   // lo que falta, solo en días que no han pasado
+  const rep = domReparto(Math.max(0, s.series - enFijos), libres);
+  let n = 0;
+  libres.forEach((x, i) => { if (rep[i]) n += domPonerDia(m, c, fechaDe(x.d), rep[i], s.rps, domGrupo(s, x), false); });
+  const t = s.dias.find(x => x.tipo === "T");
+  if (t && !testHecho) {
+    const libresT = s.dias.filter(x => !fijos.has(x.d) && fechaDe(x.d) >= hoy).map(x => x.d);
+    const dT = libresT.includes(t.d) ? t.d : libresT[libresT.length - 1];
+    if (dT !== undefined) n += domPonerDia(m, c, fechaDe(dT), 1, 0, "Dominadas · test", true);
+  }
+  return { n };
+}
+// Estado del día: «Cargado» deja el 70 % de las series previstas de hoy (mínimo 1), «Dolor» ninguna; nunca quita series hechas
+function domEstadoDia(m, c, fecha, estado) {
+  const w = domSemanaDe(m, fecha), hist = domHist(m, c);
+  if (!(w >= 0 && w < hist.length)) return;
+  const s = domSemana(c, hist[w], domDesc(c, w)), trab = domSeries(m).filter(z => z.fecha === fecha && !z.max_reps);
+  const orig = c.orig[fecha] !== undefined ? c.orig[fecha] : trab.length;
+  const quiero = Math.max(trab.filter(hecha).length, estado === "tope" ? orig : estado === "cargado" ? Math.max(1, Math.floor(orig * 0.7)) : 0);
+  const grupo = (trab[0] && trab[0].grupo) || domGrupo(s, s.dias.find(x => x.d === domDiaSemana(fecha)) || { tipo: "L" });
+  domGuardarCambio(m, p => { p.hist = hist.map(e => ({ ...e })); p.estados = { ...(p.estados || {}) }; p.orig = { ...(p.orig || {}), [fecha]: orig }; if (estado === "tope") delete p.estados[fecha]; else p.estados[fecha] = estado; },
+    (nm, nc) => {
+      const actual = domSeries(nm).filter(z => z.fecha === fecha && !z.max_reps);
+      if (actual.length > quiero) actual.filter(z => !hecha(z)).sort((x, y) => n0(y.orden) - n0(x.orden)).slice(0, actual.length - quiero).forEach(z => cambiar("series", { ...z, borrado: true }, true));
+      else if (actual.length < quiero) domPonerDia(nm, nc, fecha, quiero - actual.length, s.rps, grupo, false);
+      return {};
+    }, estado === "tope" ? "Hoy: a tope (" + plural(quiero, "serie", "series") + ")" : estado === "cargado" ? "Hoy: cargado (" + plural(quiero, "serie", "series") + ")" : "Hoy: descanso por dolor");
+}
+function domApuntar(m, serie, reps) {
+  const antes = { ...serie };
+  cambiar("series", { ...serie, hecha: true, reps }, true);
+  persistir(); pintarTodo(); pintarMetodos();
+  avisoDeshacer("Serie apuntada: " + plural(reps, "repetición", "repeticiones"), [["series", antes]]);
+}
+function domGuardarTest(m, serie, reps) {
+  const antes = { ...serie };
+  cambiar("series", { ...serie, hecha: true, reps }, true);
+  persistir(); pintarTodo(); pintarMetodos();
+  avisoDeshacer("Test guardado: " + plural(reps, "dominada", "dominadas") + " seguidas", [["series", antes]]);
+}
+// Aviso de Semana para la semana de un plan (si no hay un mesociclo normal esa semana)
+function programaDe(fechaIso) {
+  return vivos("mesociclos").filter(tienePrograma).find(m => domConfig(m) && m.inicio && fechaIso >= m.inicio && fechaIso < iso(sumarDias(deIso(m.inicio), n0(m.semanas) * 7)));
+}
+function textoBandaPrograma(lunes) {
+  const m = programaDe(iso(lunes)), c = m && domConfig(m);
+  if (!c) return "";
+  const hist = domHist(m, c), w = domSemanaDe(m, iso(lunes)), lin = domLinea(c, hist), f = lin[w];
+  if (!f) return "";
+  const s = domSemana(c, f.e, domDesc(c, w)), finSemana = iso(sumarDias(deIso(m.inicio), w * 7 + 7));
+  const cerrar = w === hist.length - 1 && !hist[w].c && !c.terminado && iso(new Date()) >= iso(sumarDias(deIso(finSemana), -1));
+  return "Mejora tus dominadas · semana " + (w + 1) + " · " + domTitSemana(s) + (f.estado === "previsto" ? " (prevista)" : "") + (cerrar ? " · toca cerrar la semana en Entrenos → Métodos" : "");
+}
+// ---- Ventana del plan: crear uno nuevo o sus ajustes ----
 let domEdit = null;
-function abrirDom(id) {
+function abrirDom(id, base) {
   const m = id ? db.mesociclos[id] : null;
   if (id && (!m || m.borrado || !domConfig(m))) return;
-  const ej = domEjercicio();
-  domEdit = m ? JSON.parse(JSON.stringify(m)) : { id: nuevoId(), nombre: "Mejora tus dominadas", inicio: lunesSiguiente(), semanas: 6, dias: { programa: { metodo: "dom-af", v: 1, max: "", pct: 50, redondeo: "abajo", descansos: [6, 2], nivel: 1, ejercicio_id: ej ? ej.id : "" } }, progresion: 0, descarga: {}, notas: "", borrado: false };
+  const ej = domEjercicio(), b = base || {};
+  domEdit = m ? JSON.parse(JSON.stringify(m)) : { id: nuevoId(), nombre: "Mejora tus dominadas", inicio: b.inicio || lunesSiguiente(), semanas: 6, dias: { programa: { metodo: "dom-af", v: 1, max: b.max || "", pct: b.pct || 50, redondeo: b.redondeo || "abajo", descansos: b.descansos || [6, 2], nivel: 1, ejercicio_id: ej ? ej.id : "", hist: [] } }, progresion: 0, descarga: {}, notas: "", borrado: false };
   const p = domEdit.dias.programa, nuevo = !m;
   const op = (sel, val) => { sel.textContent = ""; NOMBRES.forEach((n, i) => { const o = document.createElement("option"); o.value = i; o.textContent = n; sel.appendChild(o); }); sel.value = String(val); };
   op($("domDesc1"), p.descansos[0]); op($("domDesc2"), p.descansos[1]);
@@ -9214,22 +9550,33 @@ function abrirDom(id) {
   for (let nv = 1; nv <= 5; nv++) { const o = document.createElement("option"); o.value = nv; o.textContent = "Nivel " + nv + (nv === 1 ? " · adaptación" : ""); $("domNivel").appendChild(o); }
   $("domMax").value = p.max || ""; $("domPct").value = p.pct; $("domRed").value = p.redondeo === "cerca" ? "cerca" : "abajo";
   $("domInicio").value = domEdit.inicio; $("domNivel").value = String(p.nivel || 1);
-  // Con alguna serie del plan ya hecha, el plan está en marcha: en esta entrega solo se puede ver o eliminar
-  const enMarcha = !nuevo && domSeries(m).some(hecha);
-  ["domMax", "domPct", "domRed", "domInicio", "domDesc1", "domDesc2", "domNivel"].forEach(k => { $(k).disabled = enMarcha; });
-  $("domGuardar").hidden = enMarcha; $("domPoner").hidden = enMarcha; $("domBorrar").hidden = nuevo;
+  // En marcha (alguna serie hecha, más de una semana puesta o plan terminado): solo se cambian los descansos por defecto (para las semanas que aún no están en Semana)
+  const c0 = m ? domConfig(m) : null, hist0 = m ? domHist(m, c0) : [];
+  const enMarcha = !nuevo && (domSeries(m).some(hecha) || hist0.length > 1 || c0.terminado);
+  ["domMax", "domPct", "domRed", "domInicio", "domNivel"].forEach(k => { $(k).disabled = enMarcha; });
+  ["domDesc1", "domDesc2"].forEach(k => { $(k).disabled = enMarcha && c0.terminado; });
+  $("domGuardar").textContent = enMarcha ? "Guardar los descansos por defecto" : "Guardar plan";
+  $("domPoner").hidden = enMarcha; $("domBorrar").hidden = nuevo;
+  $("domTit").textContent = nuevo ? "Mejora tus dominadas" : "Ajustes del plan";
   $("domBloqueo").hidden = !enMarcha;
   $("domMetodo").textContent = "Método: " + METODOS_PROGRAMA[p.metodo].nombre + ". " + METODOS_PROGRAMA[p.metodo].resumen;
   pintarDom();
   $("dlgDom").showModal();
+  // Siempre desde arriba (Safari recordaba el desplazamiento de la vez anterior)
+  $("dlgDom").scrollTop = 0; const cuerpo = $("dlgDom").querySelector(".d-cuerpo"); if (cuerpo) cuerpo.scrollTop = 0;
 }
 // Lee el formulario; devuelve el plan (fila de mesociclos) y su configuración comprobada, o el motivo por el que no vale
 function leerDom() {
   const m = JSON.parse(JSON.stringify(domEdit)), p = m.dias.programa;
+  p.descansos = [+$("domDesc1").value, +$("domDesc2").value];
+  if ($("domMax").disabled) {
+    const c = domConfig(m);
+    return { m, c, error: p.descansos[0] === p.descansos[1] ? "Los dos días de descanso tienen que ser distintos." : c ? "" : "Revisa los datos del plan." , enMarcha: true };
+  }
   const max = $("domMax").value.trim();
   p.max = /^\d+$/.test(max) ? +max : 0;
   p.pct = Math.round(n0($("domPct").value)); p.redondeo = $("domRed").value === "cerca" ? "cerca" : "abajo";
-  p.descansos = [+$("domDesc1").value, +$("domDesc2").value]; p.nivel = +$("domNivel").value || 1;
+  p.nivel = +$("domNivel").value || 1;
   const f = $("domInicio").value;
   if (/^\d{4}-\d{2}-\d{2}$/.test(f)) m.inicio = iso(lunesDe(deIso(f)));
   const ej = db.ejercicios[p.ejercicio_id] && !db.ejercicios[p.ejercicio_id].borrado ? db.ejercicios[p.ejercicio_id] : domEjercicio();
@@ -9244,28 +9591,29 @@ function leerDom() {
   const c = error ? null : domConfig(m);
   if (!error && !c) error = "Revisa los datos del plan.";
   if (c) {
-    m.semanas = domSemanas(c).length;
+    m.semanas = domLinea(c, domHist(m, c)).length || 1;
     const fin = iso(sumarDias(deIso(m.inicio), m.semanas * 7));
     const solapa = vivos("mesociclos").filter(tienePrograma).find(o => o.id !== m.id && o.inicio && o.inicio < fin && iso(sumarDias(deIso(o.inicio), n0(o.semanas) * 7)) > m.inicio);
     if (solapa) error = "Ya tienes otro plan de dominadas en esas fechas (desde el " + fechaCorta(solapa.inicio) + "). Elige otra fecha o elimina el otro plan.";
   }
   return { m, c: error ? null : c, error };
 }
+const DOM_ESTADO = { curso: "en curso", sup: "superado", rep: "repetido", desc: "a la descarga", fin: "terminado", previsto: "" };
 function pintarDom() {
-  const { m, c, error } = leerDom(), p = m.dias.programa;
-  const f = $("domInicio").value, lunesAjustado = /^\d{4}-\d{2}-\d{2}$/.test(f) && deIso(f).getDay() !== 1;
+  const { m, c, error, enMarcha } = leerDom(), p = m.dias.programa;
+  const f = $("domInicio").value, lunesAjustado = !$("domInicio").disabled && /^\d{4}-\d{2}-\d{2}$/.test(f) && deIso(f).getDay() !== 1;
   const max = p.max, rps = max >= 3 ? domRepsSerie(max, p.pct, p.redondeo) : 0;
   $("domCuenta").textContent = rps ? max + " × " + p.pct + " % = " + num(max * p.pct / 100) + " → " + rps + " repeticiones por serie (" + (p.redondeo === "cerca" ? "al más cercano" : "redondeando hacia abajo") + "; nunca tu máximo entero, para no llegar al fallo)." : "Con tu máximo calculo las repeticiones de cada serie.";
   $("domAviso").textContent = error || (lunesAjustado ? "El plan empieza el lunes de esa semana: " + fechaCorta(m.inicio) + "." : "");
   $("domAviso").classList.toggle("error", !!error);
-  const ya = !!db.mesociclos[m.id] && domSeries(m).length > 0;
+  const guardado = db.mesociclos[m.id] && !db.mesociclos[m.id].borrado ? db.mesociclos[m.id] : null, ya = !!guardado && domSeries(m).length > 0;
   $("domPoner").textContent = ya ? "Guardar y rehacer la semana 1" : "Guardar y poner en Semana";
   $("domGuardar").disabled = $("domPoner").disabled = !c;
-  $("domGuardar").hidden = $("domMax").disabled || ya;   // con la semana ya en Semana, guardar sin rehacerla dejaría las series con los datos viejos
+  $("domGuardar").hidden = !enMarcha && ya;   // con la semana 1 ya en Semana, guardar sin rehacerla dejaría las series con los datos viejos
   const v = $("domVista");
   v.textContent = "";
   if (!c) { v.innerHTML = '<p class="vacio-lista">La vista previa sale cuando los datos son válidos.</p>'; $("domVistaNota").textContent = ""; return; }
-  const sem = domSemanas(c), tabla = document.createElement("table");
+  const hist = guardado ? domHist(guardado, domConfig(guardado) || c) : [], lin = domLinea(c, hist), tabla = document.createElement("table");
   tabla.className = "dom-tabla";
   const cap = document.createElement("caption");
   cap.textContent = "Series de " + domRepsSerie(c.max, c.pct, c.redondeo) + " repeticiones cada día. Negrita: día fuerte; «—»: descanso. Total: series · repeticiones. El nivel 1 es de adaptación y la descarga acaba con el test.";
@@ -9274,9 +9622,13 @@ function pintarDom() {
   ["Semana"].concat(NOMBRES.map(n => n.slice(0, 1) === "M" && n !== "Martes" ? "X" : n.slice(0, 1)), ["Total"]).forEach((t, i) => { const th = document.createElement("th"); th.scope = "col"; th.textContent = t; if (i >= 1 && i <= 7) th.title = NOMBRES[i - 1]; cab.appendChild(th); });
   const thead = document.createElement("thead"); thead.appendChild(cab); tabla.appendChild(thead);
   const tb = document.createElement("tbody");
-  sem.forEach((s, w) => {
-    const tr = document.createElement("tr"), th = document.createElement("th");
-    th.scope = "row"; th.textContent = domTitSemana(s); th.title = "Semana " + (w + 1); tr.appendChild(th);
+  // En marcha, cada semana ya puesta conserva sus descansos; las que faltan usan los descansos por defecto del formulario
+  const descDe = w => enMarcha && w < hist.length ? domDesc(domConfig(guardado) || c, w) : domDesc(c, w);
+  lin.forEach((fila, w) => {
+    const s = domSemana(c, fila.e, descDe(w)), tr = document.createElement("tr"), th = document.createElement("th");
+    th.scope = "row"; th.title = "Semana " + (w + 1); th.textContent = domTitSemana(s);
+    if (DOM_ESTADO[fila.estado]) { const sm = document.createElement("small"); sm.className = "dom-estado"; sm.textContent = DOM_ESTADO[fila.estado]; th.appendChild(sm); tr.classList.add("dom-" + fila.estado); }
+    tr.appendChild(th);
     for (let d = 0; d < 7; d++) {
       const td = document.createElement("td"), x = s.dias.find(y => y.d === d);
       if (!x) { td.textContent = "—"; td.className = "dom-libre"; td.setAttribute("aria-label", NOMBRES[d] + ": descanso"); }
@@ -9290,18 +9642,59 @@ function pintarDom() {
     tr.appendChild(tot); tb.appendChild(tr);
   });
   tabla.appendChild(tb); v.appendChild(tabla);
-  $("domVistaNota").textContent = "Así queda si superas cada nivel. Solo se pone en Semana la semana 1; la siguiente se decidirá al cerrar cada semana (superar o repetir el nivel), que llega en la próxima versión. El test no cuenta como volumen.";
+  $("domVistaNota").textContent = enMarcha ? "Los descansos por defecto valen para las semanas que aún no están en Semana. Para cambiar una semana concreta, usa «Plan» en Métodos."
+    : "Así queda si superas cada nivel. Se pone en Semana la semana 1; cada semana siguiente se pone al cerrar la anterior (superar o repetir el nivel). El test no cuenta como volumen.";
+}
+// Guarda el plan con el historial nuevo y, si toca, pone la semana siguiente en Semana. Un solo «Deshacer» para todo
+function domAplicarHist(m, c, hist, extra, texto) {
+  let n = 0;
+  domGuardarCambio(m, p => { p.hist = hist; Object.assign(p, extra || {}); },
+    (nm, nc) => {
+      nm.semanas = nc.terminado ? hist.length : domLinea(nc, hist).length; cambiar("mesociclos", nm, true);
+      const w = hist.length - 1;
+      if (!nc.terminado && !hist[w].c) n = Math.max(0, domPonerSemana(nm, nc, w, hist[w]));
+      return {};
+    }, () => texto + (n > 0 ? ": " + plural(n, "serie nueva", "series nuevas") + " en Semana" : ""), () => { metResp = {}; metSemSel = null; });
+}
+async function domCerrar(m, c, decision) {
+  const hist = domHist(m, c).map(e => ({ ...e })), w = hist.length - 1, e = hist[w], ev = domEvalSemana(m, c, w);
+  if (!e || e.t !== "n" || e.c) return;
+  const pend = ev.total - ev.hechas;
+  if (pend && !(await confirmar("¿Cerrar la semana " + (w + 1) + "?", "Quedan " + plural(pend, "serie sin hacer", "series sin hacer") + ": se quedan como están en Semana.", "Cerrar la semana"))) return;
+  e.c = decision;
+  if (metResp.mol) e.mol = metResp.mol;
+  if (metResp.cost) e.cost = metResp.cost;
+  hist.push({ ...domSiguiente(e), c: "" });
+  domAplicarHist(m, c, hist, null, "Semana " + (w + 1) + (decision === "sup" ? " superada" : decision === "rep" ? ": se repite el nivel " + e.n : ": vamos a la descarga"));
+}
+async function domTerminar(m, c) {
+  const hist = domHist(m, c).map(e => ({ ...e })), w = hist.length - 1, ev = domEvalSemana(m, c, w);
+  if (!hist[w] || hist[w].t !== "d") return;
+  if (!ev.test && !(await confirmar("¿Terminar sin test?", "No hay resultado del test: el plan se termina sin máximo nuevo. Puedes hacer antes el test en «Hoy».", "Terminar"))) return;
+  hist[w].c = "fin";
+  domAplicarHist(m, c, hist, { terminado: true, maxFinal: ev.test || 0 }, ev.test ? "Plan terminado: máximo nuevo " + ev.test : "Plan terminado");
+}
+function domOtro(m, c) {
+  const fin = iso(sumarDias(deIso(m.inicio), Math.max(1, n0(m.semanas)) * 7)), sigLunes = lunesSiguiente();
+  if ($("dlgDom").open) $("dlgDom").close();
+  abrirDom(null, { max: c.maxFinal || c.max, pct: c.pct, redondeo: c.redondeo, descansos: c.descansos.slice(), inicio: fin > sigLunes ? fin : sigLunes });
 }
 ["domMax", "domPct", "domRed", "domInicio", "domDesc1", "domDesc2", "domNivel"].forEach(k => $(k).addEventListener(k === "domMax" || k === "domPct" ? "input" : "change", pintarDom));
 $("domMax").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) e.preventDefault(); });
 $("dlgDom").addEventListener("close", () => { domEdit = null; });
 function domGuardarFila(m) { cambiar("mesociclos", m, true); }
 $("domGuardar").addEventListener("click", () => {
-  const { m, c } = leerDom(); if (!c) return;
-  const antes = db.mesociclos[m.id] ? { ...db.mesociclos[m.id] } : null;
+  const { m, c, enMarcha } = leerDom(); if (!c) return;
+  const antes = db.mesociclos[m.id] ? { ...db.mesociclos[m.id], dias: JSON.parse(JSON.stringify(db.mesociclos[m.id].dias)) } : null;
+  if (enMarcha && antes) {
+    // Las semanas ya puestas se quedan con sus descansos: se guardan antes de cambiar los de por defecto
+    const c0 = domConfig(antes), h0 = domHist(antes, c0), p = m.dias.programa;
+    p.dsem = { ...(p.dsem || {}) }; h0.forEach((e, w) => { if (!p.dsem[String(w)]) p.dsem[String(w)] = c0.descansos.slice(); });
+    if (!p.hist) p.hist = h0.map(e => ({ ...e }));
+  }
   domGuardarFila(m); persistir();
-  $("dlgDom").close(); pintarPlan();
-  avisoDeshacer(antes ? "Plan guardado" : "Plan guardado (todavía no está en Semana)", [["mesociclos", antes || { ...m, borrado: true }]]);
+  $("dlgDom").close(); pintarTodo(); pintarMetodos();
+  avisoDeshacer(enMarcha ? "Descansos por defecto guardados (para las semanas que faltan)" : antes ? "Plan guardado" : "Plan guardado (todavía no está en Semana)", [["mesociclos", antes || { ...m, borrado: true }]]);
 });
 $("domPoner").addEventListener("click", async () => {
   const { m, c } = leerDom(); if (!c) return;
@@ -9309,17 +9702,17 @@ $("domPoner").addEventListener("click", async () => {
   if (pend.length && !(await confirmar("¿Rehacer la semana 1?", "Se quitan las " + plural(pend.length, "serie pendiente", "series pendientes") + " del plan y se ponen otra vez con estos datos. Lo demás de cada día no se toca.", "Rehacer"))) return;
   if (!$("dlgDom").open || !domEdit || domEdit.id !== m.id) return;
   const antesSeries = new Map(domSeries(m).map(s => [s.id, { ...s }]));
+  const e0 = { t: "n", n: c.nivel, c: "" };
+  m.dias.programa.hist = [e0]; m.semanas = domLinea(c, [e0]).length;
   domGuardarFila(m);
   if (pend.length) quitarMesoDelCalendario(m.id);
-  const n = domPonerSemana(m, c, 0);
+  const n = domPonerSemana(m, c, 0, e0);
   persistir();
   $("dlgDom").close();
   const ahora = domSeries(m), deshacer = [["mesociclos", existente || { ...m, borrado: true }]]
     .concat([...antesSeries.values()].filter(s => !db.series[s.id] || db.series[s.id].borrado).map(s => ["series", s]))
     .concat(ahora.filter(s => !antesSeries.has(s.id)).map(s => ["series", { ...s, borrado: true }]));
-  desplazamiento = Math.round((lunesDe(deIso(m.inicio)) - lunesDe(new Date())) / (7 * 864e5));
-  pintarPlan();
-  verPestana("semana");
+  abrirPlanDom(m.id, "plan");
   avisoDeshacer(n > 0 ? "Semana 1 en Semana: " + plural(n, "serie", "series") : "La semana 1 ya estaba en Semana", deshacer);
 });
 $("domBorrar").addEventListener("click", async () => {
@@ -9330,9 +9723,11 @@ $("domBorrar").addEventListener("click", async () => {
   quitarMesoDelCalendario(m.id);
   cambiar("mesociclos", { ...m, borrado: true }, true);
   persistir();
-  $("dlgDom").close(); pintarTodo();
+  $("dlgDom").close(); metPlanId = null; pintarTodo(); pintarMetodos();
   avisoDeshacer("Plan eliminado", [["mesociclos", antes]].concat(quitadas.map(s => ["series", s])));
 });
+document.querySelectorAll("#metSel button").forEach(b => b.addEventListener("click", () => { metVista = b.dataset.metv; metCambio = null; pintarMetodos(); }));
+$("metVolver").addEventListener("click", () => { metPlanId = null; pintarMetodos(); window.scrollTo(0, 0); });
 // Rellena el calendario: cada semana, cada día con sus plantillas; la progresión suma kg cada semana
 // y las semanas de descarga bajan la carga o el número de series
 // Sin duplicar nunca: cada sesión del plan (semana, plantilla) que ya esté en el calendario —en su día o movida a
@@ -9559,13 +9954,14 @@ function verPestana(cual) {
     $(TABS[k]).setAttribute("aria-selected", String(k === cual));
   });
   $("organizarNav").hidden = cual !== "listas";
+  if (cual !== "listas") $("vistaMetodos").hidden = true;   // v401: «Métodos» solo dentro de Entrenos
   if (cual === "plan") { $("vistaListas").hidden = true; mostrarGrupoPlan("cuenta"); }
   else if (cual === "listas") mostrarSubVistaOrganizar(subVistaOrganizar);
   escribir("pestana-v1", cual);
   if (cual === "ejercicios") pintarCatalogo();
   else if (cual === "plan") { pintarPlan(); if (esAdminAprobado() && sesion) { cargarPerfil().catch(() => {}); cargarInicios(); } }
   else if (cual === "marcas") pintarMarcas();
-  else if (cual === "listas") { if (subVistaOrganizar === "listas") pintarListas(); else pintarPlan(); }
+  else if (cual === "listas") { if (subVistaOrganizar === "listas") pintarListas(); else if (subVistaOrganizar === "metodos") pintarMetodos(); else pintarPlan(); }
   else pintarSemana();
 }
 Object.keys(TABS).forEach(k => $(TABS[k]).addEventListener("click", () => verPestana(k)));
@@ -9577,6 +9973,7 @@ function pintarTodo() {
   pintarResumen();
   if (!$("vistaEjercicios").hidden) { pintarCatalogo(); if (ejVista === "calentamientos") pintarCalentamientos(); }
   if (!$("vistaPlan").hidden) pintarPlan();
+  if (!$("vistaMetodos").hidden) pintarMetodos();   // v401 (MEJ-DOM-001)
   if (!$("vistaMarcas").hidden) pintarMarcas();
   if (!$("vistaListas").hidden) pintarListas();
   if ($("detalle").open) refrescarDetalle();
@@ -13218,7 +13615,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v399" + (BETA ? " beta" : "");
+const VERSION_APP = "v401" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";
@@ -14297,7 +14694,7 @@ document.querySelectorAll("#vistaPlan > .plan-sec[data-sec]").forEach(sec => {
 });
 const GRUPOS_PLAN = {
   crear: ["documento", "importar", "ia", "compartido"],   // v391 (MEJ-IMP-001): «Importar entrenamiento» con sección propia
-  entrenos: ["plantillas", "mesociclos", "programas", "rutinas"],   // v399 (MEJ-DOM-001): + «Programas guiados»
+  entrenos: ["plantillas", "mesociclos", "rutinas"],   // v401: «Programas guiados» pasa a la pestaña «Métodos» (vistaMetodos)
   cuenta: ["copia", "ajustes", "ayuda", "papelera", "sugerencias", "usuarios"]   // v387: + papelera (MEJ-PAPELERA-001)
 };
 function aplicarGrupoPlan() {
@@ -14314,11 +14711,12 @@ function mostrarGrupoPlan(grupo) {
 }
 function mostrarSubVistaOrganizar(vista) {
   if (vista !== subVistaOrganizar) terminarModoOrden();
-  subVistaOrganizar = ["listas", "crear", "entrenos"].includes(vista) ? vista : "listas";
-  const esLista = subVistaOrganizar === "listas";
-  $("vistaListas").hidden = esLista ? false : true;
-  $("vistaPlan").hidden = esLista ? true : false;
-  if (!esLista) mostrarGrupoPlan(subVistaOrganizar);
+  subVistaOrganizar = ["listas", "crear", "entrenos", "metodos"].includes(vista) ? vista : "listas";   // v401: + «Métodos» (MEJ-DOM-001)
+  const esLista = subVistaOrganizar === "listas", esMet = subVistaOrganizar === "metodos";
+  $("vistaListas").hidden = !esLista;
+  $("vistaMetodos").hidden = !esMet;
+  $("vistaPlan").hidden = esLista || esMet;
+  if (!esLista && !esMet) mostrarGrupoPlan(subVistaOrganizar);
   document.querySelectorAll(".plan-nav-btn[data-organizar]").forEach(b => {
     const activa = b.dataset.organizar === subVistaOrganizar;
     b.classList.toggle("activa", activa);
@@ -14328,7 +14726,7 @@ function mostrarSubVistaOrganizar(vista) {
 }
 document.querySelectorAll(".plan-nav-btn[data-organizar]").forEach(b => b.addEventListener("click", () => {
   mostrarSubVistaOrganizar(b.dataset.organizar);
-  if (b.dataset.organizar === "listas") pintarListas(); else pintarPlan();
+  if (b.dataset.organizar === "listas") pintarListas(); else if (b.dataset.organizar === "metodos") pintarMetodos(); else pintarPlan();
 }));
 mostrarGrupoPlan(leer("plan-grupo-v1") || "crear");
 $("buscarPlantilla").addEventListener("input", () => {

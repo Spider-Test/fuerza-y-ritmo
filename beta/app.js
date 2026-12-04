@@ -350,6 +350,21 @@ const ejerciciosDeItemsCompartidos = plantillas => plantillas.flatMap(p => p.ite
 const exigirImportados = items => exigirEjercicios(items.flatMap(it => it.bloque ? it.tramos : [it]).filter(e => !catalogoElegidoIA.get(e)).map(e => [e.ejercicio, e.tipo]));
 function aplicarPermisosCatalogo() { const b = $("nuevoEj"); if (b) b.hidden = !puedeCrearEjercicios(); }
 const ejercicioVivo = id => { const e = db.ejercicios[id]; return e && !e.borrado ? e : null; };
+// v399 (MEJ-DOM-001, FASE_07 · entrega 1): «Programas guiados». Los MÉTODOS solo existen aquí, en el código (identificador, versión, parámetros
+// y reglas): el usuario configura SU plan con los parámetros permitidos, pero nadie —tampoco el administrador— puede crear, editar, importar
+// ni borrar métodos desde la app. Un plan se guarda como una fila de «mesociclos» con dias.programa = { metodo, v, … } y no sale en Mesociclos;
+// si llega un método que esta versión no conoce, se enseña como «no disponible» y no se puede usar.
+const DOM_SERIES_NIVEL = Object.freeze([24, 28, 32, 36, 40]), DOM_SERIES_DESCARGA = 18, DOM_PESOS = Object.freeze({ F: 1, L: 0.6 });
+const METODOS_PROGRAMA = Object.freeze({
+  "dom-af": Object.freeze({
+    id: "dom-af", version: 1, nombre: "Alta frecuencia (repartido)",
+    resumen: "Muchas series cortas (la mitad de tu máximo) repartidas durante el día, 5 días por semana: 5 niveles de volumen y una semana de descarga con test.",
+    parametros: Object.freeze(["max", "pct", "redondeo", "inicio", "descansos", "nivel"])
+  })
+});
+const METODOS_PROXIMAMENTE = Object.freeze(["Concentrado", "Lastre"]);
+const tienePrograma = m => !!(m && m.dias && typeof m.dias === "object" && m.dias.programa && typeof m.dias.programa === "object");
+const metodoDe = m => tienePrograma(m) && Object.prototype.hasOwnProperty.call(METODOS_PROGRAMA, m.dias.programa.metodo) ? METODOS_PROGRAMA[m.dias.programa.metodo] : null;
 const tipoDe = id => { const e = db.ejercicios[id]; return e && TIPOS[e.tipo] ? e.tipo : "fuerza"; };
 const esDistancia = tipo => tipo === "carrera" || tipo === "natacion";
 // v262 (MEJ-MEDIDA-001, adenda 6): magnitudes que admite la FICHA (qué campos ofrece el formulario al programar y registrar). Son
@@ -2232,7 +2247,7 @@ function rellenar() {
 }
 
 function mesoDe(fechaIso) {
-  return vivos("mesociclos").find(m => m.inicio && fechaIso >= m.inicio && fechaIso < iso(sumarDias(deIso(m.inicio), n0(m.semanas) * 7)));
+  return mesosNormales().find(m => m.inicio && fechaIso >= m.inicio && fechaIso < iso(sumarDias(deIso(m.inicio), n0(m.semanas) * 7)));
 }
 // Aviso de la semana del mesociclo en curso
 function pintarBanda() {
@@ -8857,7 +8872,7 @@ function pintarPlan() {
   const lm = $("listaMesos");
   lm.textContent = "";
   const hoy = iso(new Date());
-  const ms = vivos("mesociclos").sort((a, b) => (b.inicio || "").localeCompare(a.inicio || ""));
+  const ms = mesosNormales().sort((a, b) => (b.inicio || "").localeCompare(a.inicio || ""));   // v399: sin los planes de «Programas guiados»
   contadorSec("mesociclos", ms.length);
   contadorSec("rutinas", RUTINAS_TIPO.length);
   { const pend = esAdminAprobado() ? usuarios.filter(u => !u.aprobado).length : 0; contadorSec("usuarios", !esAdminAprobado() ? "" : pend ? pend + " pendientes" : usuarios.length); }
@@ -8873,6 +8888,7 @@ function pintarPlan() {
     mantenerPulsado(t, () => { if (!selMeso) { selMeso = new Set(); selPlant = null; } selMeso.add(m.id); pintarPlan(); });
   });
   pintarSeleccionMesos(ms);
+  pintarProgramas();   // v399 (MEJ-DOM-001)
 
   pintarSugerencias();
   pintarMolestias();
@@ -8934,7 +8950,7 @@ function usosPlantillas(ids) {
   const set = new Set(ids), listas = [], mesos = [];
   vivos("listas").forEach(l => { const n = (l.items || []).filter(x => typeof x === "string" && set.has(x)).length; if (n) listas.push("«" + l.nombre + "»" + (n > 1 ? " (" + n + " veces)" : "")); });   // v380/v330: «(n veces)» fuera de las comillas
   const pids = v => typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap(pids) : v && typeof v === "object" ? Object.values(v).flatMap(pids) : [];
-  vivos("mesociclos").forEach(m => { if (pids(m.dias).some(x => set.has(x))) mesos.push(m.nombre); });
+  mesosNormales().forEach(m => { if (pids(m.dias).some(x => set.has(x))) mesos.push(m.nombre); });
   return { listas, mesos };
 }
 function textoUsosPlantillas(ids) {
@@ -9094,6 +9110,229 @@ function quitarMesoDelCalendario(mesoId) {
   seriesVivas().filter(s => s.meso_id === mesoId && !hecha(s)).forEach(s => { cambiar("series", { ...s, borrado: true }, true); n++; });
   return n;
 }
+// ---------- v399 (MEJ-DOM-001, FASE_07 · entrega 1): «Mejora tus dominadas» · Alta frecuencia (repartido) ----------
+// Reglas propias y transparentes (no copian ningún programa externo): series por semana fijas por nivel (24, 28, 32, 36, 40; descarga 18 + test),
+// reps de cada serie = % del máximo redondeado (hacia abajo por defecto, nunca el máximo entero); dos descansos (el domingo por defecto,
+// cambiable); el día siguiente a un descanso es fuerte y después se alterna fuerte/ligero (semana circular); las series se reparten con
+// pesos fuerte 1 y ligero 0,6 (lo que sobra al redondear va al día con más decimales y, si empatan, al más temprano).
+// Entrega 1: configurar el plan, ver las semanas y poner la primera en Semana. Cerrar la semana (superar o repetir nivel), la descarga,
+// el test, el estado del día y cambiar los descansos con el plan en marcha llegan en las entregas 2 y 3.
+function mesosNormales() { return vivos("mesociclos").filter(m => !tienePrograma(m)); }
+function domRepsSerie(max, pct, redondeo) {
+  const v = n0(max) * n0(pct) / 100;
+  const r = redondeo === "cerca" ? Math.round(v) : Math.floor(v + 1e-9);
+  return Math.max(1, Math.min(r, n0(max) - 1));
+}
+function domPatron(descansos) {
+  const libres = new Set(descansos), trab = [0, 1, 2, 3, 4, 5, 6].filter(d => !libres.has(d)), tipo = {};
+  trab.forEach(d => { if (libres.has((d + 6) % 7)) tipo[d] = "F"; });
+  if (!Object.keys(tipo).length && trab.length) tipo[trab[0]] = "F";
+  for (let k = 0; k < 7; k++) trab.forEach(d => { const s = (d + 1) % 7; if (tipo[d] && trab.includes(s) && !tipo[s]) tipo[s] = tipo[d] === "F" ? "L" : "F"; });
+  return trab.map(d => ({ d, tipo: tipo[d] || "L" }));
+}
+function domReparto(total, dias) {
+  const suma = dias.reduce((a, x) => a + DOM_PESOS[x.tipo], 0);
+  const exacto = dias.map(x => total * DOM_PESOS[x.tipo] / suma), base = exacto.map(v => Math.floor(v + 1e-9));
+  const fr = i => Math.round((exacto[i] - base[i]) * 1e6);
+  dias.map((x, i) => i).sort((a, b) => fr(b) - fr(a) || a - b).slice(0, total - base.reduce((a, b) => a + b, 0)).forEach(i => base[i]++);
+  return base;
+}
+// Configuración del plan, comprobada (protege de datos manipulados o importados): null si no es válida
+function domConfig(m) {
+  if (!metodoDe(m)) return null;
+  const p = m.dias.programa, max = Math.trunc(n0(p.max)), pct = n0(p.pct), nivel = Math.trunc(n0(p.nivel)) || 1;
+  const desc = Array.isArray(p.descansos) ? p.descansos.map(d => Math.trunc(n0(d))) : [];
+  if (max < 3 || max > 100 || pct < 40 || pct > 60 || nivel < 1 || nivel > 5) return null;
+  if (desc.length !== 2 || desc[0] === desc[1] || desc.some(d => d < 0 || d > 6)) return null;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(m.inicio || "") || deIso(m.inicio).getDay() !== 1) return null;
+  return { metodo: p.metodo, max, pct, redondeo: p.redondeo === "cerca" ? "cerca" : "abajo", descansos: desc, nivel, ejercicio_id: p.ejercicio_id || "" };
+}
+// Semanas del plan suponiendo que se supera cada nivel (vista previa); la descarga deja el último día de trabajo para el test
+function domSemanas(c) {
+  const rps = domRepsSerie(c.max, c.pct, c.redondeo), pat = domPatron(c.descansos), sem = [];
+  for (let nv = c.nivel; nv <= 5; nv++) {
+    const tot = DOM_SERIES_NIVEL[nv - 1], rep = domReparto(tot, pat);
+    sem.push({ tipo: "nivel", nivel: nv, rps, series: tot, dias: pat.map((x, i) => ({ d: x.d, tipo: x.tipo, series: rep[i] })) });
+  }
+  const test = pat[pat.length - 1], resto = pat.slice(0, -1), rep = domReparto(DOM_SERIES_DESCARGA, resto);
+  sem.push({ tipo: "descarga", rps, series: DOM_SERIES_DESCARGA, dias: resto.map((x, i) => ({ d: x.d, tipo: x.tipo, series: rep[i] })).concat({ d: test.d, tipo: "T", series: 0 }) });
+  return sem;
+}
+const domGrupo = (s, x) => x.tipo === "T" ? "Dominadas · test" : s.tipo === "descarga" ? "Dominadas · descarga" : x.tipo === "F" ? "Dominadas · día fuerte" : "Dominadas · día ligero";
+const domTitSemana = s => s.tipo === "descarga" ? "Descarga" : "Nivel " + s.nivel;
+function domEjercicio() {
+  const c = vivos("ejercicios").filter(e => norm(e.nombre) === "dominadas");
+  return c.find(e => e.compartido) || c[0] || null;
+}
+const domSeries = m => seriesVivas().filter(s => s.meso_id === m.id);
+// Pone en Semana la semana «w» del plan (0 = la primera). Nunca duplica: si esa semana ya tiene series del plan, no hace nada (-1)
+function domPonerSemana(m, c, w) {
+  const s = domSemanas(c)[w], lunes = sumarDias(deIso(m.inicio), w * 7), ini = iso(lunes), fin = iso(sumarDias(lunes, 7));
+  if (!s || domSeries(m).some(x => x.fecha >= ini && x.fecha < fin)) return -1;
+  let n = 0;
+  s.dias.forEach(x => {
+    const fecha = iso(sumarDias(lunes, x.d));
+    const items = [{ ejercicio_id: c.ejercicio_id, series: x.tipo === "T" ? [{ max_reps: true }] : Array.from({ length: x.series }, () => ({ reps: s.rps })) }];
+    const inicio = Math.max(Date.now(), seriesDelDia(fecha).reduce((mx, z) => Math.max(mx, n0(z.orden)), 0) + 1);
+    pegarItems(fecha, items, domGrupo(s, x), m.id, 0, inicio);
+    n += contarSeries(items);
+  });
+  return n;
+}
+function pintarProgramas() {
+  const lp = $("listaProgramas"), lm = $("metodosProgramas");
+  if (!lp || !lm) return;
+  lp.textContent = ""; lm.textContent = "";
+  const ps = vivos("mesociclos").filter(tienePrograma).sort((a, b) => (b.inicio || "").localeCompare(a.inicio || ""));
+  contadorSec("programas", ps.length);
+  ps.forEach(m => {
+    const c = domConfig(m), met = metodoDe(m);
+    if (!met || !c) { const t = tarjeta(m.nombre || "Programa", [met ? "Los datos de este plan no son válidos: no se puede usar." : "Método no disponible en esta versión de la app."], () => {}); t.disabled = true; lp.appendChild(t); return; }
+    const ss = domSeries(m), hechas = ss.filter(hecha).length;
+    lp.appendChild(tarjeta(m.nombre, [met.nombre + " · máximo " + c.max + " → " + domRepsSerie(c.max, c.pct, c.redondeo) + " por serie · descansos " + c.descansos.map(d => NOMBRES[d].toLowerCase()).join(" y "),
+      "Desde el " + fechaCorta(m.inicio) + " · " + (ss.length ? hechas + " de " + ss.length + " series hechas" : "aún no está en Semana")], () => abrirDom(m.id)));
+  });
+  Object.values(METODOS_PROGRAMA).forEach(met => lm.appendChild(tarjeta("Mejora tus dominadas · " + met.nombre, [met.resumen, "Empezar un plan"], () => abrirDom(null))));
+  METODOS_PROXIMAMENTE.forEach(n => {
+    const t = document.createElement("div");
+    t.className = "tarjeta tarjeta-off"; t.setAttribute("aria-disabled", "true");
+    t.innerHTML = '<span class="t-nombre"></span><span class="t-mejor">Próximamente: todavía no se puede usar.</span>';
+    t.querySelector(".t-nombre").textContent = "Mejora tus dominadas · " + n;
+    lm.appendChild(t);
+  });
+}
+let domEdit = null;
+function abrirDom(id) {
+  const m = id ? db.mesociclos[id] : null;
+  if (id && (!m || m.borrado || !domConfig(m))) return;
+  const ej = domEjercicio();
+  domEdit = m ? JSON.parse(JSON.stringify(m)) : { id: nuevoId(), nombre: "Mejora tus dominadas", inicio: lunesSiguiente(), semanas: 6, dias: { programa: { metodo: "dom-af", v: 1, max: "", pct: 50, redondeo: "abajo", descansos: [6, 2], nivel: 1, ejercicio_id: ej ? ej.id : "" } }, progresion: 0, descarga: {}, notas: "", borrado: false };
+  const p = domEdit.dias.programa, nuevo = !m;
+  const op = (sel, val) => { sel.textContent = ""; NOMBRES.forEach((n, i) => { const o = document.createElement("option"); o.value = i; o.textContent = n; sel.appendChild(o); }); sel.value = String(val); };
+  op($("domDesc1"), p.descansos[0]); op($("domDesc2"), p.descansos[1]);
+  $("domNivel").textContent = "";
+  for (let nv = 1; nv <= 5; nv++) { const o = document.createElement("option"); o.value = nv; o.textContent = "Nivel " + nv + (nv === 1 ? " · adaptación" : ""); $("domNivel").appendChild(o); }
+  $("domMax").value = p.max || ""; $("domPct").value = p.pct; $("domRed").value = p.redondeo === "cerca" ? "cerca" : "abajo";
+  $("domInicio").value = domEdit.inicio; $("domNivel").value = String(p.nivel || 1);
+  // Con alguna serie del plan ya hecha, el plan está en marcha: en esta entrega solo se puede ver o eliminar
+  const enMarcha = !nuevo && domSeries(m).some(hecha);
+  ["domMax", "domPct", "domRed", "domInicio", "domDesc1", "domDesc2", "domNivel"].forEach(k => { $(k).disabled = enMarcha; });
+  $("domGuardar").hidden = enMarcha; $("domPoner").hidden = enMarcha; $("domBorrar").hidden = nuevo;
+  $("domBloqueo").hidden = !enMarcha;
+  $("domMetodo").textContent = "Método: " + METODOS_PROGRAMA[p.metodo].nombre + ". " + METODOS_PROGRAMA[p.metodo].resumen;
+  pintarDom();
+  $("dlgDom").showModal();
+}
+// Lee el formulario; devuelve el plan (fila de mesociclos) y su configuración comprobada, o el motivo por el que no vale
+function leerDom() {
+  const m = JSON.parse(JSON.stringify(domEdit)), p = m.dias.programa;
+  const max = $("domMax").value.trim();
+  p.max = /^\d+$/.test(max) ? +max : 0;
+  p.pct = Math.round(n0($("domPct").value)); p.redondeo = $("domRed").value === "cerca" ? "cerca" : "abajo";
+  p.descansos = [+$("domDesc1").value, +$("domDesc2").value]; p.nivel = +$("domNivel").value || 1;
+  const f = $("domInicio").value;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(f)) m.inicio = iso(lunesDe(deIso(f)));
+  const ej = db.ejercicios[p.ejercicio_id] && !db.ejercicios[p.ejercicio_id].borrado ? db.ejercicios[p.ejercicio_id] : domEjercicio();
+  p.ejercicio_id = ej ? ej.id : "";
+  let error = "";
+  if (!max) error = "Escribe tu máximo de dominadas seguidas.";
+  else if (!(p.max >= 3 && p.max <= 100)) error = "El máximo tiene que ser un número entero entre 3 y 100.";
+  else if (!(p.pct >= 40 && p.pct <= 60)) error = "El porcentaje tiene que estar entre 40 y 60.";
+  else if (p.descansos[0] === p.descansos[1]) error = "Los dos días de descanso tienen que ser distintos.";
+  else if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) error = "Elige la fecha de inicio.";
+  else if (!p.ejercicio_id) error = "No encuentro el ejercicio «Dominadas» en tu catálogo: créalo en Ejercicios y vuelve aquí.";
+  const c = error ? null : domConfig(m);
+  if (!error && !c) error = "Revisa los datos del plan.";
+  if (c) {
+    m.semanas = domSemanas(c).length;
+    const fin = iso(sumarDias(deIso(m.inicio), m.semanas * 7));
+    const solapa = vivos("mesociclos").filter(tienePrograma).find(o => o.id !== m.id && o.inicio && o.inicio < fin && iso(sumarDias(deIso(o.inicio), n0(o.semanas) * 7)) > m.inicio);
+    if (solapa) error = "Ya tienes otro plan de dominadas en esas fechas (desde el " + fechaCorta(solapa.inicio) + "). Elige otra fecha o elimina el otro plan.";
+  }
+  return { m, c: error ? null : c, error };
+}
+function pintarDom() {
+  const { m, c, error } = leerDom(), p = m.dias.programa;
+  const f = $("domInicio").value, lunesAjustado = /^\d{4}-\d{2}-\d{2}$/.test(f) && deIso(f).getDay() !== 1;
+  const max = p.max, rps = max >= 3 ? domRepsSerie(max, p.pct, p.redondeo) : 0;
+  $("domCuenta").textContent = rps ? max + " × " + p.pct + " % = " + num(max * p.pct / 100) + " → " + rps + " repeticiones por serie (" + (p.redondeo === "cerca" ? "al más cercano" : "redondeando hacia abajo") + "; nunca tu máximo entero, para no llegar al fallo)." : "Con tu máximo calculo las repeticiones de cada serie.";
+  $("domAviso").textContent = error || (lunesAjustado ? "El plan empieza el lunes de esa semana: " + fechaCorta(m.inicio) + "." : "");
+  $("domAviso").classList.toggle("error", !!error);
+  const ya = !!db.mesociclos[m.id] && domSeries(m).length > 0;
+  $("domPoner").textContent = ya ? "Guardar y rehacer la semana 1" : "Guardar y poner en Semana";
+  $("domGuardar").disabled = $("domPoner").disabled = !c;
+  $("domGuardar").hidden = $("domMax").disabled || ya;   // con la semana ya en Semana, guardar sin rehacerla dejaría las series con los datos viejos
+  const v = $("domVista");
+  v.textContent = "";
+  if (!c) { v.innerHTML = '<p class="vacio-lista">La vista previa sale cuando los datos son válidos.</p>'; $("domVistaNota").textContent = ""; return; }
+  const sem = domSemanas(c), tabla = document.createElement("table");
+  tabla.className = "dom-tabla";
+  const cap = document.createElement("caption");
+  cap.textContent = "Series de " + domRepsSerie(c.max, c.pct, c.redondeo) + " repeticiones cada día. Negrita: día fuerte; «—»: descanso. Total: series · repeticiones. El nivel 1 es de adaptación y la descarga acaba con el test.";
+  tabla.appendChild(cap);
+  const cab = document.createElement("tr");
+  ["Semana"].concat(NOMBRES.map(n => n.slice(0, 1) === "M" && n !== "Martes" ? "X" : n.slice(0, 1)), ["Total"]).forEach((t, i) => { const th = document.createElement("th"); th.scope = "col"; th.textContent = t; if (i >= 1 && i <= 7) th.title = NOMBRES[i - 1]; cab.appendChild(th); });
+  const thead = document.createElement("thead"); thead.appendChild(cab); tabla.appendChild(thead);
+  const tb = document.createElement("tbody");
+  sem.forEach((s, w) => {
+    const tr = document.createElement("tr"), th = document.createElement("th");
+    th.scope = "row"; th.textContent = domTitSemana(s); th.title = "Semana " + (w + 1); tr.appendChild(th);
+    for (let d = 0; d < 7; d++) {
+      const td = document.createElement("td"), x = s.dias.find(y => y.d === d);
+      if (!x) { td.textContent = "—"; td.className = "dom-libre"; td.setAttribute("aria-label", NOMBRES[d] + ": descanso"); }
+      else if (x.tipo === "T") { td.textContent = "Test"; td.className = "dom-test"; td.setAttribute("aria-label", NOMBRES[d] + ": test de máximo"); }
+      else { td.textContent = x.series; td.className = x.tipo === "F" ? "dom-f" : "dom-l"; td.setAttribute("aria-label", NOMBRES[d] + ", día " + (x.tipo === "F" ? "fuerte" : "ligero") + ": " + x.series + " series"); }
+      tr.appendChild(td);
+    }
+    const tot = document.createElement("td");
+    tot.className = "dom-tot"; tot.textContent = s.series + " · " + s.series * s.rps;
+    tot.setAttribute("aria-label", s.series + " series, " + s.series * s.rps + " repeticiones" + (s.tipo === "descarga" ? " más el test" : ""));
+    tr.appendChild(tot); tb.appendChild(tr);
+  });
+  tabla.appendChild(tb); v.appendChild(tabla);
+  $("domVistaNota").textContent = "Así queda si superas cada nivel. Solo se pone en Semana la semana 1; la siguiente se decidirá al cerrar cada semana (superar o repetir el nivel), que llega en la próxima versión. El test no cuenta como volumen.";
+}
+["domMax", "domPct", "domRed", "domInicio", "domDesc1", "domDesc2", "domNivel"].forEach(k => $(k).addEventListener(k === "domMax" || k === "domPct" ? "input" : "change", pintarDom));
+$("domMax").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) e.preventDefault(); });
+$("dlgDom").addEventListener("close", () => { domEdit = null; });
+function domGuardarFila(m) { cambiar("mesociclos", m, true); }
+$("domGuardar").addEventListener("click", () => {
+  const { m, c } = leerDom(); if (!c) return;
+  const antes = db.mesociclos[m.id] ? { ...db.mesociclos[m.id] } : null;
+  domGuardarFila(m); persistir();
+  $("dlgDom").close(); pintarPlan();
+  avisoDeshacer(antes ? "Plan guardado" : "Plan guardado (todavía no está en Semana)", [["mesociclos", antes || { ...m, borrado: true }]]);
+});
+$("domPoner").addEventListener("click", async () => {
+  const { m, c } = leerDom(); if (!c) return;
+  const existente = db.mesociclos[m.id] ? { ...db.mesociclos[m.id] } : null, pend = existente ? domSeries(existente).filter(s => !hecha(s)) : [];
+  if (pend.length && !(await confirmar("¿Rehacer la semana 1?", "Se quitan las " + plural(pend.length, "serie pendiente", "series pendientes") + " del plan y se ponen otra vez con estos datos. Lo demás de cada día no se toca.", "Rehacer"))) return;
+  if (!$("dlgDom").open || !domEdit || domEdit.id !== m.id) return;
+  const antesSeries = new Map(domSeries(m).map(s => [s.id, { ...s }]));
+  domGuardarFila(m);
+  if (pend.length) quitarMesoDelCalendario(m.id);
+  const n = domPonerSemana(m, c, 0);
+  persistir();
+  $("dlgDom").close();
+  const ahora = domSeries(m), deshacer = [["mesociclos", existente || { ...m, borrado: true }]]
+    .concat([...antesSeries.values()].filter(s => !db.series[s.id] || db.series[s.id].borrado).map(s => ["series", s]))
+    .concat(ahora.filter(s => !antesSeries.has(s.id)).map(s => ["series", { ...s, borrado: true }]));
+  desplazamiento = Math.round((lunesDe(deIso(m.inicio)) - lunesDe(new Date())) / (7 * 864e5));
+  pintarPlan();
+  verPestana("semana");
+  avisoDeshacer(n > 0 ? "Semana 1 en Semana: " + plural(n, "serie", "series") : "La semana 1 ya estaba en Semana", deshacer);
+});
+$("domBorrar").addEventListener("click", async () => {
+  const m = domEdit && db.mesociclos[domEdit.id]; if (!m) return;
+  const pend = domSeries(m).filter(s => !hecha(s)), hechas = domSeries(m).filter(hecha).length;
+  if (!(await confirmar("¿Eliminar el plan?", "Se quitan " + plural(pend.length, "serie pendiente", "series pendientes") + " de Semana" + (hechas ? "; las " + plural(hechas, "serie hecha", "series hechas") + " se quedan en tu historial" : "") + ". Podrás deshacerlo.", "Eliminar"))) return;
+  const antes = { ...m }, quitadas = pend.map(s => ({ ...s }));
+  quitarMesoDelCalendario(m.id);
+  cambiar("mesociclos", { ...m, borrado: true }, true);
+  persistir();
+  $("dlgDom").close(); pintarTodo();
+  avisoDeshacer("Plan eliminado", [["mesociclos", antes]].concat(quitadas.map(s => ["series", s])));
+});
 // Rellena el calendario: cada semana, cada día con sus plantillas; la progresión suma kg cada semana
 // y las semanas de descarga bajan la carga o el número de series
 // Sin duplicar nunca: cada sesión del plan (semana, plantilla) que ya esté en el calendario —en su día o movida a
@@ -9155,7 +9394,7 @@ $("mesoAplicar").addEventListener("click", () => {
   const m = leerMeso(); if (!m) return;
   const fin = iso(sumarDias(deIso(m.inicio), n0(m.semanas) * 7));
   const ya = seriesVivas().filter(s => s.meso_id === m.id);
-  const otros = vivos("mesociclos").filter(o => o.id !== m.id && o.inicio && o.inicio < fin && iso(sumarDias(deIso(o.inicio), n0(o.semanas) * 7)) > m.inicio && seriesVivas().some(s => s.meso_id === o.id && s.fecha >= m.inicio && s.fecha < fin));
+  const otros = mesosNormales().filter(o => o.id !== m.id && o.inicio && o.inicio < fin && iso(sumarDias(deIso(o.inicio), n0(o.semanas) * 7)) > m.inicio && seriesVivas().some(s => s.meso_id === o.id && s.fecha >= m.inicio && s.fecha < fin));
   const importacionActiva = mesoImportacion;
   const aplicar = rehacer => {
     if (mesoImportacion !== importacionActiva || (importacionActiva && !$("dlgMeso").open)) return;
@@ -10599,7 +10838,7 @@ function pintarRefIA() {
   sel.textContent = "";
   const op = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); };
   op("", "Nada: desde cero");
-  vivos("mesociclos").sort((a, b) => (b.inicio || "").localeCompare(a.inicio || "")).forEach(m => op("m:" + m.id, "Mesociclo · " + m.nombre + (m.inicio ? " (" + fechaCorta(m.inicio) + ")" : "")));
+  mesosNormales().sort((a, b) => (b.inicio || "").localeCompare(a.inicio || "")).forEach(m => op("m:" + m.id, "Mesociclo · " + m.nombre + (m.inicio ? " (" + fechaCorta(m.inicio) + ")" : "")));
   listasOrdenadas().forEach(l => op("l:" + l.id, "Lista · " + l.nombre));
   op("u4", "Mis últimas 4 semanas");
   op("u8", "Mis últimas 8 semanas");
@@ -11055,7 +11294,7 @@ function pintarRefAsistente() {
   op("", "Nada: desde cero");
   op("u4", "Mis últimas 4 semanas");
   op("u8", "Mis últimas 8 semanas");
-  vivos("mesociclos").sort((a, b) => (b.inicio || "").localeCompare(a.inicio || "")).forEach(m => op("m:" + m.id, "Mesociclo · " + m.nombre + (m.inicio ? " (" + fechaCorta(m.inicio) + ")" : "")));
+  mesosNormales().sort((a, b) => (b.inicio || "").localeCompare(a.inicio || "")).forEach(m => op("m:" + m.id, "Mesociclo · " + m.nombre + (m.inicio ? " (" + fechaCorta(m.inicio) + ")" : "")));
   listasOrdenadas().forEach(l => op("l:" + l.id, "Lista · " + l.nombre));
   sel.value = [...sel.options].some(o => o.value === antes) ? antes : "u4";
   sel.dataset.listo = "1";
@@ -12979,7 +13218,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v398" + (BETA ? " beta" : "");
+const VERSION_APP = "v399" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";
@@ -13983,7 +14222,7 @@ $("selPlantMeso").addEventListener("click", () => {
     abrirMeso(id);
     setEstado("Repartidas por la semana: ajusta los días, el nombre y las semanas, y pulsa «Guardar y rellenar calendario».");
   } };
-  const existentes = vivos("mesociclos").sort((a, b) => (b.inicio || "").localeCompare(a.inicio || "")).map(m => ({ texto: "Añadir a «" + m.nombre + "»…", accion: () => {
+  const existentes = mesosNormales().sort((a, b) => (b.inicio || "").localeCompare(a.inicio || "")).map(m => ({ texto: "Añadir a «" + m.nombre + "»…", accion: () => {
     abrirMenu("¿Qué día de «" + m.nombre + "»?", "Se añaden las " + ps.length + " plantillas a ese día de cada semana.", NOMBRES.map((nom, i) => ({ texto: nom, accion: () => {
       const dias2 = JSON.parse(JSON.stringify(m.dias || {}));
       dias2[i] = (dias2[i] || []).concat(ps.map(p => p.id));
@@ -14058,7 +14297,7 @@ document.querySelectorAll("#vistaPlan > .plan-sec[data-sec]").forEach(sec => {
 });
 const GRUPOS_PLAN = {
   crear: ["documento", "importar", "ia", "compartido"],   // v391 (MEJ-IMP-001): «Importar entrenamiento» con sección propia
-  entrenos: ["plantillas", "mesociclos", "rutinas"],
+  entrenos: ["plantillas", "mesociclos", "programas", "rutinas"],   // v399 (MEJ-DOM-001): + «Programas guiados»
   cuenta: ["copia", "ajustes", "ayuda", "papelera", "sugerencias", "usuarios"]   // v387: + papelera (MEJ-PAPELERA-001)
 };
 function aplicarGrupoPlan() {

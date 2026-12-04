@@ -3428,3 +3428,19 @@ button.en-nota.vacia { background: transparent; border: 1px dashed var(--line); 
   .rm-calc-btn, .rm-calc .nav-btn, .rm-calc .anadir { min-height: 44px; }
   .rm-calc input { font-size: 16px; }   /* sin ampliación del iPhone al escribir */
 }
+
+/* v399 (MEJ-DOM-001): «Programas guiados» y plan de «Mejora tus dominadas» */
+.prog-sub { margin: 14px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted-txt); }
+.tarjeta-off { opacity: 0.6; cursor: default; }
+.dom-cuenta { margin: 0; font-weight: 600; }
+.dom-vista { overflow-x: auto; }
+.dom-tabla { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.dom-tabla caption { text-align: left; font-size: 12px; color: var(--muted-txt); padding-bottom: 6px; caption-side: top; }
+.dom-tabla th, .dom-tabla td { padding: 6px 3px; text-align: center; border-bottom: 1px solid var(--line); }
+.dom-tabla tbody th { text-align: left; font-weight: 600; white-space: nowrap; }
+.dom-tabla .dom-f { font-weight: 800; }
+.dom-tabla .dom-libre { color: var(--muted-txt); }
+.dom-tabla .dom-test { font-weight: 700; font-size: 11px; }
+.dom-tabla .dom-tot { white-space: nowrap; font-size: 12px; color: var(--muted-txt); }
+#dlgDom .d-botones button { white-space: normal; }
+@media (max-width: 400px) { .dom-tabla { font-size: 12px; } .dom-tabla th, .dom-tabla td { padding: 6px 2px; } .dom-tabla .dom-tot { font-size: 11px; } }

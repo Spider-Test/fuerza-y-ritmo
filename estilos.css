@@ -3426,3 +3426,69 @@ button.en-nota.vacia { background: transparent; border: 1px dashed var(--line); 
   .rm-calc-btn, .rm-calc .nav-btn, .rm-calc .anadir { min-height: 44px; }
   .rm-calc input { font-size: 16px; }   /* sin ampliación del iPhone al escribir */
 }
+
+/* v399 (MEJ-DOM-001): «Programas guiados» y plan de «Mejora tus dominadas» */
+.prog-sub { margin: 14px 0 6px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted-txt); }
+.tarjeta-off { opacity: 0.6; cursor: default; }
+.dom-cuenta { margin: 0; font-weight: 600; }
+.dom-vista { overflow-x: auto; }
+.dom-tabla { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.dom-tabla caption { text-align: left; font-size: 12px; color: var(--muted-txt); padding-bottom: 6px; caption-side: top; }
+.dom-tabla th, .dom-tabla td { padding: 6px 3px; text-align: center; border-bottom: 1px solid var(--line); }
+.dom-tabla tbody th { text-align: left; font-weight: 600; white-space: nowrap; }
+.dom-tabla .dom-f { font-weight: 800; }
+.dom-tabla .dom-libre { color: var(--muted-txt); }
+.dom-tabla .dom-test { font-weight: 700; font-size: 11px; }
+.dom-tabla .dom-tot { white-space: nowrap; font-size: 12px; color: var(--muted-txt); }
+#dlgDom .d-botones button { white-space: normal; }
+@media (max-width: 400px) { .dom-tabla { font-size: 12px; } .dom-tabla th, .dom-tabla td { padding: 6px 2px; } .dom-tabla .dom-tot { font-size: 11px; } }
+/* v400 (MEJ-DOM-001, entrega 2): semana en curso y estado de cada semana en la vista previa */
+.dom-curso { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--card); }
+.dom-curso h3 { margin: 0 0 6px; }
+.dom-curso p { margin: 0 0 8px; line-height: 1.4; }
+.dom-curso .d-botones { flex-wrap: wrap; justify-content: flex-start; }
+.dom-tabla .dom-estado { display: block; font-size: 11px; font-weight: 400; color: var(--muted-txt); }
+.dom-tabla tr.dom-previsto th, .dom-tabla tr.dom-previsto td { opacity: 0.7; }
+#dlgDom input:disabled, #dlgDom select:disabled { opacity: 0.6; }
+#dlgDom .fila:has(#domMax) { align-items: end; }   /* v401: el máximo y la fecha alineados aunque la etiqueta del máximo ocupe dos líneas */
+/* v401 (MEJ-DOM-001): pestaña «Métodos» dentro de Entrenos (cuatro opciones; 2 × 2 en móviles estrechos) y pantalla del plan («Hoy» y «Plan») */
+#organizarNav.organizar-nav.plan-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 400px) { #organizarNav.organizar-nav.plan-nav { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+#vistaMetodos .prog-sub { margin-top: 18px; }
+.met-cab { margin-bottom: 8px; }
+#metTit { margin: 4px 0 2px; }
+#metSub { margin: 0 0 10px; }
+.met-sel { margin-bottom: 12px; }
+.met-caja { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
+.met-caja h3 { margin: 0; }
+.met-caja p { margin: 0; line-height: 1.4; }
+.met-tipo { font-weight: 700; }
+.met-preg { font-weight: 600; margin-top: 4px !important; }
+.met-grande { font-size: 18px; }
+.met-grande b { font-size: 44px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.met-bolas { display: flex; flex-wrap: wrap; gap: 6px; }
+.met-bola { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--muted-txt); }
+.met-bola.hecha { background: var(--accent); border-color: var(--accent); }
+.met-contador { display: grid; grid-template-columns: 52px 1fr 52px; gap: 8px; align-items: stretch; }
+.met-contador input { font-size: 22px; text-align: center; min-height: 48px; font-variant-numeric: tabular-nums; }
+.met-paso { min-height: 48px; font-size: 22px; }
+.met-apuntar { width: 100%; margin-top: 8px; min-height: 48px; }
+.met-ok { font-weight: 700; color: var(--accent-txt); }
+.met-cifras { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.met-cifra { border: 1px solid var(--line); border-radius: 10px; padding: 8px; text-align: center; display: flex; flex-direction: column; }
+.met-cifra b { font-size: 22px; font-variant-numeric: tabular-nums; }
+.met-cifra span { font-size: 12px; color: var(--muted-txt); }
+.met-botones { flex-wrap: wrap; justify-content: flex-start; }
+.met-botones button, .met-caja .d-botones button { white-space: normal; }
+.met-semanas { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 10px 0 12px; }   /* v402: la fila de semanas, centrada (petición del usuario) */
+.met-sem { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--fg); font: inherit; font-weight: 700; }
+.met-sem[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.met-sem.met-previsto { opacity: 0.75; border-style: dashed; }
+.met-sem.met-sup, .met-sem.met-rep, .met-sem.met-desc, .met-sem.met-fin { border-color: var(--accent); }
+.met-dias { display: flex; flex-direction: column; gap: 6px; }
+.met-dia { display: grid; grid-template-columns: 28px 1fr auto; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-variant-numeric: tabular-nums; }
+.met-dia.met-libre { color: var(--muted-txt); }
+.met-dr { font-weight: 700; }
+.met-libre .met-dr { font-weight: 400; }
+.met-pie { justify-content: flex-start; }
+.met-pie { flex-wrap: wrap; }   /* v403: «Ajustes», «Reiniciar» y «Eliminar» pasan de línea si no caben */

@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v342">
+<link rel="stylesheet" href="estilos.css?v=v343">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -120,6 +120,7 @@
     <button type="button" class="plan-nav-btn activa" data-organizar="listas">Listas</button>
     <button type="button" class="plan-nav-btn" data-organizar="crear">Crear o importar</button>
     <button type="button" class="plan-nav-btn" data-organizar="entrenos">Plantillas y mesociclos</button>
+    <button type="button" class="plan-nav-btn" data-organizar="metodos">Métodos</button>
   </nav>
   <div id="vistaListas" hidden>
     <div class="barra listas-barra"><h2 class="listas-tit">Listas de entrenos</h2><span class="sec-botones"><button type="button" class="nav-btn ia-btn" data-asistente="">✨ Con IA</button><button type="button" class="nav-btn" id="nuevaLista">+ Nueva lista</button></span></div>
@@ -143,6 +144,28 @@
       <div class="barra"><input id="filtroCal" type="search" placeholder="Buscar calentamiento" aria-label="Buscar calentamiento por nombre o ejercicio" autocomplete="off"></div>
       <p class="menu-det" id="calAyuda">Calentamientos guardados (son plantillas: también salen en Entrenos → Plantillas y mesociclos). Se guardan desde ⋯ de una parte «Calentamiento» y se añaden desde ⋯ del entreno.</p>
       <div class="lista-tarjetas" id="listaCalent"></div>
+    </div>
+  </div>
+
+  <div id="vistaMetodos" hidden>
+    <div id="metLista">
+      <div class="barra listas-barra"><h2 class="listas-tit">Métodos</h2></div>
+      <p class="vacio-lista">Planes guiados con reglas fijas que la app reparte por ti en Semana. Tú eliges los datos (tu máximo, los días de descanso…); los métodos vienen con la app y no se pueden crear ni cambiar.</p>
+      <h3 class="prog-sub" id="metTusPlanes" hidden>Tus planes</h3>
+      <div class="lista-tarjetas" id="listaProgramas"></div>
+      <h3 class="prog-sub">Métodos disponibles</h3>
+      <div class="lista-tarjetas" id="metodosProgramas"></div>
+    </div>
+    <div id="metPlan" hidden>
+      <div class="met-cab"><button type="button" class="nav-btn" id="metVolver">‹ Métodos</button></div>
+      <h2 class="listas-tit" id="metTit"></h2>
+      <p class="menu-det" id="metSub"></p>
+      <div class="tabs seg met-sel" id="metSel" role="group" aria-label="Hoy o plan completo">
+        <button type="button" data-metv="hoy" aria-pressed="true">Hoy</button>
+        <button type="button" data-metv="plan" aria-pressed="false">Plan</button>
+      </div>
+      <div id="metHoy"></div>
+      <div id="metPlanCont" hidden></div>
     </div>
   </div>
 
@@ -580,6 +603,43 @@
       <button type="button" class="enlace" id="mesoQuitar">Quitar sus series planificadas del calendario</button>
       <button type="button" class="peligro" id="mesoBorrar">Eliminar mesociclo</button>
     </div>
+  </div>
+</dialog>
+
+<dialog id="dlgDom" aria-labelledby="domTit">
+  <form method="dialog" class="d-cab">
+    <h3 class="d-tit" id="domTit">Mejora tus dominadas</h3>
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+  </form>
+  <div class="d-cuerpo">
+    <p class="menu-det" id="domMetodo"></p>
+    <p class="menu-det nota" id="domBloqueo" hidden>El plan ya está en marcha: el máximo, el % y el inicio ya no se cambian. Los descansos por defecto valen para las semanas que aún no están en Semana; para cambiar una semana concreta, usa «Plan» en Métodos.</p>
+    <div class="fila">
+      <label class="campo">Tu máximo de dominadas seguidas <input id="domMax" type="number" min="3" max="100" step="1" inputmode="numeric" placeholder="Ej.: 18" autocomplete="off"></label>
+      <label class="campo">Empieza la semana del <input id="domInicio" type="date"></label>
+    </div>
+    <p class="menu-det nota">Repeticiones estrictas seguidas, sin peso: es un máximo de repeticiones, no un 1RM.</p>
+    <div class="fila">
+      <label class="campo">Cada serie (% del máximo) <input id="domPct" type="number" min="40" max="60" step="5" inputmode="numeric"></label>
+      <label class="campo">Redondeo <select id="domRed"><option value="abajo">Hacia abajo (recomendado)</option><option value="cerca">Al más cercano</option></select></label>
+    </div>
+    <p class="dom-cuenta" id="domCuenta" role="status"></p>
+    <div class="fila">
+      <label class="campo">Día de descanso <select id="domDesc1"></select></label>
+      <label class="campo">Otro día de descanso <select id="domDesc2"></select></label>
+    </div>
+    <label class="campo">Empiezas en <select id="domNivel"></select></label>
+    <section>
+      <h3>Vista previa</h3>
+      <div class="dom-vista" id="domVista"></div>
+      <p class="menu-det nota" id="domVistaNota"></p>
+    </section>
+    <p id="domAviso" class="aviso" role="status"></p>
+    <div class="d-botones">
+      <button type="button" class="nav-btn" id="domGuardar">Guardar plan</button>
+      <button type="button" class="anadir" id="domPoner">Guardar y poner en Semana</button>
+    </div>
+    <div class="d-botones"><button type="button" class="peligro" id="domBorrar" hidden>Eliminar plan</button></div>
   </div>
 </dialog>
 
@@ -1193,6 +1253,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v342"></script>
+<script src="app.js?v=v343"></script>
 </body>
 </html>

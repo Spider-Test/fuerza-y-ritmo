@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://qqyedigitphvitejquxo.supabase.co blob: data:">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://qtdvehlewuuljolistlw.supabase.co blob: data:">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fuerza y Ritmo</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v398">
+<link rel="stylesheet" href="estilos.css?v=v341">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -327,8 +327,8 @@
     <button class="cerrar" aria-label="Cerrar" autofocus>✕</button>
   </form>
   <div class="d-cuerpo">
-    <p id="detAvisoLectura" class="aviso-estim" hidden>Ficha en modo consulta: se abre desde el entreno y aquí no se edita. Al cerrarla vuelves a la misma serie.</p>
     <p id="detAvisoComun" class="aviso-estim" hidden>Ejercicio del catálogo común: solo lo editan el administrador y quien él autorice. Tus series y tu 1RM son solo tuyos.</p>
+    <p id="detAvisoLectura" class="aviso-estim" hidden>Ficha en modo consulta: se abre desde el entrenamiento y aquí no se edita. Al cerrarla vuelves a la misma serie.</p>
     <label id="detCompSec" class="permiso" hidden><input type="checkbox" id="detComp"> En el catálogo común (lo ven todos los usuarios aprobados)</label>
     <section id="detMedidaSec" hidden>
       <h3>Cómo se hace y cómo mides tu progreso</h3>
@@ -346,13 +346,6 @@
       <p class="menu-det" id="detRmEtq" hidden>1RM de lastre (kg)</p>
       <div class="fila rm-fila"><input id="detRm" inputmode="decimal" placeholder="kg" aria-label="1RM de referencia en kg"><span id="detRmEst" class="menu-det"></span></div>
       <div id="detRefRepsBloque" hidden><p class="menu-det">Máx. repeticiones</p><div class="fila rm-fila"><input id="detRefReps" inputmode="numeric" placeholder="reps" aria-label="Máximo de repeticiones de referencia"><span id="detRefRepsEst" class="menu-det"></span></div></div>
-      <button type="button" class="nav-btn rm-calc-btn" id="detRmCalcBtn" aria-expanded="false" aria-controls="detRmCalc">Calcular desde una serie…</button>
-      <div class="rm-calc" id="detRmCalc" role="group" aria-label="Calcular el 1RM desde una serie" hidden>
-        <p class="menu-det">Escribe el peso y las repeticiones de una serie que hayas hecho (hasta el fallo o casi). No se guarda nada hasta que pulses «Usar como 1RM».</p>
-        <div class="fila rm-calc-campos"><label class="campo">Peso (kg) <input id="detRmCalcKg" inputmode="decimal" autocomplete="off"></label><label class="campo">Repeticiones <input id="detRmCalcReps" inputmode="numeric" autocomplete="off"></label></div>
-        <p class="menu-det rm-calc-res" id="detRmCalcRes" role="status"></p>
-        <div class="fila"><button type="button" class="nav-btn" id="detRmCalcCancelar">Cancelar</button><button type="button" class="anadir" id="detRmCalcUsar" disabled>Usar como 1RM</button></div>
-      </div>
       <label class="permiso"><input type="checkbox" id="detBarra"> Se hace con barra: mostrar los discos por lado</label>
     </section>
     <section id="detBilboSec">
@@ -441,6 +434,23 @@
     </div>
   </form>
 </dialog>
+<dialog id="dlgFechaPlant" aria-label="Elegir fecha">
+  <form method="dialog" class="d-cab">
+    <h3 class="d-tit">Añadir a una fecha</h3>
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+  </form>
+  <div class="d-cuerpo">
+    <p class="menu-det" id="fpResumen" style="padding:0"></p>
+    <label class="campo">Fecha <input id="fpFecha" type="date" min="1000-01-01" max="9999-12-31" aria-describedby="fpElegida"></label>
+    <p class="eb-nota" id="fpElegida" role="status"></p>
+    <p class="aviso" id="fpAviso" role="status"></p>
+    <div class="d-botones">
+      <button type="button" class="nav-btn" id="fpCancelar">Cancelar</button>
+      <button type="button" class="anadir" id="fpAnadir" disabled>Añadir</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="dlgRitmos" aria-labelledby="crTitulo">
   <form method="dialog" class="d-cab">
     <h3 id="crTitulo" class="d-tit">Calculadora de ritmos</h3>
@@ -483,6 +493,14 @@
   </form>
 </dialog>
 
+<dialog id="dlgCalent" aria-label="Calentamiento guardado">
+  <form method="dialog" class="d-cab">
+    <h3 class="d-tit" id="calTit">Calentamiento</h3>
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+  </form>
+  <div class="d-cuerpo" id="calCuerpo"></div>
+</dialog>
+
 <dialog id="dlgBloque" aria-label="Nueva superserie">
   <form method="dialog" class="d-cab">
     <h3 class="d-tit">Nueva superserie</h3>
@@ -500,31 +518,6 @@
     <div class="d-botones">
       <button type="button" class="nav-btn" id="blqVacio" title="Una superserie sin ejercicios: luego arrastras ejercicios del entreno dentro con ≡">Crear vacío</button>
       <button type="button" class="anadir" id="blqCrear">Crear superserie</button>
-    </div>
-  </div>
-</dialog>
-
-<dialog id="dlgCalent" aria-label="Calentamiento guardado">
-  <form method="dialog" class="d-cab">
-    <h3 class="d-tit" id="calTit">Calentamiento</h3>
-    <button class="cerrar" aria-label="Cerrar">✕</button>
-  </form>
-  <div class="d-cuerpo" id="calCuerpo"></div>
-</dialog>
-
-<dialog id="dlgFechaPlant" aria-label="Elegir fecha">
-  <form method="dialog" class="d-cab">
-    <h3 class="d-tit">Añadir a una fecha</h3>
-    <button class="cerrar" aria-label="Cerrar">✕</button>
-  </form>
-  <div class="d-cuerpo">
-    <p class="menu-det" id="fpResumen" style="padding:0"></p>
-    <label class="campo">Fecha <input id="fpFecha" type="date" min="1000-01-01" max="9999-12-31" aria-describedby="fpElegida"></label>
-    <p class="eb-nota" id="fpElegida" role="status"></p>
-    <p class="aviso" id="fpAviso" role="status"></p>
-    <div class="d-botones">
-      <button type="button" class="nav-btn" id="fpCancelar">Cancelar</button>
-      <button type="button" class="anadir" id="fpAnadir" disabled>Añadir</button>
     </div>
   </div>
 </dialog>
@@ -1150,7 +1143,6 @@
     <p class="aviso" id="enAviso" role="status"></p>
     <button type="button" class="primario en-hecha" id="enHecha">✓ Hecha</button>
     <button type="button" class="nav-btn en-desmarcar" id="enDesmarcar" hidden>↺ Marcar como pendiente</button>
-    <p class="en-rmbilbo" id="enRmBilbo" role="status" hidden></p>
     <section class="en-lista" id="enLista" aria-label="Series de este ejercicio" hidden></section>
     <div class="en-descanso" id="enDescanso" hidden>
       <span class="en-d-t" id="enDescTit">Descanso</span>
@@ -1193,6 +1185,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v398"></script>
+<script src="app.js?v=v341"></script>
 </body>
 </html>

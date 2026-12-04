@@ -501,10 +501,14 @@ function rmReferencia(id) {
 const kgDePct = (id, pct) => { const r = rmPersonal(id); return r ? redondear(r * n0(pct) / 100) : 0; };
 // v338 (MEJ-RM-001, solo cliente): el objetivo en % y la sugerencia se MUESTRAN, no se guardan ni se vuelcan en el peso realmente hecho.
 // Referencia: 1) el 1RM guardado a mano; 2) si no hay, el 1RM estimado con tus registros (siempre etiquetado «estimado»); 3) ninguna. No se guarda ninguna.
+// v396 (MEJ-RM-001, OBS-2026-11-07-05): el estimado que sirve de referencia al sugerido solo cuenta series de DÍAS ANTERIORES; así el peso que levantas
+// hoy no cambia el sugerido a mitad del entreno (cuenta a partir de mañana). La ficha y Marcas siguen mostrando el mejor estimado, también el de hoy.
+const antesDeHoy = s => !!s.fecha && s.fecha < iso(new Date());
+function rmEstimadoAnterior(id) { const p = seriesDe(id).filter(x => cuentaRm(x) && antesDeHoy(x)); return p.length ? Math.round(Math.max.apply(null, p.map(rm))) : 0; }
 function referenciaPct(id) {
   const m = rmPersonal(id);
   if (m > 0) return { v: m, est: false };
-  const e = rmReferencia(id);
+  const e = rmEstimadoAnterior(id);
   return e > 0 ? { v: e, est: true } : null;
 }
 function textoPct(id, pct) {   // { obj, sug, kg }: redondeo de siempre (2,5 kg)
@@ -527,10 +531,11 @@ const refRepsPersonal = id => Math.max(0, Math.round(n0((db.personales[id] || {}
 // con repeticiones enteras > 0, sin «máx tiempo» ni tiempo como medida principal y que no sean por condición (distancia o medidas propias de la ficha).
 const cuentaRepsMax = s => hecha(s) && !s.calentamiento && !s.ciclo_id && !(n0(s.peso) > 0) && Number.isInteger(n0(s.reps)) && n0(s.reps) > 0 && !s.max_tiempo && !porCondicion(s);
 function repsMaxEstimadas(id) { const p = seriesDe(id).filter(cuentaRepsMax); return p.length ? Math.max.apply(null, p.map(x => n0(x.reps))) : 0; }
+function repsMaxAnteriores(id) { const p = seriesDe(id).filter(x => cuentaRepsMax(x) && antesDeHoy(x)); return p.length ? Math.max.apply(null, p.map(x => n0(x.reps))) : 0; }   // v396: como el 1RM, sin las de hoy
 function referenciaReps(id) {
   const m = refRepsPersonal(id);
   if (m > 0) return { v: m, est: false };
-  const e = repsMaxEstimadas(id);
+  const e = repsMaxAnteriores(id);
   return e > 0 ? { v: e, est: true } : null;
 }
 function textoPctReps(id, pct) {   // { obj, sug, reps }: repeticiones al entero más cercano
@@ -7389,6 +7394,7 @@ function refrescarDetalle() {
   // v345 (MEJ-RM-001): en los medidos por «Repeticiones máximas» la sección muestra dos referencias: 1RM de lastre (kg) y Máx. repeticiones
   const conRefReps = tipo === "fuerza" && medida === "reps" && !(propiasD.length && !propiasD.includes("reps"));
   $("detRmSec").hidden = !fuerza && !conRefReps;
+  $("detRmCalcBtn").hidden = !fuerza; if (!fuerza) cerrarRmCalc();   // v396: el cálculo desde una serie solo con el 1RM de carga (no con el de lastre)
   $("detBilboSec").hidden = !fuerza;
   $("detRmTit").textContent = conRefReps ? "Referencias" : "1RM de referencia";
   $("detRmEtq").hidden = !conRefReps; $("detRefRepsBloque").hidden = !conRefReps; $("detBarra").closest("label").hidden = conRefReps;
@@ -7405,6 +7411,7 @@ function refrescarDetalle() {
     const p = st.lista.filter(cuentaRm);
     $("detRmEst").textContent = p.length ? "Estimado con tus series: " + num(Math.round(Math.max.apply(null, p.map(rm)))) + " kg" + (rmPersonal(e.id) > 0 ? "" : " (orientativo: las series en % solo calculan kg con el 1RM que pongas aquí)")
                                          : "Ponlo para que las series en % del RM calculen los kg.";
+    if (detalleId !== rmCalcDe) cerrarRmCalc();
     pintarBilbo(e);
   }
   const rec = $("detRecords"), marcas = $("detMarcas");
@@ -7666,6 +7673,36 @@ $("detRefReps").addEventListener("change", () => {   // v345: máximo de repetic
   cambiar("personales", { ...p, ejercicio_id: detalleId, rm: n0(p.rm), ref_reps: v > 0 ? v : 0 });
   refrescarDetalle();
 });
+// v396 (MEJ-RM-001, OBS-2026-11-07-04): «Calcular desde una serie…»: peso y repeticiones de una serie hecha → 1RM estimado con la misma fórmula que
+// «Estimado con tus series» (Epley). No guarda nada hasta pulsar «Usar como 1RM»; si ya hay un 1RM en la ficha, pregunta antes de sustituirlo; Deshacer.
+let rmCalcDe = null;
+function cerrarRmCalc() { $("detRmCalc").hidden = true; $("detRmCalcBtn").setAttribute("aria-expanded", "false"); rmCalcDe = null; }
+function leerRmCalc() {
+  const kg = parseFloat(($("detRmCalcKg").value || "").replace(",", ".")), reps = Number(($("detRmCalcReps").value || "").trim());
+  if (!$("detRmCalcKg").value.trim() || !$("detRmCalcReps").value.trim()) return { txt: "" };   // la explicación ya está encima de las cajas
+  if (!(kg > 0) || kg > 600) return { txt: "Revisa el peso (más de 0 y hasta 600 kg)." };
+  if (!Number.isInteger(reps) || reps < 1 || reps > 30) return { txt: "Revisa las repeticiones (un número entero de 1 a 30)." };
+  const v = Math.round(rm({ peso: kg, reps }));
+  return { v, txt: "1RM estimado: " + num(v) + " kg" + (reps === 1 ? " (es el propio peso: 1 repetición)" : "") + (reps > 12 ? ". Con más de 12 repeticiones la estimación es poco fiable." : ".") };
+}
+function pintarRmCalc() { const r = leerRmCalc(); $("detRmCalcRes").textContent = r.txt; $("detRmCalcUsar").disabled = !(r.v > 0); }
+$("detRmCalcBtn").addEventListener("click", () => {
+  if (!$("detRmCalc").hidden) { cerrarRmCalc(); return; }
+  rmCalcDe = detalleId; $("detRmCalcKg").value = ""; $("detRmCalcReps").value = "";
+  $("detRmCalc").hidden = false; $("detRmCalcBtn").setAttribute("aria-expanded", "true"); pintarRmCalc(); $("detRmCalcKg").focus();
+});
+["detRmCalcKg", "detRmCalcReps"].forEach(k => $(k).addEventListener("input", pintarRmCalc));
+$("detRmCalcCancelar").addEventListener("click", cerrarRmCalc);
+$("detRmCalcUsar").addEventListener("click", async () => {
+  const r = leerRmCalc(), id = detalleId;
+  if (!(r.v > 0) || !id) return;
+  const antes = rmPersonal(id), previo = db.personales[id] ? { ...db.personales[id] } : null;
+  if (antes > 0 && antes !== r.v && !(await confirmar("¿Sustituir el 1RM de la ficha?", "Ahora tienes " + num(antes) + " kg. Pasará a " + num(r.v) + " kg (estimado con " + $("detRmCalcKg").value.trim() + " kg × " + $("detRmCalcReps").value.trim() + ").", "Sustituir"))) return;
+  if (detalleId !== id) return;
+  cambiar("personales", { ...(db.personales[id] || {}), ejercicio_id: id, rm: r.v });
+  cerrarRmCalc(); refrescarDetalle();
+  avisoDeshacer("1RM de la ficha: " + num(r.v) + " kg", [["personales", previo ? previo : { ...(db.personales[id] || {}), ejercicio_id: id, rm: 0 }], ["fn", () => { if (detalleId === id) refrescarDetalle(); }]]);
+});
 $("detRm").addEventListener("change", () => {
   const v = parseFloat(($("detRm").value || "0").replace(",", "."));
   cambiar("personales", { ...(db.personales[detalleId] || {}), ejercicio_id: detalleId, rm: v > 0 ? v : 0 });
@@ -7892,6 +7929,7 @@ function abrirFichaSoloLectura(id) {
   $("detAvisoLectura").hidden = false;
 }
 $("detalle").addEventListener("close", () => {
+  if ($("toast").parentNode === $("detalle")) capaArriba().appendChild($("toast"));   // v397 (INC-UI-011): el aviso sigue visible al cerrar la ficha
   detalleContextoCarga = null;
   $("detEmbed").textContent = "";
   if (fichaEntreno) {
@@ -12084,7 +12122,7 @@ function pintarCabDia(dia) {
 
 // ---------- Deshacer, deslizar y récords ----------
 let deshacerPend = null, timerAviso = null;
-const capaArriba = () => ($("dlgPapelera").open ? $("dlgPapelera") : $("dlgEnSeries").open ? $("dlgEnSeries") : $("dlgEntreno").open ? $("dlgEntreno") : document.body);   // v387: + papelera   // v328: el aviso con Deshacer va en la capa más alta
+const capaArriba = () => ($("detalle").open ? $("detalle") : $("dlgPapelera").open ? $("dlgPapelera") : $("dlgEnSeries").open ? $("dlgEnSeries") : $("dlgEntreno").open ? $("dlgEntreno") : document.body);   // v397 (INC-UI-011): + ficha del ejercicio, que se abre encima de las demás   // v387: + papelera   // v328: el aviso con Deshacer va en la capa más alta
 function avisoDeshacer(texto, deshacer, pr, arriba) {   // v331: «arriba» (solo tras ✓ Hecha en la pantalla de serie) lo coloca en una zona libre y lo acorta; los demás usos no cambian
   const t = $("toast");
   deshacerSug = null;
@@ -12454,6 +12492,16 @@ function pintarEntreno() {
   $("enAnt").disabled = ent.i === 0;
   $("enSig").disabled = ent.i >= lista.length - 1;
   pintarListaEntreno();   // v374
+  pintarRmBilbo(s);   // v396
+}
+// v396 (MEJ-RM-001, OBS-2026-11-07-01): al hacer una serie Bilbo se ve, en el mismo entreno, el 1RM estimado con la fórmula de tu hoja (peso × reps × 0,03 + peso).
+// Solo informativo: no se guarda en la ficha ni cambia el ciclo. Se ve en la pantalla que sigue a la serie y siempre que estés en una serie Bilbo hecha;
+// si la corriges, se recalcula; si la desmarcas, desaparece.
+function pintarRmBilbo(s) {
+  const el = $("enRmBilbo"), x = s && hecha(s) && s.ciclo_id ? s : ent.bilboRm && db.series[ent.bilboRm];
+  if (!x || x.borrado || !hecha(x) || !x.ciclo_id || !(n0(x.peso) > 0) || !(n0(x.reps) > 0)) { el.hidden = true; el.textContent = ""; return; }
+  el.textContent = "Bilbo" + (x.ejercicio_id === s.ejercicio_id ? "" : " · " + nombreEj(x.ejercicio_id)) + ": " + num(n0(x.peso)) + " kg × " + n0(x.reps) + " → 1RM estimado " + num(Math.round(rmBilbo(x.peso, x.reps) * 10) / 10) + " kg (fórmula Bilbo; no se guarda en la ficha)";
+  el.hidden = false;
 }
 // ---------- v374 (MEJ-UI-020 L10): lista de series siempre visible bajo «✓ Hecha» + respuesta visible al marcar ----------
 // Misma ocurrencia que «Ver todas las series» (día, entreno, parte y copia; en una superserie, la superserie entera por rondas). Solo lee datos: ✓ y «desmarcar» reutilizan
@@ -12565,6 +12613,7 @@ $("enHecha").addEventListener("click", () => {
     if (!(fila.distancia > 0) && !(fila.tiempo > 0)) { aviso("Pon los metros o el tiempo."); return; }
   }
   const yaHecha = hecha(s);
+  ent.bilboRm = fila.ciclo_id ? fila.id : null;   // v396 (OBS-2026-11-07-01): se enseña su 1RM estimado (Bilbo) en la pantalla siguiente
   cambiar("series", fila);
   pintarBloques(true);
   avisarSiPR(fila, [["series", s]], ent.ensSilencio ? "vista" : "pantalla");   // v332: sin aviso «Serie hecha» (se corrige con «↺ Marcar como pendiente»); el de récord se conserva
@@ -12877,7 +12926,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v341" + (BETA ? " beta" : "");
+const VERSION_APP = "v342" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

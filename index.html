@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v341">
+<link rel="stylesheet" href="estilos.css?v=v342">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -346,6 +346,13 @@
       <p class="menu-det" id="detRmEtq" hidden>1RM de lastre (kg)</p>
       <div class="fila rm-fila"><input id="detRm" inputmode="decimal" placeholder="kg" aria-label="1RM de referencia en kg"><span id="detRmEst" class="menu-det"></span></div>
       <div id="detRefRepsBloque" hidden><p class="menu-det">Máx. repeticiones</p><div class="fila rm-fila"><input id="detRefReps" inputmode="numeric" placeholder="reps" aria-label="Máximo de repeticiones de referencia"><span id="detRefRepsEst" class="menu-det"></span></div></div>
+      <button type="button" class="nav-btn rm-calc-btn" id="detRmCalcBtn" aria-expanded="false" aria-controls="detRmCalc">Calcular desde una serie…</button>
+      <div class="rm-calc" id="detRmCalc" role="group" aria-label="Calcular el 1RM desde una serie" hidden>
+        <p class="menu-det">Escribe el peso y las repeticiones de una serie que hayas hecho (hasta el fallo o casi). No se guarda nada hasta que pulses «Usar como 1RM».</p>
+        <div class="fila rm-calc-campos"><label class="campo">Peso (kg) <input id="detRmCalcKg" inputmode="decimal" autocomplete="off"></label><label class="campo">Repeticiones <input id="detRmCalcReps" inputmode="numeric" autocomplete="off"></label></div>
+        <p class="menu-det rm-calc-res" id="detRmCalcRes" role="status"></p>
+        <div class="fila"><button type="button" class="nav-btn" id="detRmCalcCancelar">Cancelar</button><button type="button" class="anadir" id="detRmCalcUsar" disabled>Usar como 1RM</button></div>
+      </div>
       <label class="permiso"><input type="checkbox" id="detBarra"> Se hace con barra: mostrar los discos por lado</label>
     </section>
     <section id="detBilboSec">
@@ -1143,6 +1150,7 @@
     <p class="aviso" id="enAviso" role="status"></p>
     <button type="button" class="primario en-hecha" id="enHecha">✓ Hecha</button>
     <button type="button" class="nav-btn en-desmarcar" id="enDesmarcar" hidden>↺ Marcar como pendiente</button>
+    <p class="en-rmbilbo" id="enRmBilbo" role="status" hidden></p>
     <section class="en-lista" id="enLista" aria-label="Series de este ejercicio" hidden></section>
     <div class="en-descanso" id="enDescanso" hidden>
       <span class="en-d-t" id="enDescTit">Descanso</span>
@@ -1185,6 +1193,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v341"></script>
+<script src="app.js?v=v342"></script>
 </body>
 </html>

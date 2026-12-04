@@ -3423,6 +3423,7 @@ button.en-nota.vacia { background: transparent; border: 1px dashed var(--line); 
 .rm-calc-campos .campo { flex: 1 1 120px; min-width: 0; }
 .rm-calc-campos input { width: 100%; }
 .rm-calc-res { margin: 6px 0; font-weight: 600; }
+.rm-calc-res:empty + .fila { margin-top: 10px; }   /* v398: sin resultado escrito, «Cancelar» y «Usar como 1RM» ya no se pegan a las cajas */
 @media (max-width: 760px) {
   .rm-calc-btn, .rm-calc .nav-btn, .rm-calc .anadir { min-height: 44px; }
   .rm-calc input { font-size: 16px; }   /* sin ampliación del iPhone al escribir */

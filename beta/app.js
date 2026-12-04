@@ -9443,6 +9443,9 @@ function pintarPlanDom(m, c) {
   cont.appendChild(cj);
   const pie = domEl("div", "d-botones met-pie");
   pie.appendChild(domBtn("Ajustes del plan", "nav-btn", () => abrirDom(m.id)));
+  // v403: reiniciar (plan nuevo desde la semana 1 con los mismos datos, que se pueden cambiar) y eliminar, a la vista
+  pie.appendChild(domBtn("Reiniciar el plan", "nav-btn", () => domReiniciar(m, c)));
+  pie.appendChild(domBtn("Eliminar el plan", "peligro", () => domEliminar(m)));
   cont.appendChild(pie);
 }
 // Guarda el plan modificado (y lo que haga «hacer») con un solo «Deshacer»
@@ -9537,7 +9540,7 @@ function textoBandaPrograma(lunes) {
   return "Mejora tus dominadas · semana " + (w + 1) + " · " + domTitSemana(s) + (f.estado === "previsto" ? " (prevista)" : "") + (cerrar ? " · toca cerrar la semana en Entrenos → Métodos" : "");
 }
 // ---- Ventana del plan: crear uno nuevo o sus ajustes ----
-let domEdit = null;
+let domEdit = null, domReemplaza = null;   // v403: id del plan que se cierra al reiniciar (null si no se está reiniciando)
 function abrirDom(id, base) {
   const m = id ? db.mesociclos[id] : null;
   if (id && (!m || m.borrado || !domConfig(m))) return;
@@ -9557,7 +9560,9 @@ function abrirDom(id, base) {
   ["domDesc1", "domDesc2"].forEach(k => { $(k).disabled = enMarcha && c0.terminado; });
   $("domGuardar").textContent = enMarcha ? "Guardar los descansos por defecto" : "Guardar plan";
   $("domPoner").hidden = enMarcha; $("domBorrar").hidden = nuevo;
-  $("domTit").textContent = nuevo ? "Mejora tus dominadas" : "Ajustes del plan";
+  domReemplaza = nuevo && b.reemplaza && db.mesociclos[b.reemplaza] && !db.mesociclos[b.reemplaza].borrado ? b.reemplaza : null;
+  $("domTit").textContent = domReemplaza ? "Reiniciar el plan" : nuevo ? "Mejora tus dominadas" : "Ajustes del plan";
+  if (domReemplaza) $("domGuardar").hidden = true;
   $("domBloqueo").hidden = !enMarcha;
   $("domMetodo").textContent = "Método: " + METODOS_PROGRAMA[p.metodo].nombre + ". " + METODOS_PROGRAMA[p.metodo].resumen;
   pintarDom();
@@ -9593,7 +9598,7 @@ function leerDom() {
   if (c) {
     m.semanas = domLinea(c, domHist(m, c)).length || 1;
     const fin = iso(sumarDias(deIso(m.inicio), m.semanas * 7));
-    const solapa = vivos("mesociclos").filter(tienePrograma).find(o => o.id !== m.id && o.inicio && o.inicio < fin && iso(sumarDias(deIso(o.inicio), n0(o.semanas) * 7)) > m.inicio);
+    const solapa = vivos("mesociclos").filter(tienePrograma).find(o => o.id !== m.id && o.id !== domReemplaza && o.inicio && o.inicio < fin && iso(sumarDias(deIso(o.inicio), n0(o.semanas) * 7)) > m.inicio);
     if (solapa) error = "Ya tienes otro plan de dominadas en esas fechas (desde el " + fechaCorta(solapa.inicio) + "). Elige otra fecha o elimina el otro plan.";
   }
   return { m, c: error ? null : c, error };
@@ -9607,9 +9612,9 @@ function pintarDom() {
   $("domAviso").textContent = error || (lunesAjustado ? "El plan empieza el lunes de esa semana: " + fechaCorta(m.inicio) + "." : "");
   $("domAviso").classList.toggle("error", !!error);
   const guardado = db.mesociclos[m.id] && !db.mesociclos[m.id].borrado ? db.mesociclos[m.id] : null, ya = !!guardado && domSeries(m).length > 0;
-  $("domPoner").textContent = ya ? "Guardar y rehacer la semana 1" : "Guardar y poner en Semana";
+  $("domPoner").textContent = domReemplaza ? "Reiniciar y poner en Semana" : ya ? "Guardar y rehacer la semana 1" : "Guardar y poner en Semana";
   $("domGuardar").disabled = $("domPoner").disabled = !c;
-  $("domGuardar").hidden = !enMarcha && ya;   // con la semana 1 ya en Semana, guardar sin rehacerla dejaría las series con los datos viejos
+  $("domGuardar").hidden = !!domReemplaza || (!enMarcha && ya);   // con la semana 1 ya en Semana, guardar sin rehacerla dejaría las series con los datos viejos
   const v = $("domVista");
   v.textContent = "";
   if (!c) { v.innerHTML = '<p class="vacio-lista">La vista previa sale cuando los datos son válidos.</p>'; $("domVistaNota").textContent = ""; return; }
@@ -9681,7 +9686,7 @@ function domOtro(m, c) {
 }
 ["domMax", "domPct", "domRed", "domInicio", "domDesc1", "domDesc2", "domNivel"].forEach(k => $(k).addEventListener(k === "domMax" || k === "domPct" ? "input" : "change", pintarDom));
 $("domMax").addEventListener("keydown", e => { if (e.key === "Enter" && !e.isComposing) e.preventDefault(); });
-$("dlgDom").addEventListener("close", () => { domEdit = null; });
+$("dlgDom").addEventListener("close", () => { domEdit = null; domReemplaza = null; });
 function domGuardarFila(m) { cambiar("mesociclos", m, true); }
 $("domGuardar").addEventListener("click", () => {
   const { m, c, enMarcha } = leerDom(); if (!c) return;
@@ -9698,6 +9703,14 @@ $("domGuardar").addEventListener("click", () => {
 });
 $("domPoner").addEventListener("click", async () => {
   const { m, c } = leerDom(); if (!c) return;
+  const viejo = domReemplaza && db.mesociclos[domReemplaza] && !db.mesociclos[domReemplaza].borrado ? db.mesociclos[domReemplaza] : null;
+  if (viejo) {
+    const vp = domSeries(viejo).filter(s => !hecha(s)), vh = domSeries(viejo).filter(hecha).length;
+    if (!(await confirmar("¿Reiniciar el plan?", "Se cierra el plan actual: se quitan sus " + plural(vp.length, "serie pendiente", "series pendientes") + (vh ? " y las " + plural(vh, "serie hecha", "series hechas") + " se quedan en tu historial" : "") + ". Empieza uno nuevo desde la semana 1. Podrás deshacerlo.", "Reiniciar"))) return;
+    if (!$("dlgDom").open || !domEdit || domEdit.id !== m.id || domReemplaza !== viejo.id) return;
+  }
+  const viejoAntes = viejo ? { ...viejo, dias: JSON.parse(JSON.stringify(viejo.dias)) } : null, viejoPend = viejo ? domSeries(viejo).filter(s => !hecha(s)).map(s => ({ ...s })) : [];
+  if (viejo) { quitarMesoDelCalendario(viejo.id); cambiar("mesociclos", { ...viejo, borrado: true }, true); }
   const existente = db.mesociclos[m.id] ? { ...db.mesociclos[m.id] } : null, pend = existente ? domSeries(existente).filter(s => !hecha(s)) : [];
   if (pend.length && !(await confirmar("¿Rehacer la semana 1?", "Se quitan las " + plural(pend.length, "serie pendiente", "series pendientes") + " del plan y se ponen otra vez con estos datos. Lo demás de cada día no se toca.", "Rehacer"))) return;
   if (!$("dlgDom").open || !domEdit || domEdit.id !== m.id) return;
@@ -9711,21 +9724,29 @@ $("domPoner").addEventListener("click", async () => {
   $("dlgDom").close();
   const ahora = domSeries(m), deshacer = [["mesociclos", existente || { ...m, borrado: true }]]
     .concat([...antesSeries.values()].filter(s => !db.series[s.id] || db.series[s.id].borrado).map(s => ["series", s]))
-    .concat(ahora.filter(s => !antesSeries.has(s.id)).map(s => ["series", { ...s, borrado: true }]));
+    .concat(ahora.filter(s => !antesSeries.has(s.id)).map(s => ["series", { ...s, borrado: true }]))
+    .concat(viejoAntes ? [["mesociclos", viejoAntes]].concat(viejoPend.map(s => ["series", s])) : []);
   abrirPlanDom(m.id, "plan");
-  avisoDeshacer(n > 0 ? "Semana 1 en Semana: " + plural(n, "serie", "series") : "La semana 1 ya estaba en Semana", deshacer);
+  avisoDeshacer((viejoAntes ? "Plan reiniciado. " : "") + (n > 0 ? "Semana 1 en Semana: " + plural(n, "serie", "series") : "La semana 1 ya estaba en Semana"), deshacer);
 });
-$("domBorrar").addEventListener("click", async () => {
-  const m = domEdit && db.mesociclos[domEdit.id]; if (!m) return;
+$("domBorrar").addEventListener("click", () => { const m = domEdit && db.mesociclos[domEdit.id]; if (m) domEliminar(m); });
+// v403: también desde el pie de «Plan». Quita las series pendientes; las hechas se quedan en el historial; con «Deshacer»
+async function domEliminar(m) {
+  if (!m || m.borrado) return;
   const pend = domSeries(m).filter(s => !hecha(s)), hechas = domSeries(m).filter(hecha).length;
   if (!(await confirmar("¿Eliminar el plan?", "Se quitan " + plural(pend.length, "serie pendiente", "series pendientes") + " de Semana" + (hechas ? "; las " + plural(hechas, "serie hecha", "series hechas") + " se quedan en tu historial" : "") + ". Podrás deshacerlo.", "Eliminar"))) return;
   const antes = { ...m }, quitadas = pend.map(s => ({ ...s }));
   quitarMesoDelCalendario(m.id);
   cambiar("mesociclos", { ...m, borrado: true }, true);
   persistir();
-  $("dlgDom").close(); metPlanId = null; pintarTodo(); pintarMetodos();
+  if ($("dlgDom").open) $("dlgDom").close();
+  metPlanId = null; pintarTodo(); pintarMetodos(); window.scrollTo(0, 0);
   avisoDeshacer("Plan eliminado", [["mesociclos", antes]].concat(quitadas.map(s => ["series", s])));
-});
+}
+// v403: reiniciar = plan nuevo desde la semana 1 con los mismos datos (el máximo nuevo si hubo test), que se pueden cambiar antes de confirmar
+function domReiniciar(m, c) {
+  abrirDom(null, { max: c.maxFinal || c.max, pct: c.pct, redondeo: c.redondeo, descansos: c.descansos.slice(), inicio: lunesSiguiente(), reemplaza: m.id });
+}
 document.querySelectorAll("#metSel button").forEach(b => b.addEventListener("click", () => { metVista = b.dataset.metv; metCambio = null; pintarMetodos(); }));
 $("metVolver").addEventListener("click", () => { metPlanId = null; pintarMetodos(); window.scrollTo(0, 0); });
 // Rellena el calendario: cada semana, cada día con sus plantillas; la progresión suma kg cada semana
@@ -13615,7 +13636,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v401" + (BETA ? " beta" : "");
+const VERSION_APP = "v403" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

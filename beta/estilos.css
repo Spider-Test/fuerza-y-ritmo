@@ -3482,7 +3482,7 @@ button.en-nota.vacia { background: transparent; border: 1px dashed var(--line); 
 .met-cifra span { font-size: 12px; color: var(--muted-txt); }
 .met-botones { flex-wrap: wrap; justify-content: flex-start; }
 .met-botones button, .met-caja .d-botones button { white-space: normal; }
-.met-semanas { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 12px; }
+.met-semanas { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 10px 0 12px; }   /* v402: la fila de semanas, centrada (petición del usuario) */
 .met-sem { min-width: 44px; min-height: 44px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--fg); font: inherit; font-weight: 700; }
 .met-sem[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
 .met-sem.met-previsto { opacity: 0.75; border-style: dashed; }
@@ -3493,3 +3493,4 @@ button.en-nota.vacia { background: transparent; border: 1px dashed var(--line); 
 .met-dr { font-weight: 700; }
 .met-libre .met-dr { font-weight: 400; }
 .met-pie { justify-content: flex-start; }
+.met-pie { flex-wrap: wrap; }   /* v403: «Ajustes», «Reiniciar» y «Eliminar» pasan de línea si no caben */

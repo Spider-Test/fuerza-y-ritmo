@@ -2638,8 +2638,8 @@ function abrirEditarEntradaLista(listaId, i) {   // v381: enlazada o propia; se 
 }
 function pintarCalentamientoDlg() {
   const p = ce.entrada ? { id: ce.id, nombre: ce.nombre } : db.plantillas[ce.id], cuerpo = $("calCuerpo");   // v381: en una entrada el nombre va en ce (puede ser propia)
-  const modoE = !!ce.entrada;   // v377 (MEJ-LISTAS-007)
-  $("calTit").textContent = modoE ? "Editar entreno: " + p.nombre : p.nombre;
+  const modoP = !!ce.plantilla, modoE = !!ce.entrada || modoP;   // v377 (MEJ-LISTAS-007); v404: «plantilla» (MEJ-ENT-013) se edita como una entrada (partes, sin marca de calentamiento)
+  $("calTit").textContent = modoP ? "Editar plantilla: " + p.nombre : modoE ? "Editar entreno: " + p.nombre : p.nombre;
   cuerpo.textContent = "";
   const el = (tag, cls, txt) => { const x = document.createElement(tag); if (cls) x.className = cls; if (txt !== undefined) x.textContent = txt; return x; };
   const boton = (txt, cls, fn, aria) => { const b = el("button", cls, txt); b.type = "button"; if (aria) b.setAttribute("aria-label", aria); b.addEventListener("click", fn); return b; };
@@ -2658,7 +2658,9 @@ function pintarCalentamientoDlg() {
     avisoDeshacer("Calentamiento «" + p.nombre + "» eliminado (las copias en tus entrenos siguen)", [["plantillas", antes]]);
   }));
   if (!modoE) cuerpo.appendChild(fila0);
-  cuerpo.appendChild(el("p", "eb-nota", modoE ? "Edita partes, ejercicios y valores y pulsa «Guardar cambios». Se guarda solo en esta entrada de la lista (no crea ninguna plantilla): tus plantillas, las demás entradas y las demás listas no cambian. Las superseries se pueden subir, bajar o quitar, pero sus valores no se editan aquí."
+  if (modoP) { const u = usosPlantillas([ce.id]), donde = [].concat(u.listas.map(x => "la lista " + x), u.mesos.map(x => "el mesociclo «" + x + "»"));
+    cuerpo.appendChild(el("p", "eb-nota", "Edita partes, ejercicios y valores y pulsa «Guardar cambios». Cambia esta plantilla" + (donde.length ? " y, con ella, " + donde.join(", ") : "") + ". Los entrenos que ya pusiste en días no cambian. Las superseries se pueden subir, bajar o quitar, pero sus valores no se editan aquí.")); }
+  else cuerpo.appendChild(el("p", "eb-nota", modoE ? "Edita partes, ejercicios y valores y pulsa «Guardar cambios». Se guarda solo en esta entrada de la lista (no crea ninguna plantilla): tus plantillas, las demás entradas y las demás listas no cambian. Las superseries se pueden subir, bajar o quitar, pero sus valores no se editan aquí."
     : "Edita ejercicios y valores y pulsa «Guardar cambios». Las copias ya añadidas a tus entrenos no cambian. Todas las series se guardan como calentamiento (fuera de récords y estadísticas)."));
   const campoParte = (it, i, nom) => {   // v377: nombre de la parte de este ejercicio/superserie (vacío = sin parte)
     const lab = el("label", "cal-campo cal-ancho cal-parte"), inp = document.createElement("input");
@@ -2715,7 +2717,7 @@ function pintarCalentamientoDlg() {
     lista.appendChild(caja);
   });
   cuerpo.appendChild(lista);
-  cuerpo.appendChild(boton("+ Añadir ejercicio", "add-ej", () => { leerCalentamientoCampos(); abrirSelector(null, id => { if (!ce) return; const t = tipoDe(id), cal = !ce.entrada; ce.items.push({ ejercicio_id: id, seccion: cal ? "Calentamiento" : "", series: [t === "carrera" || t === "natacion" ? { tiempo: 300, ...(cal ? { calentamiento: true } : {}) } : { reps: 10, ...(cal ? { calentamiento: true } : {}) }] }); pintarCalentamientoDlg(); }, "", ""); }));
+  cuerpo.appendChild(boton("+ Añadir ejercicio", "add-ej", () => { leerCalentamientoCampos(); abrirSelector(null, id => { if (!ce) return; const t = tipoDe(id), cal = !ce.entrada && !ce.plantilla; ce.items.push({ ejercicio_id: id, seccion: cal ? "Calentamiento" : "", series: [t === "carrera" || t === "natacion" ? { tiempo: 300, ...(cal ? { calentamiento: true } : {}) } : { reps: 10, ...(cal ? { calentamiento: true } : {}) }] }); pintarCalentamientoDlg(); }, "", ""); }));
   cuerpo.appendChild(el("p", "aviso eb-err", ""));
   const bt = el("div", "d-botones");
   bt.append(boton("Cancelar", "nav-btn", () => $("dlgCalent").close()), boton("Guardar cambios", "anadir", () => guardarCalentamientoEditado()));
@@ -2755,6 +2757,7 @@ function guardarEntradaEditada() {   // v377 (MEJ-LISTAS-007); v381: escribe una
   avisoDeshacer("«" + nombre + "» editado en la lista «" + fresca.nombre + "»" + (esEntradaPropia(x) ? "" : " (tu plantilla no cambia)"), antes);
 }
 function guardarCalentamientoEditado() {
+  if (ce && ce.plantilla) { guardarPlantillaEditada(); return; }   // v404
   if (ce && ce.entrada) { guardarEntradaEditada(); return; }
   const err = leerCalentamientoCampos(), msg = document.querySelector("#calCuerpo .eb-err");
   const p = db.plantillas[ce.id];
@@ -8862,12 +8865,13 @@ function pintarPlan() {
   if (!todas.length) lp.innerHTML = '<p class="vacio-lista">Monta un entrenamiento en un día de la semana (por ejemplo, Pierna) y en su menú ⋯ elige «Guardar ejercicios como plantilla».</p>';
   else if (!ps.length) { const v = document.createElement("p"); v.className = "vacio-lista"; v.textContent = "Ninguna plantilla tiene «" + $("buscarPlantilla").value.trim() + "» en su nombre ni en sus ejercicios."; lp.appendChild(v); }
   ps.forEach(p => {
-    const t = tarjeta(p.nombre, [resumenItems(p.items || []) + (esPlantillaCalentamiento(p) ? " · calentamiento" : ""), nombresItems(p.items || [])], () => { if (pulsacionLarga) { pulsacionLarga = false; return; } if (selPlant) marcarPlant(p.id); else menuPlantilla(p); });
+    const t = tarjeta(p.nombre, [resumenItems(p.items || []) + (esPlantillaCalentamiento(p) ? " · calentamiento" : ""), nombresItems(p.items || [])], () => { if (pulsacionLarga) { pulsacionLarga = false; return; } if (selPlant) marcarPlant(p.id); else abrirPlantillaVista(p.id); });   // v404 (MEJ-ENT-013): ficha de consulta; sus acciones (y «Más…» = el menú de siempre) van dentro
     if (selPlant) { t.classList.add("seleccionable"); t.setAttribute("aria-pressed", String(selPlant.has(p.id))); }
     mantenerPulsado(t, () => { if (!selPlant) { selPlant = new Set(); } selPlant.add(p.id); pintarPlan(); });
     lp.appendChild(t);
   });
   pintarSeleccion(ps);
+  if ($("dlgPlantilla").open) pintarPlantillaVista();   // v404
 
   if (selPlant && selMeso) selMeso = null;   // v263: solo una selección a la vez
   const lm = $("listaMesos");
@@ -8983,6 +8987,125 @@ function menuPlantilla(p) {
       avisoDeshacer("Plantilla «" + p.nombre + "» eliminada", [["plantillas", { ...antes }]]);
     } }
   ]);
+}
+// ---- v404 (MEJ-ENT-013): ficha de consulta de una plantilla, editar sus ejercicios y series, y duplicarla ----
+// Abrir la ficha NO cambia nada. Muestra partes, ejercicios y superseries con cada serie (valores, % , descanso, «por lado», calentamiento y notas), vídeo y acceso a la ficha
+// del ejercicio. Acciones: añadir a un día, editar (editor de calentamientos/entradas en modo «plantilla»; un calentamiento se edita con su editor de siempre), duplicar y
+// «Más…» (el menú de siempre: compartir, cambiar nombre, eliminar). Sin cambios de Supabase: solo db.plantillas.
+let plantVista = null;
+// «Añadir a un día…» de la ficha: los mismos días que el menú de la plantilla (calendario real) y «Elegir otra fecha…»
+const elegirDiaPlantilla = p => abrirMenu("¿A qué día?", p.nombre,
+  [{ texto: "📅 Elegir otra fecha…", accion: () => abrirFechaPlantillas([p]) }].concat(fechasGenerales().map(d => ({ texto: NOMBRES[d.i] + " " + fmt(deIso(d.id)), accion: () => abrirFechaPlantillas([p], d.id) }))));
+function abrirPlantillaVista(id) {
+  const p = db.plantillas[id]; if (!p || p.borrado) return;
+  plantVista = id; pintarPlantillaVista();
+  const d = $("dlgPlantilla"); if (!d.open) d.showModal();
+  $("plCuerpo").scrollTop = 0;
+}
+function textoSerieVista(v, tipo) {
+  const p = [];
+  if (v.bilbo) p.push("Bilbo");
+  if (esDistancia(tipo)) p.push(n0(v.distancia) ? fmtDist(v.distancia) + (n0(v.tiempo) ? " en " + fmtTiempo(v.tiempo) : "") : n0(v.tiempo) ? fmtDuracion(v.tiempo) : "máx.");
+  else {
+    if (n0(v.tiempo) && !n0(v.reps)) p.push(fmtDuracion(v.tiempo));
+    else if (n0(v.rango_min) > 0 && n0(v.rango_max) > n0(v.rango_min)) p.push(n0(v.rango_min) + "–" + n0(v.rango_max) + " reps");
+    else if (n0(v.reps)) p.push(plural(n0(v.reps), "rep", "reps"));
+    else if (!v.bilbo) p.push(v.max_tiempo ? "máx. tiempo" : "máx. reps");
+    if (n0(v.pct)) p.push(num(v.pct) + " %" + (v.pct_ref === "reps" ? " de tus reps máx." : " del 1RM"));
+    if (n0(v.peso)) p.push(num(v.peso) + " kg");
+  }
+  if (v.por_lado) p.push("por lado");
+  if (descTexto(v)) p.push(descTexto(v));
+  return p.join(" · ");
+}
+// Series seguidas iguales (mismo valor, calentamiento y nota) se agrupan: «3 × 10 reps · 40 kg · desc. 1:30»
+function seriesVista(series, tipo) {
+  const ol = document.createElement("ul"); ol.className = "pl-series";
+  const grupos = [];
+  (series || []).forEach(v => { const t = textoSerieVista(v, tipo), k = (v.calentamiento ? "C|" : "|") + t + "|" + (v.nota || ""), u = grupos[grupos.length - 1]; if (u && u.k === k) u.n++; else grupos.push({ k, t, n: 1, cal: !!v.calentamiento, nota: v.nota || "" }); });
+  grupos.forEach(g => {
+    const li = document.createElement("li");
+    const t = document.createElement("span"); t.className = "pl-serie"; t.textContent = (g.cal ? "Calentamiento: " : "") + (g.n > 1 ? g.n + " × " : "") + g.t; li.appendChild(t);
+    if (g.nota) { const n = document.createElement("span"); n.className = "pl-nota"; n.textContent = g.nota; li.appendChild(n); }
+    ol.appendChild(li);
+  });
+  if (!grupos.length) { const li = document.createElement("li"); li.textContent = "Sin series"; ol.appendChild(li); }
+  return ol;
+}
+function cabEjercicioVista(id, extra) {
+  const cab = document.createElement("div"); cab.className = "pl-ej-cab";
+  const ej = ejercicioVivo(id), nom = (db.ejercicios[id] || {}).nombre || "Ejercicio eliminado";
+  if (ej) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "pl-ej-nombre"; b.textContent = nom;
+    b.setAttribute("aria-label", "Ver la ficha de " + nom); b.addEventListener("click", () => abrirDetalle(id)); cab.appendChild(b);
+    cab.appendChild(etiquetaTipo(tipoDe(id)));
+    if (ej.video_url) { const v = document.createElement("button"); v.type = "button"; v.className = "pl-video"; v.textContent = "▶ vídeo"; v.setAttribute("aria-label", "Ver el vídeo de " + nom); v.addEventListener("click", () => verVideo(ej)); cab.appendChild(v); }
+  } else { const s = document.createElement("span"); s.className = "pl-ej-nombre pl-ej-borrado"; s.textContent = nom; cab.appendChild(s); }
+  if (extra) { const x = document.createElement("span"); x.className = "pl-ej-extra"; x.textContent = extra; cab.appendChild(x); }
+  return cab;
+}
+function pintarPlantillaVista() {
+  const d = $("dlgPlantilla"), p = plantVista ? db.plantillas[plantVista] : null;
+  if (!p || p.borrado) { plantVista = null; if (d.open) d.close(); return; }
+  $("plTit").textContent = p.nombre;
+  const c = $("plCuerpo"), sc = c.scrollTop; c.textContent = "";
+  const el = (tag, cls, txt) => { const x = document.createElement(tag); if (cls) x.className = cls; if (txt !== undefined) x.textContent = txt; return x; };
+  const boton = (txt, cls, fn) => { const b = el("button", cls, txt); b.type = "button"; b.addEventListener("click", fn); return b; };
+  c.appendChild(el("p", "pl-res", (esPlantillaCalentamiento(p) ? "Calentamiento · " : "") + resumenItems(p.items || [])));
+  const acc = el("div", "pl-acciones");
+  acc.append(boton("Añadir a un día…", "anadir", () => elegirDiaPlantilla(db.plantillas[p.id])), boton("Editar ejercicios y series…", "nav-btn", () => editarPlantilla(p.id)),
+    boton("Duplicar", "nav-btn", () => duplicarPlantilla(p.id)), boton("Más…", "nav-btn", () => menuPlantilla(db.plantillas[p.id])));
+  c.appendChild(acc);
+  const items = p.items || [];
+  if (!items.length) c.appendChild(el("p", "vacio-lista", "Esta plantilla no tiene ejercicios."));
+  let parte = null, cont = c;
+  items.forEach(it => {
+    const s = it.seccion || "";
+    if (s !== parte) { parte = s; if (s) { cont = el("section", "pl-parte"); cont.appendChild(el("h4", "pl-parte-tit", s)); c.appendChild(cont); } else cont = c; }
+    const caja = el("div", "pl-ej" + (it.bloque ? " pl-bloque" : ""));
+    if (it.bloque) {
+      const tr = it.tramos || [], rondas = Math.max.apply(null, tr.map(t => (t.series || []).length).concat(1));
+      caja.appendChild(el("p", "pl-bloque-tit", "Superserie · " + plural(rondas, "ronda", "rondas")));
+      tr.forEach(t => { const sub = el("div", "pl-tramo"); sub.appendChild(cabEjercicioVista(t.ejercicio_id)); sub.appendChild(seriesVista(t.series, tipoDe(t.ejercicio_id))); caja.appendChild(sub); });
+    } else {
+      caja.appendChild(cabEjercicioVista(it.ejercicio_id));
+      caja.appendChild(seriesVista(it.series, tipoDe(it.ejercicio_id)));
+    }
+    cont.appendChild(caja);
+  });
+  c.scrollTop = sc;
+}
+$("dlgPlantilla").addEventListener("close", () => { plantVista = null; if ($("toast").parentNode === $("dlgPlantilla")) capaArriba().appendChild($("toast")); });   // el aviso (p. ej. «Deshacer») sigue visible al cerrar la ficha
+// Editar: un calentamiento con su editor de siempre (marca de calentamiento incluida); el resto en el mismo editor en modo «plantilla»: partes, ejercicios y valores.
+// GUARDAR cambia ESTA plantilla (la de Plantillas), y con ella las listas que la enlazan y los mesociclos que la usan (se avisa antes); los entrenos ya puestos en días no cambian.
+// Cancelar no cambia nada; si la plantilla cambia mientras se edita (otro dispositivo), no se guarda. Deshacer la devuelve como estaba.
+function editarPlantilla(id) {
+  const p = db.plantillas[id]; if (!p || p.borrado) return;
+  if (esPlantillaCalentamiento(p)) { abrirCalentamiento(id); return; }
+  ce = { id, nombre: p.nombre, items: copiaJson(p.items || []), plantilla: { original: JSON.stringify(p.items || []) } };
+  pintarCalentamientoDlg();
+  $("dlgCalent").showModal();
+}
+function guardarPlantillaEditada() {
+  const err = leerCalentamientoCampos(), msg = document.querySelector("#calCuerpo .eb-err"), p = db.plantillas[ce.id];
+  if (!p || p.borrado || JSON.stringify(p.items || []) !== ce.plantilla.original) { msg.textContent = "La plantilla ha cambiado mientras editabas (por ejemplo, en otro dispositivo). No se ha guardado nada; ciérralo y vuelve a abrir «Editar ejercicios y series…»."; return; }
+  let falta = "";
+  ce.items.filter(it => !it.bloque).forEach(it => it.series.forEach((v, j) => { if (!falta && !(n0(v.reps) > 0 || v.max_reps || v.max_tiempo || v.bilbo || n0(v.tiempo) > 0 || n0(v.distancia) > 0)) falta = nombreEj(it.ejercicio_id) + " serie " + (j + 1) + ": pon repeticiones, tiempo o distancia"; }));
+  if (!ce.items.length) falta = "La plantilla no puede quedar vacía";
+  if (err || falta) { msg.textContent = err || falta; return; }
+  const u = usosPlantillas([p.id]), antes = { ...p, items: copiaJson(p.items || []) };
+  cambiar("plantillas", { ...p, items: copiaJson(ce.items) });
+  $("dlgCalent").close(); pintarPlan(); pintarListas();
+  avisoDeshacer("Plantilla «" + p.nombre + "» actualizada" + (u.listas.length || u.mesos.length ? " (también en sus listas y mesociclos)" : "") + " · los entrenos ya puestos no cambian", [["plantillas", antes]]);
+}
+// Duplicar: plantilla nueva e independiente con el mismo contenido y el primer nombre libre («Torso (1)», como el resto de la app). Deshacer la retira.
+function duplicarPlantilla(id) {
+  const p = db.plantillas[id]; if (!p || p.borrado) return;
+  const nombre = nombreLibreEn(p.nombre, vivos("plantillas").map(x => x.nombre));
+  const nueva = { id: nuevoId(), nombre, items: copiaJson(p.items || []), borrado: false };
+  cambiar("plantillas", nueva); pintarPlan();
+  avisoDeshacer("Duplicada como «" + nombre + "»", [["plantillas", { ...nueva, borrado: true }]]);
+  abrirPlantillaVista(nueva.id);
 }
 async function cambiarPerfil(uid, cambios, aviso) {
   if (!esAdminAprobado()) return;   // refuerzo en cliente; la autorización real sigue siendo la RLS del servidor
@@ -12831,7 +12954,7 @@ function pintarCabDia(dia) {
 
 // ---------- Deshacer, deslizar y récords ----------
 let deshacerPend = null, timerAviso = null;
-const capaArriba = () => ($("detalle").open ? $("detalle") : $("dlgPapelera").open ? $("dlgPapelera") : $("dlgEnSeries").open ? $("dlgEnSeries") : $("dlgEntreno").open ? $("dlgEntreno") : document.body);   // v397 (INC-UI-011): + ficha del ejercicio, que se abre encima de las demás   // v387: + papelera   // v328: el aviso con Deshacer va en la capa más alta
+const capaArriba = () => ($("detalle").open ? $("detalle") : $("dlgPlantilla").open ? $("dlgPlantilla") : $("dlgPapelera").open ? $("dlgPapelera") : $("dlgEnSeries").open ? $("dlgEnSeries") : $("dlgEntreno").open ? $("dlgEntreno") : document.body);   // v397 (INC-UI-011): + ficha del ejercicio, que se abre encima de las demás   // v387: + papelera   // v328: el aviso con Deshacer va en la capa más alta
 function avisoDeshacer(texto, deshacer, pr, arriba) {   // v331: «arriba» (solo tras ✓ Hecha en la pantalla de serie) lo coloca en una zona libre y lo acorta; los demás usos no cambian
   const t = $("toast");
   deshacerSug = null;
@@ -13636,7 +13759,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v403" + (BETA ? " beta" : "");
+const VERSION_APP = "v404" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";
@@ -14590,6 +14713,7 @@ $("selPlantDia").addEventListener("click", () => {
 const fechaLargaPlant = f => deIso(f).toLocaleDateString("es-ES", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
 let fpPlantillas = null;
 function abrirFechaPlantillas(ps, inicial) {
+  if ($("dlgPlantilla").open) $("dlgPlantilla").close();   // v404: la ficha de consulta de la plantilla se cierra para ver el día destino
   fpPlantillas = ps;
   $("fpResumen").textContent = ps.length + (ps.length === 1 ? " plantilla" : " plantillas") + " (en este orden): " + ps.map(p => p.nombre).join(" → ");
   $("fpFecha").value = inicial || ""; $("fpAviso").textContent = ""; $("fpElegida").textContent = "Elige una fecha: se mostrará aquí antes de añadir.";

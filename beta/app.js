@@ -2559,6 +2559,41 @@ async function guardarCalentamientoParte(dia, grupo, parte) {
   cambiar("plantillas", { id: existe ? existe.id : nuevoId(), nombre, items, borrado: false });
   setEstado("Calentamiento «" + nombre + "» guardado (" + plural(contarSeries(items), "serie", "series") + ")");
 }
+// ---------- v405 (MEJ-REDISENO-001 A): partes reutilizables ----------
+// Modelo (sin columnas ni migraciones, como los calentamientos de v273): una parte guardada es una PLANTILLA normal cuyos ejercicios llevan la parte de origen en `seccion`.
+// Se guarda desde ⋯ de cualquier parte (las de calentamiento siguen con «Guardar calentamiento…») y aparece en Plantillas. Se inserta desde «+ Añadir a este entreno» →
+// «+ Parte guardada»: COPIA independiente al final del entreno (series nuevas, pendientes, fecha del día), con Deshacer; cambiarla no toca la plantilla y borrar la
+// plantilla no toca las copias. Vale cualquier plantilla: sus partes se insertan con su nombre (sin parte → el nombre de la plantilla); un nombre ya usado en el
+// entreno recibe el siguiente sufijo libre («Técnica (1)»). Un calentamiento guardado se añade como siempre (al principio, con su marca).
+async function guardarParteReutilizable(dia, grupo, parte) {
+  const todas = seriesDelDia(dia.id).filter(s => (s.grupo || "") === grupo && (s.seccion || "") === parte).sort((a, b) => a.orden - b.orden);
+  if (!todas.length) { avisoImportante("No se puede guardar", "Esta parte no tiene ejercicios con series que guardar."); return; }
+  const pedido = await pedirNombre("Guardar parte para reutilizar", parte, "Se guarda en Plantillas una copia de esta parte (ejercicios, superseries, series, descansos y notas). Después la puedes añadir a cualquier entreno con «+ Añadir a este entreno» → «+ Parte guardada». No reemplaza ninguna plantilla: si el nombre ya existe, se guarda con «(1)», «(2)»…");
+  if (!pedido) return;
+  const nombre = nombreLibreEn(pedido, vivos("plantillas").map(x => x.nombre));
+  const items = itemsDe(todas).map(it => it.bloque ? { bloque: true, seccion: parte, tramos: it.tramos } : { ejercicio_id: it.ejercicio_id, seccion: parte, series: it.series });
+  const nueva = { id: nuevoId(), nombre, items, borrado: false };
+  cambiar("plantillas", nueva); pintarPlan();
+  avisoDeshacer("Parte guardada en Plantillas como «" + nombre + "» (" + plural(contarSeries(items), "serie", "series") + ")" + (nombre !== pedido ? " · ya había una plantilla «" + pedido + "»" : ""), [["plantillas", { ...nueva, borrado: true }]]);
+}
+function elegirParteGuardada(dia, grupo) {
+  elegirPlantilla("Añadir a «" + (grupo || "Entreno 1") + "» como parte", p => esPlantillaCalentamiento(p) ? aplicarCalentamiento(dia, grupo, p) : insertarPlantillaComoParte(dia, grupo, p));
+}
+function insertarPlantillaComoParte(dia, grupo, p) {
+  const usados = nombresPartes(dia.id, grupo).filter(Boolean), mapa = {};
+  const items = (p.items || []).map(it => {
+    const s = it.seccion || p.nombre;
+    if (!(s in mapa)) mapa[s] = nombreLibreEn(s, usados.concat(Object.values(mapa)));
+    return { ...it, seccion: mapa[s] };
+  });
+  const antes = new Set(Object.keys(db.series));
+  pegarItems(dia.id, items, grupo);
+  persistir(); rellenar(); pintarDia(dia);
+  const nuevas = Object.values(db.series).filter(x => !antes.has(x.id) && !x.borrado);
+  if (!nuevas.length) { avisoDeshacer("No se ha añadido nada: los ejercicios de «" + p.nombre + "» ya no están disponibles", null); return; }
+  const renombradas = Object.keys(mapa).filter(k => mapa[k] !== k);
+  avisoDeshacer("«" + p.nombre + "» añadida a «" + (grupo || "Entreno 1") + "» (" + plural(nuevas.length, "serie", "series") + ")" + (renombradas.length ? " · como " + renombradas.map(k => "«" + mapa[k] + "»").join(", ") + " porque ya había una parte con ese nombre" : ""), nuevas.map(x => ["series", { ...x, borrado: true }]));
+}
 function elegirCalentamientoGuardado(dia, grupo) {
   const ps = vivos("plantillas").filter(esPlantillaCalentamiento).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   if (!ps.length) { abrirMenu("Calentamientos guardados", "Aún no tienes ninguno. Guárdalo desde ⋯ de una parte «Calentamiento» → «Guardar calentamiento…».", [{ texto: "Cerrar", accion: () => {} }]); return; }
@@ -2637,9 +2672,9 @@ function abrirEditarEntradaLista(listaId, i) {   // v381: enlazada o propia; se 
   $("dlgCalent").showModal();
 }
 function pintarCalentamientoDlg() {
-  const p = ce.entrada ? { id: ce.id, nombre: ce.nombre } : db.plantillas[ce.id], cuerpo = $("calCuerpo");   // v381: en una entrada el nombre va en ce (puede ser propia)
+  const p = ce.entrada || (ce.plantilla && ce.plantilla.nueva) ? { id: ce.id, nombre: ce.nombre } : db.plantillas[ce.id], cuerpo = $("calCuerpo");   // v405: la plantilla nueva aún no existe   // v381: en una entrada el nombre va en ce (puede ser propia)
   const modoP = !!ce.plantilla, modoE = !!ce.entrada || modoP;   // v377 (MEJ-LISTAS-007); v404: «plantilla» (MEJ-ENT-013) se edita como una entrada (partes, sin marca de calentamiento)
-  $("calTit").textContent = modoP ? "Editar plantilla: " + p.nombre : modoE ? "Editar entreno: " + p.nombre : p.nombre;
+  $("calTit").textContent = modoP ? (ce.plantilla.nueva ? "Nueva plantilla: " : "Editar plantilla: ") + p.nombre : modoE ? "Editar entreno: " + p.nombre : p.nombre;
   cuerpo.textContent = "";
   const el = (tag, cls, txt) => { const x = document.createElement(tag); if (cls) x.className = cls; if (txt !== undefined) x.textContent = txt; return x; };
   const boton = (txt, cls, fn, aria) => { const b = el("button", cls, txt); b.type = "button"; if (aria) b.setAttribute("aria-label", aria); b.addEventListener("click", fn); return b; };
@@ -2658,7 +2693,8 @@ function pintarCalentamientoDlg() {
     avisoDeshacer("Calentamiento «" + p.nombre + "» eliminado (las copias en tus entrenos siguen)", [["plantillas", antes]]);
   }));
   if (!modoE) cuerpo.appendChild(fila0);
-  if (modoP) { const u = usosPlantillas([ce.id]), donde = [].concat(u.listas.map(x => "la lista " + x), u.mesos.map(x => "el mesociclo «" + x + "»"));
+  if (modoP && ce.plantilla.nueva) cuerpo.appendChild(el("p", "eb-nota", "Añade ejercicios con «+ Añadir ejercicio», escribe sus series y pulsa «Guardar cambios». Hasta entonces no se guarda nada. Para separar partes (por ejemplo «Calentamiento» y «Trabajo»), escribe su nombre en «Parte»."));   // v405
+  else if (modoP) { const u = usosPlantillas([ce.id]), donde = [].concat(u.listas.map(x => "la lista " + x), u.mesos.map(x => "el mesociclo «" + x + "»"));
     cuerpo.appendChild(el("p", "eb-nota", "Edita partes, ejercicios y valores y pulsa «Guardar cambios». Cambia esta plantilla" + (donde.length ? " y, con ella, " + donde.join(", ") : "") + ". Los entrenos que ya pusiste en días no cambian. Las superseries se pueden subir, bajar o quitar, pero sus valores no se editan aquí.")); }
   else cuerpo.appendChild(el("p", "eb-nota", modoE ? "Edita partes, ejercicios y valores y pulsa «Guardar cambios». Se guarda solo en esta entrada de la lista (no crea ninguna plantilla): tus plantillas, las demás entradas y las demás listas no cambian. Las superseries se pueden subir, bajar o quitar, pero sus valores no se editan aquí."
     : "Edita ejercicios y valores y pulsa «Guardar cambios». Las copias ya añadidas a tus entrenos no cambian. Todas las series se guardan como calentamiento (fuera de récords y estadísticas)."));
@@ -2933,6 +2969,7 @@ function cabeceraParte(dia, grupo, p, color, nNombradas, partes, seriesItem) {
       // v262: el nombre de la parte vuelve a cambiarse aquí, con una acción deliberada (antes, v259, tocando su texto en la cabecera)
       { texto: "Cambiar nombre", accion: () => cambiarNombreParte(dia, grupo, p.nombre) },
       esNombreCalentamiento(p.nombre) && ss.length > 0 && { texto: "Guardar calentamiento…", accion: () => guardarCalentamientoParte(dia, grupo, p.nombre) },   // v274
+      !esNombreCalentamiento(p.nombre) && ss.length > 0 && { texto: "Guardar parte para reutilizar…", accion: () => guardarParteReutilizable(dia, grupo, p.nombre) },   // v405 (MEJ-REDISENO-001 A)
       // v262: sin «+ Ejercicio en esta parte» en este menú; se añade con los botones visibles de la propia parte
       // v284: sin «Mover la parte a otro entreno…»; la parte se reordena y se traslada a otro entreno con el asa ≡ (un solo arrastre)
       plegada && { texto: "+ Superserie en esta parte", accion: () => abrirBloque(dia, grupo, p.nombre) },
@@ -4624,6 +4661,7 @@ function pintarDiaSinAncla(dia) {
         { texto: "+ Superserie", accion: () => abrirBloque(dia, g.nombre) },
         { texto: "+ Parte", accion: () => nuevaParte(dia, g.nombre) },
         { texto: "+ Calentamiento guardado", accion: () => elegirCalentamientoGuardado(dia, g.nombre) },   // v273
+        { texto: "+ Parte guardada (de Plantillas)…", accion: () => elegirParteGuardada(dia, g.nombre) },   // v405 (MEJ-REDISENO-001 A)
         ...opcionesPegar(dia, g.nombre)   // v377 (MEJ-SEM-007)
       ]));
       caja.appendChild(add);
@@ -8862,7 +8900,7 @@ function pintarPlan() {
   const q = norm($("buscarPlantilla").value);
   const ps = q ? todas.filter(p => norm(p.nombre).includes(q) || norm(nombresItems(p.items || [])).includes(q)) : todas;
   contadorSec("plantillas", q ? ps.length + " de " + todas.length : todas.length);
-  if (!todas.length) lp.innerHTML = '<p class="vacio-lista">Monta un entrenamiento en un día de la semana (por ejemplo, Pierna) y en su menú ⋯ elige «Guardar ejercicios como plantilla».</p>';
+  if (!todas.length) lp.innerHTML = '<p class="vacio-lista">Crea una con «+ Nueva», o monta un entrenamiento en un día de la semana (por ejemplo, Pierna) y en su menú ⋯ elige «Guardar ejercicios como plantilla».</p>';   // v405
   else if (!ps.length) { const v = document.createElement("p"); v.className = "vacio-lista"; v.textContent = "Ninguna plantilla tiene «" + $("buscarPlantilla").value.trim() + "» en su nombre ni en sus ejercicios."; lp.appendChild(v); }
   ps.forEach(p => {
     const t = tarjeta(p.nombre, [resumenItems(p.items || []) + (esPlantillaCalentamiento(p) ? " · calentamiento" : ""), nombresItems(p.items || [])], () => { if (pulsacionLarga) { pulsacionLarga = false; return; } if (selPlant) marcarPlant(p.id); else abrirPlantillaVista(p.id); });   // v404 (MEJ-ENT-013): ficha de consulta; sus acciones (y «Más…» = el menú de siempre) van dentro
@@ -9075,10 +9113,19 @@ function pintarPlantillaVista() {
   });
   c.scrollTop = sc;
 }
+$("nuevaPlantilla").addEventListener("click", () => nuevaPlantilla());   // v405
 $("dlgPlantilla").addEventListener("close", () => { plantVista = null; if ($("toast").parentNode === $("dlgPlantilla")) capaArriba().appendChild($("toast")); });   // el aviso (p. ej. «Deshacer») sigue visible al cerrar la ficha
 // Editar: un calentamiento con su editor de siempre (marca de calentamiento incluida); el resto en el mismo editor en modo «plantilla»: partes, ejercicios y valores.
 // GUARDAR cambia ESTA plantilla (la de Plantillas), y con ella las listas que la enlazan y los mesociclos que la usan (se avisa antes); los entrenos ya puestos en días no cambian.
 // Cancelar no cambia nada; si la plantilla cambia mientras se edita (otro dispositivo), no se guarda. Deshacer la devuelve como estaba.
+// v405 (MEJ-REDISENO-001 B): plantilla nueva desde cero. Pide el nombre y abre el editor vacío; NO se crea nada hasta «Guardar cambios» (Cancelar no deja rastro).
+async function nuevaPlantilla() {
+  const pedido = await pedirNombre("Nueva plantilla", "", "Ponle un nombre. Después añade ejercicios y series y pulsa «Guardar cambios». Si el nombre ya existe, se guardará con «(1)», «(2)»…");
+  if (!pedido) return;
+  ce = { id: nuevoId(), nombre: nombreLibreEn(pedido, vivos("plantillas").map(x => x.nombre)), items: [], plantilla: { original: "[]", nueva: true } };
+  pintarCalentamientoDlg();
+  $("dlgCalent").showModal();
+}
 function editarPlantilla(id) {
   const p = db.plantillas[id]; if (!p || p.borrado) return;
   if (esPlantillaCalentamiento(p)) { abrirCalentamiento(id); return; }
@@ -9087,6 +9134,7 @@ function editarPlantilla(id) {
   $("dlgCalent").showModal();
 }
 function guardarPlantillaEditada() {
+  if (ce.plantilla.nueva) { guardarPlantillaNueva(); return; }   // v405
   const err = leerCalentamientoCampos(), msg = document.querySelector("#calCuerpo .eb-err"), p = db.plantillas[ce.id];
   if (!p || p.borrado || JSON.stringify(p.items || []) !== ce.plantilla.original) { msg.textContent = "La plantilla ha cambiado mientras editabas (por ejemplo, en otro dispositivo). No se ha guardado nada; ciérralo y vuelve a abrir «Editar ejercicios y series…»."; return; }
   let falta = "";
@@ -9097,6 +9145,19 @@ function guardarPlantillaEditada() {
   cambiar("plantillas", { ...p, items: copiaJson(ce.items) });
   $("dlgCalent").close(); pintarPlan(); pintarListas();
   avisoDeshacer("Plantilla «" + p.nombre + "» actualizada" + (u.listas.length || u.mesos.length ? " (también en sus listas y mesociclos)" : "") + " · los entrenos ya puestos no cambian", [["plantillas", antes]]);
+}
+function guardarPlantillaNueva() {   // v405
+  const err = leerCalentamientoCampos(), msg = document.querySelector("#calCuerpo .eb-err");
+  let falta = "";
+  ce.items.filter(it => !it.bloque).forEach(it => it.series.forEach((v, j) => { if (!falta && !(n0(v.reps) > 0 || v.max_reps || v.max_tiempo || v.bilbo || n0(v.tiempo) > 0 || n0(v.distancia) > 0)) falta = nombreEj(it.ejercicio_id) + " serie " + (j + 1) + ": pon repeticiones, tiempo o distancia"; }));
+  if (!ce.items.length) falta = "Añade al menos un ejercicio con «+ Añadir ejercicio»";
+  if (err || falta) { msg.textContent = err || falta; return; }
+  const nombre = nombreLibreEn(ce.nombre, vivos("plantillas").map(x => x.nombre));   // por si mientras tanto llegó otra con ese nombre
+  const nueva = { id: ce.id, nombre, items: copiaJson(ce.items), borrado: false };
+  cambiar("plantillas", nueva);
+  $("dlgCalent").close(); pintarPlan();
+  avisoDeshacer("Plantilla «" + nombre + "» creada", [["plantillas", { ...nueva, borrado: true }]]);
+  abrirPlantillaVista(nueva.id);
 }
 // Duplicar: plantilla nueva e independiente con el mismo contenido y el primer nombre libre («Torso (1)», como el resto de la app). Deshacer la retira.
 function duplicarPlantilla(id) {
@@ -13759,7 +13820,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v404" + (BETA ? " beta" : "");
+const VERSION_APP = "v405" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

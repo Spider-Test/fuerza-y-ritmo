@@ -3514,3 +3514,6 @@ button.pl-ej-nombre { text-decoration: underline; text-decoration-color: var(--l
 .pl-series { margin: 0; padding-left: 1.2em; font-size: 14px; line-height: 1.45; }
 .pl-series li { overflow-wrap: anywhere; }
 .pl-nota { display: block; color: var(--fg); font-size: 13px; font-style: italic; }
+
+/* v405 (MEJ-REDISENO-001 B): con «+ Nueva» la cabecera de Plantillas lleva dos botones; el título y su contador no se encogen (los botones bajan de línea si no caben, como en Mesociclos) */
+.plan-sec[data-sec="plantillas"] .sec-cab > .sec-toggle { flex: 0 0 auto; gap: 6px; }   /* igual que Mesociclos */

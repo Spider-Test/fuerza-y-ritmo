@@ -3492,3 +3492,23 @@ button.en-nota.vacia { background: transparent; border: 1px dashed var(--line); 
 .met-libre .met-dr { font-weight: 400; }
 .met-pie { justify-content: flex-start; }
 .met-pie { flex-wrap: wrap; }   /* v403: «Ajustes», «Reiniciar» y «Eliminar» pasan de línea si no caben */
+
+/* v404 (MEJ-ENT-013): ficha de consulta de una plantilla */
+#plCuerpo { display: flex; flex-direction: column; gap: 10px; }
+.pl-res { margin: 0; color: var(--fg); font-size: 14px; }
+.pl-acciones { display: flex; flex-wrap: wrap; gap: 8px; }
+.pl-acciones button { min-height: 44px; }
+.pl-parte { display: flex; flex-direction: column; gap: 8px; }
+.pl-parte-tit { margin: 6px 0 0; font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--fg); }
+.pl-ej { display: flex; flex-direction: column; gap: 4px; padding: 10px; border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.pl-bloque { gap: 8px; }
+.pl-bloque-tit { margin: 0; font-weight: 600; font-size: 14px; }
+.pl-tramo { display: flex; flex-direction: column; gap: 2px; padding-left: 10px; border-left: 2px solid var(--line); }
+.pl-ej-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.pl-ej-nombre { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; overflow-wrap: anywhere; min-height: 44px; }
+button.pl-ej-nombre { text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.pl-ej-borrado { color: var(--muted); font-style: italic; }
+.pl-video { font: inherit; font-size: 13px; color: var(--accent, inherit); background: none; border: 1px solid var(--line); border-radius: 999px; padding: 2px 12px; min-height: 44px; cursor: pointer; }
+.pl-series { margin: 0; padding-left: 1.2em; font-size: 14px; line-height: 1.45; }
+.pl-series li { overflow-wrap: anywhere; }
+.pl-nota { display: block; color: var(--fg); font-size: 13px; font-style: italic; }

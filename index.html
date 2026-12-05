@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v343">
+<link rel="stylesheet" href="estilos.css?v=v344">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -523,6 +523,13 @@
   </form>
 </dialog>
 
+<dialog id="dlgPlantilla" aria-label="Plantilla">
+  <form method="dialog" class="d-cab">
+    <h3 class="d-tit" id="plTit">Plantilla</h3>
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+  </form>
+  <div class="d-cuerpo" id="plCuerpo"></div>
+</dialog>
 <dialog id="dlgCalent" aria-label="Calentamiento guardado">
   <form method="dialog" class="d-cab">
     <h3 class="d-tit" id="calTit">Calentamiento</h3>
@@ -1253,6 +1260,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v343"></script>
+<script src="app.js?v=v344"></script>
 </body>
 </html>

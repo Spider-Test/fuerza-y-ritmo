@@ -3517,3 +3517,19 @@ button.pl-ej-nombre { text-decoration: underline; text-decoration-color: var(--l
 
 /* v405 (MEJ-REDISENO-001 B): con «+ Nueva» la cabecera de Plantillas lleva dos botones; el título y su contador no se encogen (los botones bajan de línea si no caben, como en Mesociclos) */
 .plan-sec[data-sec="plantillas"] .sec-cab > .sec-toggle { flex: 0 0 auto; gap: 6px; }   /* igual que Mesociclos */
+
+/* v407 (MEJ-REDISENO-001 E): filtro de Plantillas por modalidad, con los colores de cada tipo (.filtro-tipo). Cinco en una fila;
+   por debajo de 380 px, tres arriba y dos abajo (como el selector de ejercicios), sin recortar ningún nombre. Áreas de 44 px */
+#plantTipo { display: grid; grid-template-columns: repeat(5, auto); gap: 2px; margin: 0 0 10px; }
+#plantTipo button { min-width: 0; min-height: 44px; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
+@media (max-width: 379px) {
+  #plantTipo { grid-template-columns: repeat(6, 1fr); }
+  #plantTipo button { grid-column: span 2; }
+  #plantTipo button:nth-child(n+4) { grid-column: span 3; }
+}
+
+/* v407 (MEJ-REDISENO-001 F): superseries editables en el editor de plantillas, entradas de lista y calentamientos: rondas con − / + (44 px) y un bloque por ejercicio */
+.cal-rondas { display: flex; align-items: center; gap: 10px; margin: 6px 0; }
+.cal-rondas-n { min-width: 2ch; text-align: center; font-size: 17px; }
+.cal-tramo { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
+.cal-tramo-n { margin: 0 0 4px; font-weight: 700; color: var(--fg); overflow-wrap: anywhere; }

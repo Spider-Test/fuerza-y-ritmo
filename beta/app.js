@@ -288,6 +288,10 @@ function leerRecuperacion(txt) {
 }
 const norm = t => (t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const compacto = t => norm(t).replace(/\s+/g, "");   // para buscar «300m» y encontrar «Series 300 m»
+// v407 (MEJ-REDISENO-001 E): filtro de Plantillas por modalidad ("" = todas; se recuerda en el dispositivo).
+// Una plantilla es de una modalidad si tiene al menos un ejercicio (suelto o en una superserie) de ese tipo; una mixta sale en varias
+let plantTipo = leer("plant-tipo-v1") || "";
+const tiposPlantilla = p => new Set((p.items || []).flatMap(it => it.bloque ? (it.tramos || []).map(t => t.ejercicio_id) : [it.ejercicio_id]).filter(id => ejercicioVivo(id)).map(id => tipoDe(id)));
 // v406 (MEJ-BUS-001): buscar ejercicios por palabras sueltas. Coincide si el nombre contiene lo escrito seguido (como antes: «300m» → «Series 300 m»)
 // o si contiene TODAS las palabras escritas, en cualquier orden («elevaciones mancuernas» → «Elevaciones laterales con mancuernas»); sin acentos ni mayúsculas
 const coincideBusqueda = (nombre, q) => {
@@ -2671,7 +2675,7 @@ function abrirCalentamiento(id) {
 }
 // MEJ-LISTAS-007 (v377): «Editar entreno…» desde el menú de una entrada de lista. Reutiliza este mismo editor (dlgCalent) en modo «entrada»: conserva las partes de cada
 // ejercicio (campo «Parte»), no fuerza la marca de calentamiento, permite subir/bajar/quitar ejercicios y superseries y editar los valores de las series. Las superseries se ven y
-// se mueven o quitan, pero sus valores no se editan aquí. GUARDAR crea SIEMPRE una copia propia de la plantilla (la original está también en Plantillas y puede estar en otras
+// se mueven o quitan, pero sus valores no se editan aquí (v407, MEJ-REDISENO-001 F: ya se editan rondas y valores). GUARDAR crea SIEMPRE una copia propia de la plantilla (la original está también en Plantillas y puede estar en otras
 // entradas o listas) y solo re-enlaza ESTA posición (como «Cambiar nombre»): otras listas, entradas y plantillas quedan intactas; ubicación, orden y «siguiente» se conservan.
 // Cancelar no cambia nada; Deshacer restaura la entrada y retira la copia. Si la estructura de la lista cambia con el editor abierto, se rechaza el guardado.
 function abrirEditarEntradaLista(listaId, i) {   // v381: enlazada o propia; se edita la copia de ESTA entrada (nunca la plantilla)
@@ -2705,8 +2709,8 @@ function pintarCalentamientoDlg() {
   if (!modoE) cuerpo.appendChild(fila0);
   if (modoP && ce.plantilla.nueva) cuerpo.appendChild(el("p", "eb-nota", "Añade ejercicios con «+ Añadir ejercicio», escribe sus series y pulsa «Guardar cambios». Hasta entonces no se guarda nada. Para separar partes (por ejemplo «Calentamiento» y «Trabajo»), escribe su nombre en «Parte»."));   // v405
   else if (modoP) { const u = usosPlantillas([ce.id]), donde = [].concat(u.listas.map(x => "la lista " + x), u.mesos.map(x => "el mesociclo «" + x + "»"));
-    cuerpo.appendChild(el("p", "eb-nota", "Edita partes, ejercicios y valores y pulsa «Guardar cambios». Cambia esta plantilla" + (donde.length ? " y, con ella, " + donde.join(", ") : "") + ". Los entrenos que ya pusiste en días no cambian. Las superseries se pueden subir, bajar o quitar, pero sus valores no se editan aquí.")); }
-  else cuerpo.appendChild(el("p", "eb-nota", modoE ? "Edita partes, ejercicios y valores y pulsa «Guardar cambios». Se guarda solo en esta entrada de la lista (no crea ninguna plantilla): tus plantillas, las demás entradas y las demás listas no cambian. Las superseries se pueden subir, bajar o quitar, pero sus valores no se editan aquí."
+    cuerpo.appendChild(el("p", "eb-nota", "Edita partes, ejercicios y valores y pulsa «Guardar cambios». Cambia esta plantilla" + (donde.length ? " y, con ella, " + donde.join(", ") : "") + ". Los entrenos que ya pusiste en días no cambian. En las superseries puedes cambiar las rondas y los valores; sus ejercicios se cambian en la copia del día.")); }
+  else cuerpo.appendChild(el("p", "eb-nota", modoE ? "Edita partes, ejercicios y valores y pulsa «Guardar cambios». Se guarda solo en esta entrada de la lista (no crea ninguna plantilla): tus plantillas, las demás entradas y las demás listas no cambian. En las superseries puedes cambiar las rondas y los valores; sus ejercicios se cambian en la copia del día."
     : "Edita ejercicios y valores y pulsa «Guardar cambios». Las copias ya añadidas a tus entrenos no cambian. Todas las series se guardan como calentamiento (fuera de récords y estadísticas)."));
   const campoParte = (it, i, nom) => {   // v377: nombre de la parte de este ejercicio/superserie (vacío = sin parte)
     const lab = el("label", "cal-campo cal-ancho cal-parte"), inp = document.createElement("input");
@@ -2716,6 +2720,8 @@ function pintarCalentamientoDlg() {
   const lista = el("div", "cal-items");
   ce.items.forEach((it, i) => {
     if (it.bloque) {   // v333: las superseries se ven (solo lectura): se editan en la copia del día o volviendo a guardar el calentamiento
+      // v407 (MEJ-REDISENO-001 F): ahora también se editan aquí: número de rondas (− / +) y los valores de cada ejercicio en cada ronda.
+      // Para añadir o quitar ejercicios de la superserie se sigue usando la copia del día
       const cajaB = el("section", "cal-item cal-bloque"), cabB = el("div", "cal-item-cab"), rondasB = Math.max.apply(null, (it.tramos || []).map(t => t.series.length).concat(1));
       cabB.appendChild(el("strong", "cal-item-n", "Superserie ×" + rondasB + " · " + (it.tramos || []).map(t => nombreEj(t.ejercicio_id) || "Ejercicio eliminado").join(" + ")));
       const bsB = el("span", "cal-item-bs");
@@ -2725,8 +2731,35 @@ function pintarCalentamientoDlg() {
       if (modoE) { const quitarB = boton("Quitar", "nav-btn", () => { leerCalentamientoCampos(); ce.items.splice(i, 1); pintarCalentamientoDlg(); }, "Quitar la superserie"); quitarB.disabled = ce.items.length <= 1; bsB.appendChild(quitarB); }
       cabB.appendChild(bsB); cajaB.appendChild(cabB);
       if (modoE) cajaB.appendChild(campoParte(it, i, "la superserie"));
-      (it.tramos || []).forEach(t => cajaB.appendChild(el("p", "eb-nota", nombreEj(t.ejercicio_id) + ": " + t.series.map(v => (n0(v.reps) > 0 ? n0(v.reps) + " reps" : v.max_reps ? "máx" : "") + (n0(v.peso) > 0 ? " · " + num(v.peso) + " kg" : "") + (n0(v.tiempo) > 0 ? " · " + fmtTiempo(v.tiempo) : "") + (n0(v.distancia) > 0 ? " · " + fmtDist(v.distancia) : "")).join(" | "))));
-      cajaB.appendChild(el("p", "eb-nota", modoE ? "Los valores de la superserie no se editan aquí. Puedes cambiar su parte, subirla, bajarla o quitarla." : "Las superseries no se editan aquí: edítalas en la copia del día o vuelve a guardar el calentamiento. Aquí puedes subirla o bajarla, renombrar, eliminar y aplicar el calentamiento."));
+      const tramosB = it.tramos || [];
+      const filaR = el("div", "cal-rondas"), nR = el("strong", "cal-rondas-n", String(rondasB));
+      const menosR = boton("−", "nav-btn eb-paso", () => { leerCalentamientoCampos(); tramosB.forEach(t => { if (t.series.length >= rondasB && t.series.length > 1) t.series.splice(rondasB - 1); }); pintarCalentamientoDlg(); }, "Quitar una ronda a la superserie"); menosR.disabled = rondasB <= 1;
+      const masR = boton("+", "nav-btn eb-paso", () => { leerCalentamientoCampos(); tramosB.forEach(t => { while (t.series.length <= rondasB) t.series.push(copiaJson(t.series[t.series.length - 1] || {})); }); pintarCalentamientoDlg(); }, "Añadir una ronda a la superserie"); masR.disabled = rondasB >= 50;
+      filaR.append(el("span", "cal-et", "Rondas"), menosR, nR, masR); cajaB.appendChild(filaR);
+      tramosB.forEach((t, k) => {
+        const tipoT = tipoDe(t.ejercicio_id), camposT = CAL_CAMPOS[tipoT] || ["reps", "tiempo"], nomT = nombreEj(t.ejercicio_id) || "Ejercicio eliminado";
+        const porDistT = tipoT === "carrera" || tipoT === "natacion";
+        const tiempoTxtT = x => n0(x) > 0 ? (porDistT ? fmtTiempo(x) : (n0(x) < 60 ? String(n0(x)) : fmtTiempo(x))) : "";
+        const sub = el("div", "cal-tramo"); sub.appendChild(el("p", "cal-tramo-n", nomT));
+        t.series.forEach((v, j) => {
+          const fila = el("div", "cal-fila"), cabF = el("div", "cal-fila-cab"), grid = el("div", "cal-campos");
+          cabF.appendChild(el("span", "cal-n", "Ronda " + (j + 1)));
+          const campo = (c, etiqueta, ph, val, aria) => {   // clase «cb-…» (no «c-…»): el tipo de campo va en data-c y la superserie en data-t
+            const lab = el("label", "cal-campo"), inp = document.createElement("input");
+            inp.className = "cb-" + c.slice(2); inp.placeholder = ph; inp.value = val; inp.autocomplete = "off"; inp.setAttribute("aria-label", aria + " de la ronda " + (j + 1) + " de " + nomT);
+            inp.dataset.i = i; inp.dataset.t = k; inp.dataset.j = j; inp.dataset.c = c;
+            lab.append(el("span", "cal-et", etiqueta), inp); grid.appendChild(lab); return inp;
+          };
+          if (camposT.includes("reps")) campo("c-reps", "Reps", v.max_reps ? "máx" : "", n0(v.reps) > 0 ? String(n0(v.reps)) : "", "Repeticiones");
+          if (camposT.includes("distancia")) campo("c-dist", "Distancia (" + (enKm() ? "km" : "m") + ")", "", distCampo(v.distancia), "Distancia");
+          if (camposT.includes("peso")) campo("c-peso", "kg", "", n0(v.peso) > 0 ? num(v.peso) : "", "Peso en kg");
+          if (camposT.includes("tiempo")) campo("c-tiempo", porDistT ? "Tiempo (m:ss)" : "Tiempo (s)", porDistT ? "3:40" : "45", tiempoTxtT(v.tiempo), "Tiempo");
+          campo("c-desc", "Descanso (s)", "90 o 1:30", recTexto(v), "Descanso");
+          fila.append(cabF, grid); sub.appendChild(fila);
+        });
+        cajaB.appendChild(sub);
+      });
+      cajaB.appendChild(el("p", "eb-nota", "Cambia las rondas con − y + y los valores de cada ejercicio. Para añadir o quitar ejercicios de la superserie, hazlo en la copia del día" + (modoE ? "." : " y vuelve a guardar el calentamiento.")));
       lista.appendChild(cajaB); return;
     }
     const tipo = tipoDe(it.ejercicio_id), campos = CAL_CAMPOS[tipo] || ["reps", "tiempo"];
@@ -2774,8 +2807,10 @@ function leerCalentamientoCampos() {
   let err = "";
   $("calCuerpo").querySelectorAll("input[data-c]").forEach(inp => {
     if (inp.dataset.c === "c-parte") { const ip = ce.items[+inp.dataset.i]; if (ip) ip.seccion = inp.value.trim().slice(0, 40); return; }   // v377 (MEJ-LISTAS-007)
-    const it = ce.items[+inp.dataset.i], v = it && it.series[+inp.dataset.j]; if (!v) return;
-    const c = inp.dataset.c, t = inp.value.trim(), tipo = tipoDe(it.ejercicio_id), nom = nombreEj(it.ejercicio_id) + " serie " + (+inp.dataset.j + 1);
+    const it = ce.items[+inp.dataset.i], tr = it && it.bloque ? (it.tramos || [])[+inp.dataset.t] : null;   // v407 (MEJ-REDISENO-001 F): campos de una superserie (data-t)
+    const v = it && (it.bloque ? tr && tr.series[+inp.dataset.j] : it.series[+inp.dataset.j]); if (!v) return;
+    const exId = tr ? tr.ejercicio_id : it.ejercicio_id;
+    const c = inp.dataset.c, t = inp.value.trim(), tipo = tipoDe(exId), nom = nombreEj(exId) + (tr ? " ronda " : " serie ") + (+inp.dataset.j + 1);
     if (c === "c-reps") { if (/^\s*(m[aá]x|amrap|fallo)/i.test(t)) { v.reps = 0; v.max_reps = true; } else if (!t) { v.reps = 0; } else if (/^\d+$/.test(t) && +t > 0 && +t <= 999) { v.reps = +t; v.max_reps = false; } else if (!err) err = nom + ": repeticiones no válidas"; }
     else if (c === "c-dist") { v.distancia = leerDist(t); if (t && !(v.distancia > 0) && !err) err = nom + ": distancia no válida"; }
     else if (c === "c-peso") { const x = parseFloat(t.replace(",", ".")); if (!t) v.peso = 0; else if (x >= 0) v.peso = x; else if (!err) err = nom + ": peso no válido"; }
@@ -3229,6 +3264,7 @@ function elegirNuevoEntreno(dia) {
   abrirMenu("+ Entreno en el " + NOMBRES[dia.i].toLowerCase(), "", [
     { texto: "Entreno vacío (le pones nombre)…", accion: () => nuevoEntreno(dia) },
     { texto: "Desde una plantilla…", accion: () => elegirPlantilla("Añadir plantilla al " + NOMBRES[dia.i].toLowerCase() + " " + fmt(deIso(dia.id)), p => aplicarPlantilla(dia, p)) },
+    { texto: "Desde una rutina tipo…", accion: () => elegirRutinaTipoDia(dia) },   // v407 (MEJ-REDISENO-001 C)
     ...ls.map(l => ({ texto: "Desde la lista «" + l.nombre + "»…", accion: () => elegirDeLista(l, (p, k) => ponerEnDia(l, p, k, dia.id)) }))
   ]);
 }
@@ -3244,6 +3280,46 @@ async function nuevoEntreno(dia) {
   if (nf !== n) avisoDeshacer(avisoNombreEntreno(n, nf), null);
   const caja = dia.bloquesEl.querySelector('.grupo[data-grupo="' + CSS.escape(nf) + '"]');
   if (caja) caja.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+// ---------- v407 (MEJ-REDISENO-001 C): rutina tipo y parte guardada desde el «+ Añadir» del día ----------
+// Rutina tipo: se elige la rutina y, si tiene varias, la sesión; se añade una COPIA como entreno nuevo del día (la rutina no cambia).
+// Mismo camino que «Rutinas tipo → Añadir al día» (confirmarNuevosIA + itemsDesdeImportacion + pegarItems), sin pasar por su vista previa. Deshacer quita lo añadido
+function elegirRutinaTipoDia(dia) {
+  abrirMenu("Rutina tipo para el " + NOMBRES[dia.i].toLowerCase(), "Se añade una copia de la sesión que elijas como entreno nuevo del día; la rutina tipo no cambia.",
+    RUTINAS_TIPO.map(r => ({ texto: r.nombre, accion: () => elegirSesionRutina(dia, r) })));
+}
+function elegirSesionRutina(dia, r) {
+  const ses = r.bloques.flatMap((b, w) => b.sesiones.map(s => ({ s, w })));
+  if (ses.length === 1) { ponerSesionRutina(dia, r, ses[0].s); return; }
+  abrirMenu("«" + r.nombre + "»", "¿Qué sesión pongo en el " + NOMBRES[dia.i].toLowerCase() + "?",
+    ses.map(({ s, w }) => ({ texto: (r.multi ? "Semana " + (w + 1) + " · " : "") + s.nombre.replace(/_/g, " ") + " · " + plural(contarSeries(s.items), "serie", "series"), accion: () => ponerSesionRutina(dia, r, s) })));
+}
+async function ponerSesionRutina(dia, r, s) {
+  const f = dia.id, ctx = contextoSesion();
+  if (!(await confirmarNuevosIA({ ...r, multi: false, bloques: [{ sesiones: [s] }] }))) return;
+  try { comprobarSesion(ctx); } catch { return; }
+  let items;
+  try { exigirImportados(s.items); items = itemsDesdeImportacion(s.items); }
+  catch (e) { if (e instanceof FaltaEjercicio) return; throw e; }   // exigirEjercicios ya avisa y no se ha escrito nada
+  const base = (s.nombre || r.nombre).replace(/_/g, " ").trim().slice(0, 60) || "Entreno", nombre = nombreEntrenoLibre(f, base);
+  const antes = new Set(Object.keys(db.series));
+  pegarItems(f, items, nombre);
+  gruposPlegados[f + "|" + nombre] = 0;
+  persistir(); rellenar();
+  if (dia.col.classList.contains("plegado")) plegarDia(dia);
+  pintarDia(dia);
+  const nuevas = Object.values(db.series).filter(x => !antes.has(x.id) && !x.borrado);
+  avisoDeshacer("«" + nombre + "» (de la rutina tipo «" + r.nombre + "») añadido (" + plural(nuevas.length, "serie", "series") + ")" + (nombre !== base ? " · " + avisoNombreEntreno(base, nombre) : ""), nuevas.map(x => ["series", { ...x, borrado: true }]));
+  const caja = dia.bloquesEl.querySelector('.grupo[data-grupo="' + CSS.escape(nombre) + '"]');
+  if (caja) caja.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+// Lo que el «+ Añadir» del día ofrece además de sus botones: parte guardada (solo sin entrenos con nombre, como «+ Parte»; con ellos está en el «+ Añadir» de cada entreno) y rutina tipo
+function opcionesAnadirDia(dia) {
+  const parteVisible = !!dia.col.querySelector(".dia-cuerpo-in > .add-fila > .add-parte-btn:not([hidden])");
+  return [
+    parteVisible && { texto: "+ Parte guardada (de Plantillas)…", accion: () => enQueEntreno(dia, "Parte guardada", g => elegirParteGuardada(dia, g)) },
+    { texto: "+ Rutina tipo…", accion: () => elegirRutinaTipoDia(dia) }
+  ].filter(Boolean);
 }
 // Pasar un entreno (o todo el día si grupo es null) a otro día: sus series, los ejercicios aún sin series y sus partes vacías
 function moverADia(dia, grupo, f) {
@@ -4199,7 +4275,7 @@ function pintarDiaSinAncla(dia) {
       fila.querySelectorAll(":scope > .add-bloque, :scope > .add-parte-btn").forEach(x => { x.hidden = hayNombrados; });
       fila.classList.toggle("add-dia-general", hayNombrados);
       plegarAdd(fila, hayNombrados || diaVacio);
-      unificarAdd(fila, "Añadir al día", () => opcionesPegar(dia));   // v375; v377: + Pegar
+      unificarAdd(fila, "Añadir al día", () => opcionesAnadirDia(dia).concat(opcionesPegar(dia)));   // v375; v377: + Pegar; v407 (MEJ-REDISENO-001 C): + Parte guardada y + Rutina tipo
       // v384 (MEJ-UI-020 L6, ampliación): con entrenos con nombre, el «+ Añadir» del día dice lo que crea (un entreno nuevo o un ejercicio suelto)
       // y va separado y con estilo secundario (CSS .add-dia-general); el de cada entreno queda dentro de su caja. Se actualiza en cada repintado
       // porque el botón no se recrea (unificarAdd es idempotente). Menú y destinos sin cambios.
@@ -8911,10 +8987,14 @@ function pintarPlan() {
   const todas = vivos("plantillas").sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   // Buscador: por nombre o por los ejercicios que contiene, sin tildes ni mayúsculas
   const q = norm($("buscarPlantilla").value);
-  const ps = q ? todas.filter(p => norm(p.nombre).includes(q) || norm(nombresItems(p.items || [])).includes(q)) : todas;
-  contadorSec("plantillas", q ? ps.length + " de " + todas.length : todas.length);
+  // v407 (MEJ-REDISENO-001 E): y por modalidad (Todas / Fuerza / Carrera / Natación / Movilidad)
+  if (!TIPOS[plantTipo]) plantTipo = "";
+  $("plantTipo").hidden = !todas.length;
+  $("plantTipo").querySelectorAll("button[data-tipo]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tipo === plantTipo)));
+  const ps = todas.filter(p => (!q || norm(p.nombre).includes(q) || norm(nombresItems(p.items || [])).includes(q)) && (!plantTipo || tiposPlantilla(p).has(plantTipo)));
+  contadorSec("plantillas", q || plantTipo ? ps.length + " de " + todas.length : todas.length);
   if (!todas.length) lp.innerHTML = '<p class="vacio-lista">Crea una con «+ Nueva», o monta un entrenamiento en un día de la semana (por ejemplo, Pierna) y en su menú ⋯ elige «Guardar ejercicios como plantilla».</p>';   // v405
-  else if (!ps.length) { const v = document.createElement("p"); v.className = "vacio-lista"; v.textContent = "Ninguna plantilla tiene «" + $("buscarPlantilla").value.trim() + "» en su nombre ni en sus ejercicios."; lp.appendChild(v); }
+  else if (!ps.length) { const v = document.createElement("p"); v.className = "vacio-lista"; const mod = plantTipo ? TIPOS[plantTipo].nombre.toLowerCase() : ""; v.textContent = q ? "Ninguna plantilla" + (mod ? " de " + mod : "") + " tiene «" + $("buscarPlantilla").value.trim() + "» en su nombre ni en sus ejercicios." : "Ninguna plantilla tiene ejercicios de " + mod + ". Elige «Todas» para verlas todas."; lp.appendChild(v); }   // v407: también con el filtro de modalidad
   ps.forEach(p => {
     const t = tarjeta(p.nombre, [resumenItems(p.items || []) + (esPlantillaCalentamiento(p) ? " · calentamiento" : ""), nombresItems(p.items || [])], () => { if (pulsacionLarga) { pulsacionLarga = false; return; } if (selPlant) marcarPlant(p.id); else abrirPlantillaVista(p.id); });   // v404 (MEJ-ENT-013): ficha de consulta; sus acciones (y «Más…» = el menú de siempre) van dentro
     if (selPlant) { t.classList.add("seleccionable"); t.setAttribute("aria-pressed", String(selPlant.has(p.id))); }
@@ -9126,7 +9206,13 @@ function pintarPlantillaVista() {
   });
   c.scrollTop = sc;
 }
-$("nuevaPlantilla").addEventListener("click", () => nuevaPlantilla());   // v405
+$("nuevaPlantilla").addEventListener("click", () => nuevaPlantilla());
+// v407 (MEJ-REDISENO-001 E): filtro de Plantillas por modalidad (plantTipo y tiposPlantilla, declarados arriba junto a «compacto»)
+$("plantTipo").addEventListener("click", ev => {
+  const b = ev.target.closest("button[data-tipo]");
+  if (!b) return;
+  plantTipo = b.dataset.tipo; escribir("plant-tipo-v1", plantTipo); pintarPlan();
+});   // v405
 $("dlgPlantilla").addEventListener("close", () => { plantVista = null; if ($("toast").parentNode === $("dlgPlantilla")) capaArriba().appendChild($("toast")); });   // el aviso (p. ej. «Deshacer») sigue visible al cerrar la ficha
 // Editar: un calentamiento con su editor de siempre (marca de calentamiento incluida); el resto en el mismo editor en modo «plantilla»: partes, ejercicios y valores.
 // GUARDAR cambia ESTA plantilla (la de Plantillas), y con ella las listas que la enlazan y los mesociclos que la usan (se avisa antes); los entrenos ya puestos en días no cambian.
@@ -13833,7 +13919,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v406" + (BETA ? " beta" : "");
+const VERSION_APP = "v407" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

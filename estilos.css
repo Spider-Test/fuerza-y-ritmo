@@ -3313,7 +3313,7 @@ dialog.dlg-teclado .menu-det { display: none; }
 #vistaSemana.semana-ver .dia .calent-sug,
 #vistaSemana.semana-ver .dia .bv-add,
 #vistaSemana.semana-ver .dia .bloques form { display: none !important; }
-#vistaSemana.semana-ver .dia .ej-nombre, #vistaSemana.semana-ver .dia .sv, #vistaSemana.semana-ver .dia .ej-nota { cursor: default; }
+#vistaSemana.semana-ver .dia .sv, #vistaSemana.semana-ver .dia .ej-nota { cursor: default; }   /* v406 (INC-SEM-011): el nombre del ejercicio sí se pulsa en Ver (abre su ficha) */
 
 /* v386 · MEJ-SEM-008: «✎ Editar» / «Listo» junto al nombre y la fecha del día, en la primera fila de la cabecera (sustituye la segunda fila de v385).
    El título ya no se estira: el botón va pegado a la fecha y el anillo y ⋯ se van a la derecha. «Reordenar» vuelve a su propia fila (solo se ve en Editar).

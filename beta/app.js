@@ -288,6 +288,14 @@ function leerRecuperacion(txt) {
 }
 const norm = t => (t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 const compacto = t => norm(t).replace(/\s+/g, "");   // para buscar «300m» y encontrar «Series 300 m»
+// v406 (MEJ-BUS-001): buscar ejercicios por palabras sueltas. Coincide si el nombre contiene lo escrito seguido (como antes: «300m» → «Series 300 m»)
+// o si contiene TODAS las palabras escritas, en cualquier orden («elevaciones mancuernas» → «Elevaciones laterales con mancuernas»); sin acentos ni mayúsculas
+const coincideBusqueda = (nombre, q) => {
+  const n = compacto(nombre), c = compacto(q);
+  if (n.includes(c)) return true;
+  const pal = norm(q).split(/\s+/).filter(Boolean);
+  return pal.length > 1 && pal.every(p => n.includes(p));
+};
 const nuevoId = () => crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
 // v348: Semana se muestra SIEMPRE con un solo día y una tira de días. La lista de días plegables («semana completa») sigue en el código, sin interfaz, tras este ajuste interno.
 const SEMANA_COMPLETA = false;
@@ -2124,7 +2132,7 @@ const ctxFijo = (() => {
 // En Editar todo es como en beta384. El último modo se recuerda en este dispositivo (leer/escribir ya protegen el almacenamiento; si falla, Ver).
 // Si hay una serie editándose (borrador de INC-SEM-010 o un campo de serie con el foco), no se pasa a Ver: se avisa y se conserva la edición.
 let modoEditar = leer("semana-modo-v1") === "editar";
-const BLOQUEO_VER = ".sv, .ej-nombre, .ej-nota, .borrar, .quitar, .mas-serie, .mas-nota, .cs-si, .cs-no, .bv-add, .menu-btn, .add-unico, .add-en-grupo, .add-ej, .asa, .negrita, .modo-orden";
+const BLOQUEO_VER = ".sv, .ej-nota, .borrar, .quitar, .mas-serie, .mas-nota, .cs-si, .cs-no, .bv-add, .menu-btn, .add-unico, .add-en-grupo, .add-ej, .asa, .negrita, .modo-orden";
 function edicionEnCurso() {
   if (Object.keys(borradores).length) return true;
   const a = document.activeElement;
@@ -2138,6 +2146,7 @@ function aplicarModoSemana() {
     d.ed.setAttribute("aria-readonly", String(!modoEditar));
     if (!modoEditar && document.activeElement === d.ed) d.ed.blur();
     const b = d.col.querySelector(".modo-semana");
+    d.col.querySelectorAll(".ej-nombre[data-lbl-ver]").forEach(n => n.setAttribute("aria-label", modoEditar ? n.dataset.lblEditar : n.dataset.lblVer));   // v406 (INC-SEM-011)
     if (b) {
       if (modoEditar) b.textContent = "Listo"; else b.innerHTML = '<span aria-hidden="true">✎</span><span class="ms-txt"> Editar</span>';   // v386: en pantallas estrechas solo el lápiz (el nombre accesible lo da aria-label)
       b.setAttribute("aria-pressed", String(modoEditar));
@@ -2154,6 +2163,7 @@ function cambiarModoSemana() {
   aplicarModoSemana();
   setEstado(modoEditar ? "Modo Editar: ya puedes cambiar el plan" : "Modo Ver");
 }
+// v406 (INC-SEM-011): el nombre de un ejercicio (.ej-nombre) ya no está en BLOQUEO_VER: en Ver abre la ficha de consulta y su «▶ vídeo» (que va dentro) abre el vídeo
 // Red de seguridad del modo Ver: aunque un control de planificar quedara a la vista (o se pulse por programa, p. ej. el círculo de una serie que pide datos), no hace nada
 document.addEventListener("click", e => {
   if (modoEditar) return;
@@ -4771,9 +4781,12 @@ function bloque(dia, id, series, grupo, parte, copia) {
   }
   const dolor = molestiasDe(id);
   if (dolor.length) { const m = document.createElement("span"); m.className = "molestia-tag"; m.textContent = "⚠ " + dolor.map(x => x.zona).join(", "); m.title = dolor.map(x => x.zona + (x.descripcion ? ": " + x.descripcion : "")).join(" · "); nom.appendChild(m); }
-  nom.setAttribute("aria-label", series.length ? "Editar " + (ej.nombre || "ejercicio") + ": valores, número de series o ejercicio" : "Ver " + (ej.nombre || "ejercicio") + ": vídeo, récords e historial");
+  nom.dataset.lblVer = "Ver " + (ej.nombre || "ejercicio") + ": vídeo, récords e historial";   // v406 (INC-SEM-011): en modo Ver el nombre abre la ficha
+  nom.dataset.lblEditar = series.length ? "Editar " + (ej.nombre || "ejercicio") + ": valores, número de series o ejercicio" : nom.dataset.lblVer;
+  nom.setAttribute("aria-label", modoEditar ? nom.dataset.lblEditar : nom.dataset.lblVer);
   // Con series: abre la edición; Guardar/Cancelar la terminan. Sin series, abre su ficha.
-  nom.addEventListener("click", () => !series.length ? abrirDetalle(id, contextoCarga(dia.id, grupo, series)) : formEl.hidden ? abrirGrupo() : setEstado("Guarda o cancela la edición para terminar"));
+  // v406 (INC-SEM-011): en modo Ver abre siempre la ficha de consulta (como desde Ejercicios, sin tocar las series del día)
+  nom.addEventListener("click", () => !modoEditar ? abrirDetalle(id) : !series.length ? abrirDetalle(id, contextoCarga(dia.id, grupo, series)) : formEl.hidden ? abrirGrupo() : setEstado("Guarda o cancela la edición para terminar"));
   const notaB = notaDe(series) || (!series.length ? esperaNota[dia.id + "|" + idK] || "" : "");
   const pedirNotaB = () => editarNota(dia, series, "Descripción de " + (ej.nombre || "el ejercicio"), id);
   if (notaB) b.querySelector(".bloque-cab").after(lineaNota(notaB, pedirNotaB));
@@ -6600,7 +6613,7 @@ function pintarSelector() {
   const q = $("buscarEj").value.trim(), lista = $("listaEj");
   lista.textContent = "";
   const uso = usoEjercicios();
-  const ejs = uso.lista.filter(e => compacto(e.nombre).includes(compacto(q)) && (!tipoSel || tipoDe(e.id) === tipoSel) && coincideClasif(e, filtroSel));
+  const ejs = uso.lista.filter(e => coincideBusqueda(e.nombre, q) && (!tipoSel || tipoDe(e.id) === tipoSel) && coincideClasif(e, filtroSel));   // v406 (MEJ-BUS-001)
   // «300», «300m» o «series 300 m» propone directamente «Series 300 m» de carrera
   const md = q.match(/^(?:series\s*(?:de\s*)?)?(\d+(?:[.,]\d+)?)\s*(m|km|metros)?$/i);
   const sugerencia = md ? "Series " + md[1] + " " + (md[2] && md[2].toLowerCase() === "km" ? "km" : "m") : "";
@@ -6646,7 +6659,7 @@ function pintarSelector() {
     lista.appendChild(b);
   });
   const tengo = new Set(vivos("ejercicios").map(e => compacto(e.nombre)));
-  const sug = SUGERIDOS.filter(([n, tipo]) => !tengo.has(compacto(n)) && compacto(n).includes(compacto(q)) && (!tipoSel || tipo === tipoSel) && !(clasifOk() && (filtroSel.region || filtroSel.tecnica)));   // v263: con filtro de clasificación, sin sugerencias (no tienen clasificación)
+  const sug = SUGERIDOS.filter(([n, tipo]) => !tengo.has(compacto(n)) && coincideBusqueda(n, q) && (!tipoSel || tipo === tipoSel) && !(clasifOk() && (filtroSel.region || filtroSel.tecnica)));   // v263: con filtro de clasificación, sin sugerencias (no tienen clasificación)
   if (puedeCrearEjercicios() && sug.length) {
     const h = document.createElement("p");
     h.className = "sug-tit";
@@ -6799,7 +6812,7 @@ function pintarCatalogo() {
   { const ok = clasifOk(); $("filtroClasif").hidden = !ok; if (ok && !$("filtroClasif").children.length) pintarFiltroClasif($("filtroClasif"), filtroCat, "filtro-clasif-cat-v1", () => pintarCatalogo()); }   // v263
   const cont = $("catalogo"), q = $("filtroEj").value.trim();
   cont.textContent = "";
-  const ejs = ejerciciosOrdenados().filter(e => compacto(e.nombre).includes(compacto(q)) && coincideClasif(e, filtroCat));
+  const ejs = ejerciciosOrdenados().filter(e => coincideBusqueda(e.nombre, q) && coincideClasif(e, filtroCat));   // v406 (MEJ-BUS-001)
   if (!ejs.length) {
     const p = document.createElement("p");
     p.className = "vacio-lista";
@@ -13820,7 +13833,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v405" + (BETA ? " beta" : "");
+const VERSION_APP = "v406" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

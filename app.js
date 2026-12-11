@@ -2678,7 +2678,7 @@ function abrirEditarEntradaLista(listaId, i) {   // v381: enlazada o propia; se 
 function pintarCalentamientoDlg() {
   const p = ce.entrada || (ce.plantilla && ce.plantilla.nueva) ? { id: ce.id, nombre: ce.nombre } : db.plantillas[ce.id], cuerpo = $("calCuerpo");   // v405: la plantilla nueva aún no existe   // v381: en una entrada el nombre va en ce (puede ser propia)
   const modoP = !!ce.plantilla, modoE = !!ce.entrada || modoP;   // v377 (MEJ-LISTAS-007); v404: «plantilla» (MEJ-ENT-013) se edita como una entrada (partes, sin marca de calentamiento)
-  $("calTit").textContent = modoP ? (ce.plantilla.nueva ? "Nueva plantilla: " : "Editar plantilla: ") + p.nombre : modoE ? "Editar entreno: " + p.nombre : p.nombre;
+  $("calTit").textContent = modoP ? (ce.plantilla.ajuste ? "Semana " + (ce.plantilla.ajuste.w + 1) + " · " : ce.plantilla.nueva ? "Nueva plantilla: " : "Editar plantilla: ") + p.nombre : modoE ? "Editar entreno: " + p.nombre : p.nombre;
   cuerpo.textContent = "";
   const el = (tag, cls, txt) => { const x = document.createElement(tag); if (cls) x.className = cls; if (txt !== undefined) x.textContent = txt; return x; };
   const boton = (txt, cls, fn, aria) => { const b = el("button", cls, txt); b.type = "button"; if (aria) b.setAttribute("aria-label", aria); b.addEventListener("click", fn); return b; };
@@ -2697,7 +2697,8 @@ function pintarCalentamientoDlg() {
     avisoDeshacer("Calentamiento «" + p.nombre + "» eliminado (las copias en tus entrenos siguen)", [["plantillas", antes]]);
   }));
   if (!modoE) cuerpo.appendChild(fila0);
-  if (modoP && ce.plantilla.nueva) cuerpo.appendChild(el("p", "eb-nota", "Añade ejercicios con «+ Añadir ejercicio», escribe sus series y pulsa «Guardar cambios». Hasta entonces no se guarda nada. Para separar partes (por ejemplo «Calentamiento» y «Trabajo»), escribe su nombre en «Parte»."));   // v405
+  if (modoP && ce.plantilla.ajuste) cuerpo.appendChild(el("p", "eb-nota", "Solo para la semana " + (ce.plantilla.ajuste.w + 1) + " de este mesociclo: la plantilla «" + p.nombre + "» y las demás semanas no cambian. Estos valores van tal cual al calendario, sin progresión ni descarga. Se conservan al pulsar «Guardar» en el mesociclo. En las superseries puedes cambiar las rondas y los valores."));   // v408 (MEJ-REDISENO-001 D)
+  else if (modoP && ce.plantilla.nueva) cuerpo.appendChild(el("p", "eb-nota", "Añade ejercicios con «+ Añadir ejercicio», escribe sus series y pulsa «Guardar cambios». Hasta entonces no se guarda nada. Para separar partes (por ejemplo «Calentamiento» y «Trabajo»), escribe su nombre en «Parte»."));   // v405
   else if (modoP) { const u = usosPlantillas([ce.id]), donde = [].concat(u.listas.map(x => "la lista " + x), u.mesos.map(x => "el mesociclo «" + x + "»"));
     cuerpo.appendChild(el("p", "eb-nota", "Edita partes, ejercicios y valores y pulsa «Guardar cambios». Cambia esta plantilla" + (donde.length ? " y, con ella, " + donde.join(", ") : "") + ". Los entrenos que ya pusiste en días no cambian. En las superseries puedes cambiar las rondas y los valores; sus ejercicios se cambian en la copia del día.")); }
   else cuerpo.appendChild(el("p", "eb-nota", modoE ? "Edita partes, ejercicios y valores y pulsa «Guardar cambios». Se guarda solo en esta entrada de la lista (no crea ninguna plantilla): tus plantillas, las demás entradas y las demás listas no cambian. En las superseries puedes cambiar las rondas y los valores; sus ejercicios se cambian en la copia del día."
@@ -9168,10 +9169,10 @@ $("dlgPlantilla").addEventListener("close", () => { plantVista = null; if ($("to
 // GUARDAR cambia ESTA plantilla (la de Plantillas), y con ella las listas que la enlazan y los mesociclos que la usan (se avisa antes); los entrenos ya puestos en días no cambian.
 // Cancelar no cambia nada; si la plantilla cambia mientras se edita (otro dispositivo), no se guarda. Deshacer la devuelve como estaba.
 // v405 (MEJ-REDISENO-001 B): plantilla nueva desde cero. Pide el nombre y abre el editor vacío; NO se crea nada hasta «Guardar cambios» (Cancelar no deja rastro).
-async function nuevaPlantilla() {
+async function nuevaPlantilla(alCrear) {   // v408 (MEJ-REDISENO-001 D): alCrear(id) = qué hacer al crearla (p. ej. ponerla en un día del mesociclo); sin él se abre su ficha
   const pedido = await pedirNombre("Nueva plantilla", "", "Ponle un nombre. Después añade ejercicios y series y pulsa «Guardar cambios». Si el nombre ya existe, se guardará con «(1)», «(2)»…");
   if (!pedido) return;
-  ce = { id: nuevoId(), nombre: nombreLibreEn(pedido, vivos("plantillas").map(x => x.nombre)), items: [], plantilla: { original: "[]", nueva: true } };
+  ce = { id: nuevoId(), nombre: nombreLibreEn(pedido, vivos("plantillas").map(x => x.nombre)), items: [], plantilla: { original: "[]", nueva: true, alCrear: typeof alCrear === "function" ? alCrear : null } };
   pintarCalentamientoDlg();
   $("dlgCalent").showModal();
 }
@@ -9183,6 +9184,7 @@ function editarPlantilla(id) {
   $("dlgCalent").showModal();
 }
 function guardarPlantillaEditada() {
+  if (ce.plantilla.ajuste) { guardarAjusteMeso(); return; }   // v408 (MEJ-REDISENO-001 D)
   if (ce.plantilla.nueva) { guardarPlantillaNueva(); return; }   // v405
   const err = leerCalentamientoCampos(), msg = document.querySelector("#calCuerpo .eb-err"), p = db.plantillas[ce.id];
   if (!p || p.borrado || JSON.stringify(p.items || []) !== ce.plantilla.original) { msg.textContent = "La plantilla ha cambiado mientras editabas (por ejemplo, en otro dispositivo). No se ha guardado nada; ciérralo y vuelve a abrir «Editar ejercicios y series…»."; return; }
@@ -9203,10 +9205,11 @@ function guardarPlantillaNueva() {   // v405
   if (err || falta) { msg.textContent = err || falta; return; }
   const nombre = nombreLibreEn(ce.nombre, vivos("plantillas").map(x => x.nombre));   // por si mientras tanto llegó otra con ese nombre
   const nueva = { id: ce.id, nombre, items: copiaJson(ce.items), borrado: false };
+  const alCrear = ce.plantilla.alCrear;   // v408: se lee antes de cerrar (al cerrar, ce pasa a null)
   cambiar("plantillas", nueva);
   $("dlgCalent").close(); pintarPlan();
   avisoDeshacer("Plantilla «" + nombre + "» creada", [["plantillas", { ...nueva, borrado: true }]]);
-  abrirPlantillaVista(nueva.id);
+  if (alCrear) alCrear(nueva.id); else abrirPlantillaVista(nueva.id);   // v408: desde el mesociclo, se pone en su día en vez de abrir la ficha
 }
 // Duplicar: plantilla nueva e independiente con el mismo contenido y el primer nombre libre («Torso (1)», como el resto de la app). Deshacer la retira.
 function duplicarPlantilla(id) {
@@ -9296,8 +9299,16 @@ function pintarDiasMeso() {
       const mas = fila.querySelector(".md-mas"); mas.setAttribute("aria-label", "Añadir plantilla al " + n);
       mas.addEventListener("click", () => {
         const ps = [...disponibles, ...vivos("plantillas").sort((a,b) => a.nombre.localeCompare(b.nombre, "es"))];
-        if (!ps.length) { $("mesoAviso").textContent = "Primero crea alguna plantilla desde un día de la semana (menú ⋯ → Guardar ejercicios como plantilla)."; return; }
         const lista = document.createElement("div"); lista.className = "md-lista";
+        // v408 (MEJ-REDISENO-001 D): crear aquí mismo una plantilla nueva (editor de «+ Nueva») y ponerla en este día
+        const nuevaB = document.createElement("button"); nuevaB.type = "button"; nuevaB.className = "chip chip-op chip-nueva"; nuevaB.textContent = "+ Nueva plantilla…";
+        const me = mesoEdit;
+        nuevaB.addEventListener("click", () => nuevaPlantilla(id => {
+          if (mesoEdit !== me || !$("dlgMeso").open) return;
+          (dias[i] = dias[i] || []).push(id); pintarDiasMeso();
+          $("mesoAviso").textContent = "«" + ((db.plantillas[id] || {}).nombre || "Plantilla") + "» creada y puesta el " + n.toLowerCase() + ". Pulsa «Guardar» para conservar el mesociclo.";
+        }));
+        lista.appendChild(nuevaB);
         ps.forEach(p => {
           const o = document.createElement("button"); o.type = "button"; o.className = "chip chip-op"; o.textContent = p.nombre;
           o.disabled = (dias[i] || []).includes(p.id);
@@ -9313,7 +9324,76 @@ function pintarDiasMeso() {
         s.textContent = n + " · " + p.nombre; d.append(s, listaItems(p.items)); cont.appendChild(d);
       });
     });
+    if (!clave && !mesoImportacion) {   // v408 (MEJ-REDISENO-001 D): ajustar una semana concreta (se guarda dentro del mesociclo)
+      const pids = [...new Set(NOMBRES.flatMap((_, i) => dias[i] || []))].filter(pid => db.plantillas[pid] && !db.plantillas[pid].borrado);
+      if (pids.length) {
+        const h = document.createElement("h4"); h.className = "md-aj-tit"; h.textContent = "Ajustar una semana concreta"; cont.appendChild(h);
+        cont.appendChild(nota("Para que una semana lleve otros ejercicios o valores. Solo cambia esa semana de este mesociclo (la plantilla no cambia) y sus valores van tal cual al calendario, sin progresión ni descarga."));
+        pids.forEach(pid => {
+          const p = db.plantillas[pid], ws = semanasAjustadas(mesoEdit, pid);
+          const fila = document.createElement("div"); fila.className = "md-aj";
+          const t = document.createElement("span"); t.className = "md-aj-n"; t.textContent = p.nombre + (ws.length ? " · ajustada: " + ws.map(w => "semana " + (w + 1)).join(", ") : "");
+          const b = document.createElement("button"); b.type = "button"; b.className = "nav-btn"; b.textContent = "Ajustar una semana…"; b.setAttribute("aria-label", "Ajustar una semana de " + p.nombre);
+          b.addEventListener("click", () => elegirSemanaAjuste(pid));
+          fila.append(t, b); cont.appendChild(fila);
+        });
+      }
+    }
   });
+}
+// ---------- v408 (MEJ-REDISENO-001 D): ajustar una semana concreta de un mesociclo ----------
+// Se guarda DENTRO del mesociclo, en dias.aj["<plantilla>|<semana desde 0>"] = items (columna jsonb que ya existe: sin Supabase nuevo). La plantilla no cambia.
+// Decisión del usuario: los valores de una semana ajustada van TAL CUAL al calendario (sin progresión ni descarga); las demás semanas, como siempre.
+// Las versiones anteriores ignoran «aj» (solo leen las claves 0-6 y s1…); compartir el mesociclo o añadirlo a una lista no lleva los ajustes.
+const ajustesMeso = m => ((m && m.dias) || {}).aj || {};
+const semanasAjustadas = (m, pid) => Object.keys(ajustesMeso(m)).filter(k => k.startsWith(pid + "|")).map(k => +k.slice(pid.length + 1)).sort((a, b) => a - b);
+function mesoDelFormulario() {   // semanas, progresión y descarga tal como están escritas ahora en el editor (sin validar)
+  const semanas = Math.max(1, Math.min(26, parseInt($("mesoSemanas").value, 10) || n0(mesoEdit && mesoEdit.semanas) || 1));
+  const progresion = parseFloat(($("mesoProg").value || "0").replace(",", ".")) || 0;
+  const cada = parseInt($("mesoDescCada").value, 10) || 0, pct = parseFloat(($("mesoDescPct").value || "30").replace(",", ".")) || 30;
+  const descarga = $("mesoDescUltima").checked || cada >= 2 ? { ultima: $("mesoDescUltima").checked, cada, pct, modo: $("mesoDescModo").value } : {};
+  return { semanas, progresion, descarga };
+}
+function itemsSemanaMeso(m, w, p) {   // lo que esa semana pondría en el calendario SIN ajuste: con su descarga o con +w×progresión en los kg (como pegarItems)
+  if (esDescarga(m, w)) return descargarItems(p.items || [], m.descarga, w * n0(m.progresion));
+  const kg = w * n0(m.progresion), sumar = v => n0(v.peso) > 0 ? { ...v, peso: Math.max(0, n0(v.peso) + kg) } : v;
+  return (p.items || []).map(it => it.bloque ? { ...it, tramos: (it.tramos || []).map(t => ({ ...t, series: (t.series || []).map(sumar) })) } : { ...it, series: (it.series || []).map(sumar) });
+}
+function elegirSemanaAjuste(pid) {
+  const p = db.plantillas[pid]; if (!p || p.borrado || !mesoEdit) return;
+  const f = mesoDelFormulario(), aj = ajustesMeso(mesoEdit), fi = $("mesoInicio").value, ini = fechaSerieValida(fi) ? lunesDe(deIso(fi)) : null;
+  const ops = [];
+  for (let w = 0; w < f.semanas; w++) {
+    const k = pid + "|" + w, desde = ini ? " (" + fechaCorta(iso(sumarDias(ini, w * 7))) + ")" : "";
+    ops.push({ texto: "Semana " + (w + 1) + desde + (aj[k] ? " · ajustada" : esDescarga(f, w) ? " · descarga" : ""), accion: () => !aj[k] ? abrirAjusteMeso(pid, w) : abrirMenu("Semana " + (w + 1) + " de «" + p.nombre + "»", "Esta semana ya tiene valores propios.", [
+      { texto: "Editar el ajuste…", accion: () => abrirAjusteMeso(pid, w) },
+      { texto: "Quitar el ajuste (vuelve a la plantilla)", accion: () => {
+        if (!mesoEdit || !mesoEdit.dias.aj) return;
+        delete mesoEdit.dias.aj[k]; if (!Object.keys(mesoEdit.dias.aj).length) delete mesoEdit.dias.aj;
+        pintarDiasMeso(); $("mesoAviso").textContent = "Ajuste de la semana " + (w + 1) + " de «" + p.nombre + "» quitado. Pulsa «Guardar» para conservarlo.";
+      } }
+    ]) });
+  }
+  abrirMenu("Ajustar «" + p.nombre + "»", "¿Qué semana? Se parte de lo que esa semana pondría ahora en el calendario (con su progresión o su descarga).", ops);
+}
+function abrirAjusteMeso(pid, w) {
+  const p = db.plantillas[pid]; if (!p || p.borrado || !mesoEdit) return;
+  const aj = ajustesMeso(mesoEdit)[pid + "|" + w];
+  ce = { id: pid, nombre: p.nombre, items: copiaJson(aj || itemsSemanaMeso({ ...mesoEdit, ...mesoDelFormulario() }, w, p)), plantilla: { original: JSON.stringify(p.items || []), ajuste: { w, meso: mesoEdit } } };
+  pintarCalentamientoDlg();
+  $("dlgCalent").showModal();
+}
+function guardarAjusteMeso() {
+  const err = leerCalentamientoCampos(), msg = document.querySelector("#calCuerpo .eb-err"), { w, meso } = ce.plantilla.ajuste;
+  if (meso !== mesoEdit || !$("dlgMeso").open) { msg.textContent = "El mesociclo se ha cerrado mientras editabas. No se ha guardado nada."; return; }
+  let falta = "";
+  ce.items.filter(it => !it.bloque).forEach(it => it.series.forEach((v, j) => { if (!falta && !(n0(v.reps) > 0 || v.max_reps || v.max_tiempo || v.bilbo || n0(v.tiempo) > 0 || n0(v.distancia) > 0)) falta = nombreEj(it.ejercicio_id) + " serie " + (j + 1) + ": pon repeticiones, tiempo o distancia"; }));
+  if (!ce.items.length) falta = "La semana no puede quedar vacía. Si no quieres esta plantilla, quítala del día";
+  if (err || falta) { msg.textContent = err || falta; return; }
+  const k = ce.id + "|" + w, nombre = ce.nombre;
+  (mesoEdit.dias.aj = mesoEdit.dias.aj || {})[k] = copiaJson(ce.items);
+  $("dlgCalent").close(); pintarDiasMeso();
+  $("mesoAviso").textContent = "Semana " + (w + 1) + " de «" + nombre + "» ajustada. Pulsa «Guardar» (o «Guardar y rellenar calendario») para conservarlo.";
 }
 function leerMeso() {
   const nombre = $("mesoNombre").value.trim(), inicio = $("mesoInicio").value, semanas = parseInt($("mesoSemanas").value, 10);
@@ -9337,6 +9417,11 @@ function leerMeso() {
   }
   const m = { ...mesoEdit, nombre, inicio: iso(lunesDe(deIso(inicio))), semanas, progresion, descarga, notas: $("mesoNotas").value };
   delete m.nuevo;
+  if (m.dias && m.dias.aj) {   // v408 (MEJ-REDISENO-001 D): se quedan solo los ajustes de plantillas que siguen en algún día y de semanas dentro del plan
+    const asignadas = new Set(Object.keys(m.dias).filter(k => /^\d$/.test(k)).flatMap(k => m.dias[k] || []));
+    const aj = Object.fromEntries(Object.entries(m.dias.aj).filter(([k]) => { const c = k.lastIndexOf("|"); return asignadas.has(k.slice(0, c)) && +k.slice(c + 1) < semanas; }));
+    m.dias = { ...m.dias }; if (Object.keys(aj).length) m.dias.aj = aj; else delete m.dias.aj;
+  }
   return m;
 }
 function quitarMesoDelCalendario(mesoId) {
@@ -10025,11 +10110,12 @@ function aplicarMeso(m, rehacer) {
     });
   });
   tareas.sort((a, b) => a.w - b.w || a.d - b.d || a.pos - b.pos).forEach(({ w, d, p }) => {
-    const items = esDescarga(m, w) ? descargarItems(p.items || [], m.descarga, w * n0(m.progresion)) : p.items || [];
+    const aj = ajustesMeso(m)[p.id + "|" + w];   // v408 (MEJ-REDISENO-001 D): semana ajustada: sus valores tal cual, sin progresión ni descarga
+    const items = aj ? aj : esDescarga(m, w) ? descargarItems(p.items || [], m.descarga, w * n0(m.progresion)) : p.items || [];
     // Cada sesión nueva empieza después de todo lo existente: no empatar posiciones aunque Date.now() coincida.
     const fecha = iso(sumarDias(lunes, w * 7 + d));
     const inicio = Math.max(Date.now(), seriesDelDia(fecha).reduce((max, s) => Math.max(max, n0(s.orden)), 0) + 1);
-    pegarItems(fecha, items, p.nombre, m.id, esDescarga(m, w) ? 0 : w * n0(m.progresion), inicio);
+    pegarItems(fecha, items, p.nombre, m.id, aj || esDescarga(m, w) ? 0 : w * n0(m.progresion), inicio);
     total += contarSeries(items);
   });
   return total;
@@ -13866,7 +13952,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v347" + (BETA ? " beta" : "");
+const VERSION_APP = "v348" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

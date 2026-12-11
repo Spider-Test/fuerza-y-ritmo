@@ -3533,3 +3533,10 @@ button.pl-ej-nombre { text-decoration: underline; text-decoration-color: var(--l
 .cal-rondas-n { min-width: 2ch; text-align: center; font-size: 17px; }
 .cal-tramo { border-top: 1px solid var(--line); padding-top: 8px; margin-top: 8px; }
 .cal-tramo-n { margin: 0 0 4px; font-weight: 700; color: var(--fg); overflow-wrap: anywhere; }
+
+/* v408 (MEJ-REDISENO-001 D): editor de mesociclo: «+ Nueva plantilla…» en el + de cada día y «Ajustar una semana concreta» (áreas de 44 px) */
+.md-lista .chip-nueva { font-weight: 700; }
+.md-aj-tit { margin: 16px 0 4px; }
+.md-aj { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.md-aj-n { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
+.md-aj .nav-btn { min-height: 44px; }

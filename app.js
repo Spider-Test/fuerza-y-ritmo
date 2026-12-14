@@ -4257,12 +4257,18 @@ function pintarDiaSinAncla(dia) {
     }
     const filasGrupo = delDia.filter(s => (s.grupo || "") === g.nombre);
     const iniciar = document.createElement("button");
-    iniciar.type = "button"; iniciar.className = "grupo-iniciar";
+    // v411 (FASE_08 E1, CA-08): con UN solo entreno, el botón de empezar va también aquí, bajo su cabecera, con el aspecto y el texto
+    // del botón del día. Mientras el entreno está desplegado, el del final del día se oculta (CSS .empezar-arriba); plegado, se ve el de abajo,
+    // que entonces queda justo bajo la cabecera. Misma función: con un solo entreno, empezarEntreno(dia) y empezarEntreno(dia, g.nombre) abren lo mismo
+    const unico = !varios;
+    iniciar.type = "button"; iniciar.className = "grupo-iniciar" + (unico ? " primario empezar-arriba" : "");
     const completado = filasGrupo.length > 0 && filasGrupo.every(hecha);
+    const hechasG = filasGrupo.filter(hecha).length;
     iniciar.textContent = !filasGrupo.length ? "Añade series para empezar este entreno" : completado ?
-      "✓ Completado · Ver entreno" : (filasGrupo.some(hecha) ? "▶ Seguir" : "▶ Empezar") + " este entreno";
+      "✓ Completado · Ver entreno" : unico ? (hechasG ? "▶ Seguir entreno (" + hechasG + "/" + filasGrupo.length + ")" : "▶ Empezar entreno")
+      : (filasGrupo.some(hecha) ? "▶ Seguir" : "▶ Empezar") + " este entreno";
     iniciar.disabled = !filasGrupo.length;
-    iniciar.setAttribute("aria-label", (completado ? "Ver entreno completado: " : "Iniciar solo ") + (g.nombre || "Entreno 1"));
+    iniciar.setAttribute("aria-label", unico ? (completado ? "Ver entreno completado" : iniciar.textContent.replace("▶ ", "")) : (completado ? "Ver entreno completado: " : "Iniciar solo ") + (g.nombre || "Entreno 1"));
     iniciar.addEventListener("click", () => empezarEntreno(dia, g.nombre));
     // v252: con un solo entreno en el día, el botón inferior del día («Empezar/Seguir entreno (x/y)») ya inicia este mismo entreno:
     // la franja de arriba sobra. Se mantiene si hay varios entrenos (para elegir uno) o si aún no tiene series (aviso, sin botón inferior)
@@ -4273,7 +4279,7 @@ function pintarDiaSinAncla(dia) {
       nota.className = "grupo-aviso-vacio";
       nota.textContent = "Añade series para empezar este entreno";
       caja.appendChild(nota);
-    } else if (varios) caja.appendChild(iniciar);
+    } else caja.appendChild(iniciar);   // v411 (E1): también con un solo entreno (antes solo «if (varios)», v252)
     // Partes opcionales del entreno (Calentamiento, Parte principal…): si no hay ninguna, todo va seguido como siempre
     const seriesItem = id => id.startsWith("b:") ? delDia.filter(s => s.bloque_id === id.slice(2)) : delDia.filter(s => claveSerie(s) === id && (s.grupo || "") === g.nombre);
     const parteDe = id => { if (id.startsWith("v:")) return (bloquesVacios[dia.id + "|" + id.slice(2)] || {}).p || ""; const ss = seriesItem(id); return ss.length ? ss[0].seccion || "" : esperaParte[dia.id + "|" + id] || ""; };
@@ -10290,8 +10296,45 @@ $("calHoy").addEventListener("click", () => irAFecha(iso(new Date())));
 let subVistaOrganizar = leer("organizar-vista-v1") || "listas";
 const VISTAS = { semana: "vistaSemana", ejercicios: "vistaEjercicios", listas: "vistaListas", plan: "vistaPlan", marcas: "vistaMarcas" };
 const TABS = { semana: "tabSemana", ejercicios: "tabEjercicios", listas: "tabListas", plan: "tabPlan", marcas: "tabMarcas" };
+// v411 (FASE_08 P1, CA-39…43): si vuelves a una pestaña tras más de 5 minutos sin verla (por cambiar de pestaña o por dejar la app en
+// segundo plano), lo plegable de esa pestaña vuelve a su estado inicial: plegado. Un solo reloj por pestaña, en memoria (nada en Supabase
+// ni en el almacenamiento). Se mantienen las excepciones decididas por el usuario: Plantillas (abierta y recordada), el Resumen semanal y
+// las carreras plegadas. No se pliega nada con una ventana abierta, en el modo entreno, escribiendo, reordenando o seleccionando.
+// Plegar solo cambia la vista: no borra datos ni descarta cambios.
+const PLEGAR_TRAS_MS = 5 * 60e3;
+let pestanaActiva = null;
+const salidaPestana = {};   // pestaña -> hora en que dejó de verse
+function plegadoEnPausa() {
+  const a = document.activeElement;
+  return !!(document.querySelector("dialog[open]") || ent || zonaReordenar || selPlant || selMeso || document.body.classList.contains("seleccionando") ||
+    (a && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))));
+}
+function plegarPestana(cual) {
+  if (cual === "semana") { gruposPlegados = {}; desplegados = {}; }
+  else if (cual === "ejercicios") catAbiertas = {};
+  else if (cual === "marcas") marcasAbiertas = {};
+  else if (cual === "listas" || cual === "plan") {
+    // «Entrenos» (Listas, Plantillas y mesociclos, Métodos) y «Ajustes» comparten las secciones de #vistaPlan: se pliegan todas salvo Plantillas
+    listasAbiertas = {}; seccionesPlan = { plantillas: seccionesPlan.plantillas };
+    document.querySelectorAll("#vistaPlan > .plan-sec[data-sec]").forEach(sec => { if (sec.querySelector(".sec-cuerpo")) ponerSeccion(sec, !!seccionesPlan[sec.dataset.sec]); });
+  }
+  const zonas = cual === "listas" || cual === "plan" ? ["vistaListas", "vistaPlan", "vistaMetodos"] : [VISTAS[cual]];
+  zonas.forEach(z => { const v = $(z); if (v) v.querySelectorAll("details[open]:not(#resumenSem)").forEach(d => { d.open = false; }); });   // p. ej. «Molestias y lesiones»
+}
+// alCambiar: llegas a esa pestaña desde otra (no estaba a la vista, así que nada suyo está en uso); al volver del segundo plano sí se respetan las pausas
+function volverAPestana(cual, desde, alCambiar) {
+  if (!cual || !desde || Date.now() - desde <= PLEGAR_TRAS_MS || (!alCambiar && plegadoEnPausa())) return false;
+  plegarPestana(cual);
+  return true;
+}
 function verPestana(cual) {
   if (!VISTAS[cual]) cual = "semana";
+  if (pestanaActiva !== cual) {   // v411 (P1)
+    if (pestanaActiva) salidaPestana[pestanaActiva] = Date.now();
+    volverAPestana(cual, salidaPestana[cual], true);
+    delete salidaPestana[cual];
+  }
+  pestanaActiva = cual;
   if (zonaReordenar && ![...document.querySelectorAll("[data-zona-orden]")].some(z => z.dataset.zonaOrden === zonaReordenar && z.closest("#" + VISTAS[cual]))) terminarModoOrden();
   if (cual !== "plan" && selPlant) { selPlant = null; $("selPlantAcciones").hidden = true; document.body.classList.remove("seleccionando"); }
   if (cual !== "plan" && selMeso) { selMeso = null; $("selMesoAcciones").hidden = true; document.body.classList.remove("seleccionando"); }
@@ -10329,6 +10372,7 @@ function pintarTodo() {
 let segundoPlanoDesde = 0;
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) { segundoPlanoDesde = Date.now(); return; }
+  if (volverAPestana(pestanaActiva, segundoPlanoDesde) && pestanaActiva !== "semana") pintarTodo();   // v411 (P1): Semana se repinta justo debajo
   const instalada = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
   if (instalada && sesion && !$("app").hidden && segundoPlanoDesde && Date.now() - segundoPlanoDesde > 1200) reproducirApertura();
   segundoPlanoDesde = 0;
@@ -13981,7 +14025,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v350" + (BETA ? " beta" : "");
+const VERSION_APP = "v351" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

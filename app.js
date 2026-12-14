@@ -1256,11 +1256,11 @@ function mezclar(tabla, f) {
   return true;
 }
 // ---- Extra de cada día: construirlo desde lo guardado en el dispositivo y aplicarlo cuando llega del servidor ----
-const PROPIEDADES_EXTRA = new Set(["e", "s", "g", "p", "pa", "n", "l", "a", "bv", "og", "op", "pp"]);   // v349: «rs» (resumen manual de v348) ya no se usa: queda como propiedad desconocida y se conserva (v249)
+const PROPIEDADES_EXTRA = new Set(["e", "s", "g", "p", "pa", "n", "l", "a", "bv", "og", "op", "pp", "pu"]);   // v349: «rs» (resumen manual de v348) ya no se usa: queda como propiedad desconocida y se conserva (v249)
 function extraDe(f) {
   const pre = f + "|";
   const sub = o => { const r = {}; Object.keys(o || {}).filter(k => k.startsWith(pre)).sort().forEach(k => { r[k.slice(pre.length)] = o[k]; }); return r; };
-  const e = { e: enEspera[f] || [], s: sesionesVacias[f] || [], g: sub(esperaGrupo), p: sub(partesVacias), pa: sub(esperaParte), n: sub(esperaNota), l: sub(esperaLetra), a: sub(esperaAntes), bv: sub(bloquesVacios), og: ordenGrupos[f] || [], op: sub(ordenPartes), pp: sub(posPartes) };
+  const e = { e: enEspera[f] || [], s: sesionesVacias[f] || [], g: sub(esperaGrupo), p: sub(partesVacias), pa: sub(esperaParte), n: sub(esperaNota), l: sub(esperaLetra), a: sub(esperaAntes), bv: sub(bloquesVacios), og: ordenGrupos[f] || [], op: sub(ordenPartes), pp: sub(posPartes), pu: sub(usoPlant) };
   Object.keys(e).forEach(k => { if (Array.isArray(e[k]) ? !e[k].length : !Object.keys(e[k]).length) delete e[k]; });
   // v249: lo que esta versión no conoce (p. ej. propiedades de una versión posterior) se conserva tal cual al volver a serializar el día;
   // las propiedades CONOCIDAS se reconstruyen siempre desde el estado local, así que borrarlas a propósito sigue funcionando
@@ -1279,6 +1279,7 @@ function aplicarExtra(f, e) {
   if ((e.og || []).length) ordenGrupos[f] = e.og.slice(); else delete ordenGrupos[f];
   poner(ordenPartes, e.op);
   poner(posPartes, e.pp);   // v250
+  poner(usoPlant, e.pu); escribir("uso-plant-v1", usoPlant);   // v409 (FASE_05 6.1)
   guardarVacios();
   escribir("bloques-v1", enEspera); guardarSesiones(); escribir("espera-nota-v1", esperaNota); escribir("espera-letra-v1", esperaLetra); escribir("espera-antes-v1", esperaAntes);
   aplicandoExtra = false;
@@ -1286,7 +1287,7 @@ function aplicarExtra(f, e) {
 // Tras cambiar algo local, se compara cada día con lo guardado y se marca para subir lo que cambie
 function marcarExtra() {
   if (aplicandoExtra) return;
-  try { esperaAntes; esperaNota; esperaLetra; } catch { return; }   // aún cargando la app
+  try { esperaAntes; esperaNota; esperaLetra; usoPlant; } catch { return; }   // aún cargando la app
   clearTimeout(timerExtra);
   timerExtra = setTimeout(volcarExtra, 400);
 }
@@ -1294,7 +1295,7 @@ function volcarExtra() {
     clearTimeout(timerExtra);
     if (!sesion || sesion.user_id !== cuentaLocal) return;
     const fechas = new Set([...Object.keys(enEspera), ...Object.keys(sesionesVacias), ...Object.keys(ordenGrupos)]);
-    [ordenPartes, posPartes, esperaGrupo, partesVacias, esperaParte, esperaNota, esperaLetra, esperaAntes, bloquesVacios].forEach(o => Object.keys(o || {}).forEach(k => fechas.add(k.split("|")[0])));
+    [ordenPartes, posPartes, esperaGrupo, partesVacias, esperaParte, esperaNota, esperaLetra, esperaAntes, bloquesVacios, usoPlant].forEach(o => Object.keys(o || {}).forEach(k => fechas.add(k.split("|")[0])));
     Object.values(db.entrenos).forEach(x => { if (x.extra && Object.keys(x.extra).length) fechas.add(x.fecha); });
     let hay = false;
     // Guardado interno y automático: no es un paso que deshacer (si no, Ctrl+Z se «gastaba» en él y se perdía el rehacer)
@@ -2595,11 +2596,12 @@ function insertarPlantillaComoParte(dia, grupo, p) {
   persistir(); rellenar(); pintarDia(dia);
   const nuevas = Object.values(db.series).filter(x => !antes.has(x.id) && !x.borrado);
   if (!nuevas.length) { avisoDeshacer("No se ha añadido nada: los ejercicios de «" + p.nombre + "» ya no están disponibles", null); return; }
+  Object.values(mapa).forEach(s => anotarUsoPlantilla(dia.id, grupo, s, p));   // v409
   const renombradas = Object.keys(mapa).filter(k => mapa[k] !== k);
   avisoDeshacer("«" + p.nombre + "» añadida a «" + (grupo || "Entreno 1") + "» (" + plural(nuevas.length, "serie", "series") + ")" + (renombradas.length ? " · como " + renombradas.map(k => "«" + mapa[k] + "»").join(", ") + " porque ya había una parte con ese nombre" : ""), nuevas.map(x => ["series", { ...x, borrado: true }]));
 }
 function elegirCalentamientoGuardado(dia, grupo) {
-  const ps = vivos("plantillas").filter(esPlantillaCalentamiento).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  const ps = usoDePlantillas().ordenar(vivos("plantillas").filter(esPlantillaCalentamiento));   // v409: del más usado al menos
   if (!ps.length) { abrirMenu("Calentamientos guardados", "Aún no tienes ninguno. Guárdalo desde ⋯ de una parte «Calentamiento» → «Guardar calentamiento…».", [{ texto: "Cerrar", accion: () => {} }]); return; }
   abrirMenu("Añadir calentamiento guardado", "Se añade una COPIA al principio de «" + (grupo || "Entreno 1") + "»; la plantilla guardada no cambia.", ps.map(p => ({ texto: p.nombre + " · " + resumenItems(p.items), accion: () => aplicarCalentamiento(dia, grupo, p) })));
 }
@@ -2632,6 +2634,7 @@ function aplicarCalentamiento(dia, grupo, p) {
   });
   const kp = f + "|" + grupo;
   if (ordenPartes[kp] && !ordenPartes[kp].includes(parte)) ordenPartes[kp] = [parte, ...ordenPartes[kp]];   // la parte nueva va la primera
+  anotarUsoPlantilla(f, grupo, parte, p);   // v409
   guardarSesiones(); persistir(); pintarDia(dia);
   avisoDeshacer("Calentamiento «" + p.nombre + "» añadido (" + creadas.length + (creadas.length === 1 ? " serie" : " series") + ")", creadas.map(x => ["series", { ...x, borrado: true }]));
 }
@@ -2878,12 +2881,13 @@ const avisoNombreEntreno = (original, final) => original === final ? "" : "«" +
 function aplicarPlantilla(dia, p) {
   const n = nombreEntrenoLibre(dia.id, p.nombre);
   pegarItems(dia.id, p.items, n);
+  anotarUsoPlantilla(dia.id, n, "", p);   // v409
   persistir();
   pintarDia(dia);
   if (n !== p.nombre) avisoDeshacer(avisoNombreEntreno(p.nombre, n), null);
 }
 function elegirPlantilla(titulo, alElegir) {
-  const ps = vivos("plantillas").sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  const ps = usoDePlantillas().ordenar(vivos("plantillas"));   // v409 (FASE_05): del más usado al menos; a igualdad, la más reciente y por nombre
   abrirMenu(titulo, ps.length ? "" : "Aún no tienes plantillas. Monta un entrenamiento en un día y usa «Guardar ejercicios como plantilla».",
     ps.map(p => ({ texto: p.nombre + " · " + resumenItems(p.items || []) + (esPlantillaCalentamiento(p) ? " · calentamiento" : ""), accion: () => alElegir(p) })));
 }
@@ -3443,6 +3447,8 @@ function renombrarEntreno(dia, grupo, nombre) {
   if (partesVacias[viejo]) { partesVacias[nuevo] = partesVacias[viejo]; delete partesVacias[viejo]; }
   if (ordenPartes[viejo]) { ordenPartes[nuevo] = ordenPartes[viejo]; delete ordenPartes[viejo]; }
   if (posPartes[viejo]) { posPartes[nuevo] = posPartes[viejo]; delete posPartes[viejo]; }   // v250
+  Object.keys(usoPlant).forEach(k => { if (!k.startsWith(fecha + "|")) return; const [g, s] = JSON.parse(k.slice(11)); if (g === grupo) { usoPlant[fecha + "|" + JSON.stringify([nombre, s])] = usoPlant[k]; delete usoPlant[k]; } });   // v409
+  escribir("uso-plant-v1", usoPlant);
   if (ordenGrupos[fecha]) ordenGrupos[fecha] = ordenGrupos[fecha].map(g => g === grupo ? nombre : g);
   Object.entries(bloquesVacios).forEach(([k,b]) => { if (k.startsWith(fecha + "|") && (b.g || "") === grupo) b.g = nombre; });
   if (Object.hasOwn(gruposPlegados, viejo)) { gruposPlegados[nuevo] = gruposPlegados[viejo]; delete gruposPlegados[viejo]; }
@@ -9298,7 +9304,7 @@ function pintarDiasMeso() {
       if (!(dias[i] || []).length) { const v = document.createElement("span"); v.className = "md-vacio"; v.textContent = "Descanso"; chips.appendChild(v); }
       const mas = fila.querySelector(".md-mas"); mas.setAttribute("aria-label", "Añadir plantilla al " + n);
       mas.addEventListener("click", () => {
-        const ps = [...disponibles, ...vivos("plantillas").sort((a,b) => a.nombre.localeCompare(b.nombre, "es"))];
+        const ps = [...disponibles, ...usoDePlantillas().ordenar(vivos("plantillas"))];   // v409: del más usado al menos
         const lista = document.createElement("div"); lista.className = "md-lista";
         // v408 (MEJ-REDISENO-001 D): crear aquí mismo una plantilla nueva (editor de «+ Nueva») y ponerla en este día
         const nuevaB = document.createElement("button"); nuevaB.type = "button"; nuevaB.className = "chip chip-op chip-nueva"; nuevaB.textContent = "+ Nueva plantilla…";
@@ -12496,6 +12502,29 @@ let esperaAntes = leer("espera-antes-v1") || {};
 // Solo en este dispositivo (como esperaAntes); una posición puesta a mano (arrastre) lo sustituye y, sin él, todo funciona como antes.
 let esperaOrden = leer("espera-orden-v1") || {};
 const guardarEsperaOrden = () => escribir("espera-orden-v1", esperaOrden);
+// ---------- v409 (FASE_05 6.1/6.4): plantillas, partes y calentamientos guardados del más usado al menos ----------
+// Al poner una plantilla en un día (entreno nuevo, «Añadir a un día» desde Plantillas, parte guardada o calentamiento guardado) se anota de cuál salió:
+// «fecha|["entreno","parte"]» → id de la plantilla. Se sube con el día en entrenos.extra (clave «pu»), así que es propio de cada cuenta y sale en otro
+// dispositivo; las versiones que no lo conocen lo conservan (v249). Uso = nº de días distintos en los que SIGUE habiendo series de ese entreno (y parte):
+// Deshacer, borrar el entreno o vaciar el día dejan de contarlo. Lo anterior a v409 no se sabe y no se inventa (cuenta 0). Rellenar un mesociclo no cuenta.
+let usoPlant = leer("uso-plant-v1") || {};
+function anotarUsoPlantilla(f, grupo, parte, p) {
+  if (!p || !p.id || !/^\d{4}-\d{2}-\d{2}$/.test(f)) return;
+  usoPlant[f + "|" + JSON.stringify([grupo || "", parte || ""])] = p.id;
+  escribir("uso-plant-v1", usoPlant); marcarExtra();
+}
+function usoDePlantillas() {
+  const vivas = {}, dias = {}, ultimo = {};
+  seriesVivas().forEach(s => { const v = vivas[s.fecha] = vivas[s.fecha] || new Set(); v.add(JSON.stringify([s.grupo || "", ""])); v.add(JSON.stringify([s.grupo || "", s.seccion || ""])); });
+  Object.entries(usoPlant).forEach(([k, pid]) => {
+    const f = k.slice(0, 10), gp = k.slice(11);
+    if (!vivas[f] || !vivas[f].has(gp)) return;
+    (dias[pid] = dias[pid] || new Set()).add(f);
+    if (!ultimo[pid] || f > ultimo[pid]) ultimo[pid] = f;
+  });
+  const n = id => dias[id] ? dias[id].size : 0;
+  return { n, ordenar: ps => ps.sort((a, b) => n(b.id) - n(a.id) || (ultimo[b.id] || "").localeCompare(ultimo[a.id] || "") || a.nombre.localeCompare(b.nombre, "es")) };
+}
 // Al recibir su primera serie, el ejercicio se queda donde estaba en vez de irse al final
 function colocarPrimeraSerie(fecha, id, grupo, eraEspera) {
   const k = fecha + "|" + id, antes = esperaAntes[k];
@@ -13952,7 +13981,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v348" + (BETA ? " beta" : "");
+const VERSION_APP = "v349" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";
@@ -14937,7 +14966,7 @@ $("fpAnadir").addEventListener("click", () => {
   const ordenAntes = aplicarOrdenExplicito(gruposDelDia(f), ordenGrupos[f], x => x);
   const agregados = [];
   const renom = [];   // v281
-  ps.forEach(p => { const nf = nombreEntrenoLibre(f, p.nombre); pegarItems(f, p.items || [], nf); agregados.push(nf); if (nf !== p.nombre) renom.push("«" + nf + "»"); });
+  ps.forEach(p => { const nf = nombreEntrenoLibre(f, p.nombre); pegarItems(f, p.items || [], nf); anotarUsoPlantilla(f, nf, "", p); agregados.push(nf); if (nf !== p.nombre) renom.push("«" + nf + "»"); });
   ordenGrupos[f] = ordenAntes.concat(agregados);
   guardarSesiones();
   persistir();

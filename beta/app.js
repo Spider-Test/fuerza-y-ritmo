@@ -14034,7 +14034,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v409" + (BETA ? " beta" : "");
+const VERSION_APP = "v410" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";
@@ -14420,15 +14420,27 @@ function prepararActividad(a) {
   const total = a.vueltas.reduce((x, v) => ({ d: x.d + v.distancia, t: x.t + v.tiempo }), { d: 0, t: 0 });
   const tipo = tipoImportacion(a), nado = tipo === "natacion";
   const c = nado ? clasificarNado(a.vueltas) : clasificarVueltas(a.vueltas), grupo = (a.nombre || (nado ? "Natación" : "Carrera")).slice(0, 40) + " · " + hora;
-  // Ya importada: misma sesión ese día, o casi la misma distancia de ese deporte ese día
+  // v410 (FASE_04, CA-25): «ya»: la misma sesión (nombre y hora de inicio) ese día = ya importada; «posible»: solo coincide casi la distancia
+  // de ese deporte ese día (puede ser otro entreno legítimo). Las dos quedan sin marcar, y el usuario decide.
   const delDia = seriesVivas().filter(s => s.fecha === fecha && tipoDe(s.ejercicio_id) === tipo);
   const kmDia = delDia.reduce((x, s) => x + n0(s.distancia) + n0(s.rec_dist), 0);
-  const dup = delDia.some(s => s.grupo === grupo) || (kmDia > 0 && Math.abs(kmDia - total.d) <= total.d * 0.03);
+  const dup = delDia.some(s => s.grupo === grupo) ? "ya" : kmDia > 0 && Math.abs(kmDia - total.d) <= total.d * 0.03 ? "posible" : "";
   const otro = !nado && noEsCarrera(a.deporte), estiloNado = nado ? (a.estiloNado || (c.vueltas.some(v => v.estilo) ? "archivo" : NADO_GENERICO)) : undefined;
   return { ...a, tipoApp: tipo, estiloNado, fecha, hora, grupo, total, vueltas: c.vueltas, modo: c.continuo ? "rodaje" : "vueltas", bloque: patronSeries(c.vueltas).regular, dup, otro, importar: !dup && !otro };
 }
 // Vuelve a preparar una actividad de la vista previa con otro deporte o estilo (sin las marcas ni agrupaciones hechas a mano)
 const rePreparar = (a, cambios) => prepararActividad({ ...a, ...cambios, vueltas: a.vueltas.map(({ clase, ritmo, marcada, grupoManual, sel, ...v }) => v) });
+// v410 (FASE_04, CA-25): la misma actividad elegida dos veces en una selección (dos copias, o el FIT y el CSV de Strava). Se compara con las
+// anteriores de la lista: mismo deporte y mismo inicio (±1 min) = «ya»; mismo día y casi la misma distancia (±3 %) = «posible».
+// Solo si no estaba ya marcada como duplicada del calendario; queda sin marcar y se puede marcar igualmente.
+function repetidaEnLote(a, anteriores) {
+  if (a.dup) return a;
+  const mismas = anteriores.filter(b => b !== a && b.tipoApp === a.tipoApp);
+  const ya = mismas.some(b => Math.abs(b.inicio - a.inicio) <= 60000 && Math.abs(b.total.d - a.total.d) <= Math.max(b.total.d, a.total.d) * 0.03);
+  const posible = !ya && mismas.some(b => b.fecha === a.fecha && Math.abs(b.total.d - a.total.d) <= Math.max(b.total.d, a.total.d) * 0.03);
+  if (ya || posible) { a.dup = ya ? "ya" : "posible"; a.enLote = true; a.importar = false; }
+  return a;
+}
 // v394 (MEJ-IMP-002, ampliación): corregir en la vista previa lo que el reloj apunta mal en natación, antes de guardar nada.
 // −/+ un largo de la piscina (25 m si el archivo no lo dice), también en los intervalos que el reloj dejó en 0 m, y unir los intervalos
 // que se seleccionen (v395: aunque haya en medio un «descanso» de 0 s; lo que queda en medio sin seleccionar pasa detrás del unido).
@@ -14517,6 +14529,7 @@ async function leerArchivosImport(archivos) {
     } catch (e) { $("impAviso").textContent += f.name + ": " + (e.message || "no se ha podido leer") + ". "; }
   }
   importadas = nuevas.sort((a, b) => b.inicio - a.inicio);
+  importadas.forEach((a, k) => repetidaEnLote(a, importadas.slice(0, k)));
   pintarImportar();
 }
 function pintarImportar() {
@@ -14544,7 +14557,7 @@ function pintarImportar() {
     dep.innerHTML = '<option value="carrera">Guardar como carrera</option><option value="natacion">Guardar como natación</option>';
     dep.value = a.tipoApp;
     dep.setAttribute("aria-label", "Deporte de esta actividad");
-    dep.addEventListener("change", () => { importadas[k] = rePreparar(a, { tipoApp: dep.value, estiloNado: undefined }); pintarImportar(); });
+    dep.addEventListener("change", () => { importadas[k] = repetidaEnLote(rePreparar(a, { tipoApp: dep.value, estiloNado: undefined }), importadas.slice(0, k)); pintarImportar(); });
     caja.appendChild(dep);
     if (nado) {
       const largos = a.vueltas.reduce((x, v) => x + n0(v.largos), 0), pis = a.piscina;
@@ -14569,13 +14582,17 @@ function pintarImportar() {
         if (!fi.value) return;
         const d = new Date(a.inicio), n = deIso(fi.value);
         n.setHours(d.getHours(), d.getMinutes());
-        importadas[k] = prepararActividad({ inicio: n.getTime(), nombre: a.nombre, deporte: a.deporte, tipoApp: a.tipoApp, estiloNado: a.estiloNado, fechaDudosa: true, vueltas: a.vueltas.map(v => ({ ...v })), ...(a.vueltasOrig ? { vueltasOrig: a.vueltasOrig } : {}) });
+        importadas[k] = repetidaEnLote(prepararActividad({ inicio: n.getTime(), nombre: a.nombre, deporte: a.deporte, tipoApp: a.tipoApp, estiloNado: a.estiloNado, fechaDudosa: true, vueltas: a.vueltas.map(v => ({ ...v })), ...(a.vueltasOrig ? { vueltasOrig: a.vueltasOrig } : {}) }), importadas.slice(0, k));
         pintarImportar();
       });
       caja.appendChild(fl);
       caja.appendChild(nota("Este CSV no trae la fecha: sale del nombre del archivo. Corrígela si no es esa."));
     }
-    if (a.dup || a.otro) caja.appendChild(nota(a.dup ? "Parece que ya está en tu calendario: no se importará salvo que la marques." : "No parece una carrera (" + a.deporte + "): márcala si quieres importarla igualmente."));
+    if (a.dup || a.otro) caja.appendChild(nota(a.dup ? (a.enLote
+        ? (a.dup === "ya" ? "Repetida: es la misma actividad que otra de esta lista (misma hora de inicio). No se importará salvo que la marques."
+          : "Posible repetida: otra actividad de esta lista es del mismo día y casi la misma distancia. Si es un entreno distinto, márcala para importarla.")
+        : (a.dup === "ya" ? "Ya importada: este entreno (misma hora de inicio) ya está en tu calendario. No se importará salvo que la marques."
+          : "Posible coincidencia: ese día ya tienes una actividad de casi la misma distancia. Si es un entreno distinto, márcala para importarla.")) : "No parece una carrera (" + a.deporte + "): márcala si quieres importarla igualmente."));
     if (a.vueltas.length > 1) {
       const modo = document.createElement("select");
       modo.className = "imp-modo";
@@ -14727,6 +14744,7 @@ function pintarBotonImport() {
 }
 // Natación: una superserie ×N solo si todas sus series son del mismo ejercicio
 const bloqueNadoPosible = a => new Set(a.vueltas.filter(v => v.clase === "serie").map(v => ejercicioNado(a, v))).size === 1;
+// v410 (FASE_04, CA-26): prepara las series de una actividad SIN escribirlas; el botón Importar las escribe todas juntas al final.
 function guardarActividad(a) {
   if (a.tipoApp === "natacion") return guardarNatacion(a);
   let orden = Date.now() + Math.round(Math.random() * 1000);
@@ -14769,8 +14787,7 @@ function guardarActividad(a) {
       else if (v.clase === "calent" || v.clase === "calma") { fila(idPorNombre(v.clase === "calent" ? "Calentamiento carrera" : "Vuelta a la calma", "carrera"), { distancia: d, tiempo: t, calentamiento: true, ...desnivel([v], d, t), ...pulso([v]) }); ultima = null; }
     });
   }
-  filas.forEach(f => cambiar("series", f, true));
-  return filas.length;
+  return filas;
 }
 // MEJ-IMP-002: natación. Mismas reglas que la carrera (series hechas en su fecha y grupo, descansos en la serie anterior, calentamiento y vuelta
 // a la calma aparte), con el ejercicio de su estilo, sin desnivel ni cadencia. Todo seguido: una serie con el tiempo nadando y los descansos como descanso.
@@ -14809,13 +14826,23 @@ function guardarNatacion(a) {
       else if (v.clase === "calent" || v.clase === "calma") { fila(idPorNombre(v.clase === "calent" ? "Calentamiento natación" : "Vuelta a la calma natación", "natacion"), { distancia: d, tiempo: t, calentamiento: true, ...pulso([v]) }); ultima = null; }
     });
   }
-  filas.forEach(f => cambiar("series", f, true));
-  return filas.length;
+  return filas;
 }
 $("impArchivo").addEventListener("change", ev => { const fs = [...ev.target.files]; ev.target.value = ""; if (fs.length) leerArchivosImport(fs); });
 $("impGuardar").addEventListener("click", () => {
   const elegidas = importadas.filter(a => a.importar);
-  const n = elegidas.reduce((x, a) => x + guardarActividad(a), 0);
+  // v410 (FASE_04, CA-26): primero se preparan las series de TODAS las marcadas; si alguna falla (p. ej. falta un ejercicio y la cuenta
+  // no puede crearlo), no se escribe ninguna: nada de importaciones a medias. Se avisa dentro de la ventana, que sigue abierta.
+  let filas;
+  try { filas = elegidas.flatMap(a => guardarActividad(a)); }
+  catch (e) {
+    $("impAviso").textContent = (e instanceof FaltaEjercicio ? "«" + e.ejercicio + "» no está en el catálogo y tu cuenta no puede crear ejercicios."
+      : "No se ha podido preparar la importación (" + (e.message || "error") + ").") + " No se ha importado ninguna actividad.";
+    if (!(e instanceof FaltaEjercicio)) console.error(e);
+    return;
+  }
+  filas.forEach(f => cambiar("series", f, true));
+  const n = filas.length;
   persistir();
   $("dlgImport").close();
   setEstado("Importadas " + elegidas.length + (elegidas.length === 1 ? " actividad" : " actividades") + " (" + n + " series)");

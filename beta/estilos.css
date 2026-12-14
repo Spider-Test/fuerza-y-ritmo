@@ -3540,3 +3540,10 @@ button.pl-ej-nombre { text-decoration: underline; text-decoration-color: var(--l
 .md-aj { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
 .md-aj-n { flex: 1 1 12em; min-width: 0; overflow-wrap: anywhere; }
 .md-aj .nav-btn { min-height: 44px; }
+
+/* v411 (FASE_08 E1, CA-08): con un solo entreno, «▶ Empezar entreno» va bajo la cabecera del entreno con el aspecto del botón del día.
+   Mientras ese entreno está desplegado, el botón del final del día se oculta (sería el mismo); plegado, se ve el de abajo como siempre. */
+.grupo-iniciar.empezar-arriba { background: var(--accent-btn); color: #fff; border: 0; text-align: center; font-size: 17px; font-weight: 600; padding: 13px; margin: 8px 0 12px; }
+@media (prefers-color-scheme: dark) { .grupo-iniciar.empezar-arriba { color: #08121b; } }
+@media (max-width: 760px) { .grupo-iniciar.empezar-arriba { font-size: 16px; padding: 11px; } }
+.dia-cuerpo-in:has(.grupo:not(.g-plegado) > .empezar-arriba) > .empezar { display: none !important; }

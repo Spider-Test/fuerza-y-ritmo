@@ -340,11 +340,11 @@ const puedeEditarCatalogo = () => !!(perfil && perfil.aprobado && (perfil.es_adm
 const editable = e => !!e && (!e.compartido || puedeEditarCatalogo());
 // Quitar algo del catálogo común (borrarlo o dejar de compartirlo) solo puede hacerlo el administrador
 const puedeQuitarDelCatalogo = e => !!e && (!e.compartido || !!(perfil && perfil.es_admin));
-// Crear ejercicios (privados o compartidos) es una capacidad del CATÁLOGO: solo el administrador y quien tenga edita_catalogo.
-// Todos los usuarios aprobados pueden usar los ejercicios existentes y editar los valores de sus series (metros, tiempos, pesos…).
-const puedeCrearEjercicios = () => puedeEditarCatalogo();
-// v266 (beta derivada de la oficial v265): catálogo ÚNICO (el proyecto de pruebas solo admite ejercicios comunes creados por quien edita el catálogo). La oficial permite además ejercicios personales (P2); aquí todo ejercicio nuevo es común.
-const creaComun = () => true;
+// OFICIAL v261 (regla de la oficial v238): cualquier usuario APROBADO puede crear ejercicios. Quien edita el catálogo los crea COMUNES
+// (catálogo común, visibles para todos los aprobados); el resto, PERSONALES (privados, solo suyos). El servidor lo impone igual.
+const puedeCrearEjercicios = () => !!(perfil && perfil.aprobado);
+const creaComun = () => puedeEditarCatalogo();
+const dondeSeCrea = () => creaComun() ? "en el catálogo común" : "como ejercicio personal";
 class FaltaEjercicio extends Error {
   constructor(nombre) {
     super("«" + nombre + "» no está en el catálogo y tu cuenta no puede crear ejercicios. Elige uno existente o pide al administrador que lo añada.");
@@ -1482,12 +1482,13 @@ async function subirEjercicios(filas) {
       const actualizadas = await u.json().catch(() => null);
       if (!Array.isArray(actualizadas)) throw new Error("Respuesta no válida al actualizar un ejercicio.");
       if (!actualizadas.length) {
-        if (!f.compartido) {
-          // Privado heredado que no existe en la nube: no se crea (catálogo único), se conserva en local y deja de contar como pendiente.
-          const v = db.ejercicios[id]; if (v) v.retenido = true;
-          continue;
+        // OFICIAL v261: un ejercicio que no existe en la nube se crea si es de esta cuenta y puede crearlo (privado: cualquier aprobado;
+        // común: solo quien edita el catálogo). Un privado ajeno o sin permiso se conserva en local y deja de contar como pendiente.
+        const puedeSubir = user_id === sesion.user_id && puedeCrearEjercicios() && (!f.compartido || creaComun());
+        if (!puedeSubir) {
+          if (!f.compartido) { const v = db.ejercicios[id]; if (v) v.retenido = true; continue; }
+          throw new Error("Tu cuenta no puede modificar este ejercicio.");
         }
-        if (user_id !== sesion.user_id || !puedeCrearEjercicios()) throw new Error("Tu cuenta no puede modificar este ejercicio.");
         const alta = () => api("/rest/v1/ejercicios", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify(f) });
         let i = await alta();
         for (let k = 0; k < 3 && !i.ok && await faltaColumnaOpcional(i); k++) { columnasFaltan.forEach(c => { delete f[c]; }); i = await alta(); }   // servidor sin P6 o sin P8
@@ -3760,7 +3761,7 @@ function resolverEjerciciosCompartidos(lista) {
     const refrescar = () => {
       const n = pend.filter(a => elec[a.clave] && elec[a.clave].accion === "crear").length;
       const b = $("menuOpciones").firstElementChild;
-      if (b) b.textContent = n ? "Crear " + n + (n === 1 ? " ejercicio" : " ejercicios") + " en el catálogo común y continuar" : "Continuar";
+      if (b) b.textContent = n ? "Crear " + n + (n === 1 ? " ejercicio" : " ejercicios") + " " + dondeSeCrea().replace("como ejercicio personal", "como personales") + " y continuar" : "Continuar";
     };
     pend.forEach(a => {
       const fila = document.createElement("div"); fila.className = "comp-fila";
@@ -3768,7 +3769,7 @@ function resolverEjerciciosCompartidos(lista) {
       t.textContent = "«" + a.nombre + "» · " + TIPOS[a.tipo].nombre + " · " + (a.estado === "otro_tipo" ? "existe con otro tipo" : "no está en el catálogo");
       const sel = document.createElement("select"); sel.setAttribute("aria-label", "¿Qué hago con " + a.nombre + "?");
       const opcion = (v, txt, padre) => { const o = document.createElement("option"); o.value = v; o.textContent = txt; (padre || sel).appendChild(o); return o; };
-      if (puedeCrear) opcion("crear", "Crear «" + a.nombre + "» en el catálogo común");
+      if (puedeCrear) opcion("crear", "Crear «" + a.nombre + "» " + dondeSeCrea());
       else { const o = opcion("", "Elige un ejercicio existente…"); o.disabled = true; }
       const grupo = (titulo, lista2) => { if (!lista2.length) return; const g = document.createElement("optgroup"); g.label = titulo; lista2.forEach(e => opcion("id:" + e.id, e.nombre + (e.tipo !== a.tipo ? " (" + TIPOS[e.tipo].nombre + ")" : ""), g)); sel.appendChild(g); };
       const cand = new Set(a.candidatos.map(e => e.id)), orden = (x, y) => x.nombre.localeCompare(y.nombre, "es");
@@ -3786,7 +3787,7 @@ function resolverEjerciciosCompartidos(lista) {
     $("menu").addEventListener("close", alCerrar);
     abrirMenu("Ejercicios de este entreno",
       (pend.length === 1 ? "1 ejercicio no coincide" : pend.length + " ejercicios no coinciden") + " con tu catálogo. " +
-      (puedeCrear ? "Puedes crearlos en el catálogo común (lo verán todos los usuarios aprobados) o vincularlos a otros que ya existan. No se crea nada hasta que pulses el botón." : "Tu cuenta no puede crear ejercicios: vincula cada uno a uno existente o cancela. No se añade nada hasta entonces."),
+      (puedeCrear ? "Puedes crearlos " + (creaComun() ? "en el catálogo común (lo verán todos los usuarios aprobados)" : "como ejercicios personales (solo los verás tú)") + " o vincularlos a otros que ya existan. No se crea nada hasta que pulses el botón." : "Tu cuenta no puede crear ejercicios: vincula cada uno a uno existente o cancela. No se añade nada hasta entonces."),
       [{ texto: "Continuar", mantener: true, accion: () => {
         const plan = planificarImportacion(analisis, elec, puedeCrear, idsCatalogo);
         if (!plan.ok) { aviso.textContent = plan.mensaje; return; }
@@ -3811,7 +3812,7 @@ function resumenCatalogoCompartido(c) {
     const ul = document.createElement("ul"); ul.className = "vp-lista";
     faltan.forEach(a => { const li = document.createElement("li"); li.textContent = a.nombre + " (" + TIPOS[a.tipo].nombre + (a.estado === "otro_tipo" ? ", existe con otro tipo" : "") + ")"; ul.appendChild(li); });
     const q = document.createElement("p"); q.className = "menu-det nota"; q.style.padding = "0 0 4px";
-    q.textContent = puedeCrearEjercicios() ? "Al añadirlo podrás crearlos en el catálogo común o vincularlos a otros existentes; antes te lo pregunto." : "Tu cuenta no puede crear ejercicios: al añadirlo tendrás que vincularlos a otros existentes.";
+    q.textContent = puedeCrearEjercicios() ? "Al añadirlo podrás crearlos " + (creaComun() ? "en el catálogo común" : "como ejercicios personales") + " o vincularlos a otros existentes; antes te lo pregunto." : "Tu cuenta no puede crear ejercicios: al añadirlo tendrás que vincularlos a otros existentes.";
     caja.append(ul, q);
   }
   return caja;
@@ -3827,7 +3828,7 @@ function mensajeErrorCompartir(texto, codigo) {
   if (/compartido_contenido_invalido/.test(texto)) return "El contenido es demasiado grande o no es válido (máximo 1 MB y 5000 elementos). Comparte menos cosas a la vez.";
   if (/compartido_nombre_largo/.test(texto)) return "El nombre es demasiado largo (máximo 200 caracteres).";
   if (/compartido_caducidad_invalida/.test(texto)) return "La caducidad elegida no es válida. Revisa la fecha y la hora de tu dispositivo.";
-  if (codigo === "PGRST204" || /caduca/.test(texto)) return "El servidor aún no admite caducidad de enlaces (falta aplicar la migración de seguridad de la beta). No se ha creado ningún código.";
+  if (codigo === "PGRST204" || /caduca/.test(texto)) return "El servidor aún no admite caducidad de enlaces (falta aplicar en el servidor la migración de seguridad de los enlaces). No se ha creado ningún código.";
   if (/42501|row-level security|permission/.test(texto + " " + codigo)) return "Tu cuenta no tiene permiso para compartir.";
   return "No se ha podido compartir. Inténtalo de nuevo.";
 }
@@ -3953,7 +3954,7 @@ async function abrirMisCompartidos(verRevocados = false) {
     if (!r.ok) throw new Error();
     filas = await r.json();
     if (!Array.isArray(filas)) throw new Error();
-  } catch { setEstado("No se han podido cargar tus enlaces. Necesitas conexión y que la beta tenga aplicada la migración de seguridad.", true); return; }
+  } catch { setEstado("No se han podido cargar tus enlaces. Necesitas conexión y que el servidor tenga aplicada la migración de seguridad de los enlaces.", true); return; }
   const orden = { activo: 0, caducado: 1, revocado: 2 };
   filas.sort((a, b) => (orden[a.estado] - orden[b.estado]) || (new Date(b.creado) - new Date(a.creado)));
   // v263: «Quitar de la lista» solo se ofrece si el servidor lo admite (migración P7: mis_compartidos devuelve la columna «retirable»)
@@ -6611,9 +6612,11 @@ function crearEjercicio(nombre, tipo) {
   // Guarda de lógica (además de la RLS del servidor): una cuenta sin permiso de catálogo no crea ejercicios por ninguna vía.
   if (!puedeCrearEjercicios()) { setEstado("Tu cuenta no puede crear ejercicios. Elige uno del catálogo o pide al administrador que lo añada.", true); throw new FaltaEjercicio(nombreLimpio); }
   const id = nuevoId();
-  cambiar("ejercicios", { id, user_id: sesion.user_id, nombre: nombreLimpio, tipo: tipoLimpio, video_url: "", notas: "", compartido: true, borrado: false });
-  // Catálogo único: todo ejercicio nuevo es COMÚN (lo verán todos los usuarios aprobados). Sus datos personales (series, marcas, 1RM…) siguen siendo privados.
-  setEstado("«" + nombreLimpio + "» se ha añadido al catálogo común: lo verán todos los usuarios aprobados. Tus series y marcas siguen siendo solo tuyas.");
+  const comun = creaComun();
+  cambiar("ejercicios", { id, user_id: sesion.user_id, nombre: nombreLimpio, tipo: tipoLimpio, video_url: "", notas: "", compartido: comun, borrado: false });
+  // OFICIAL v261 (como v238): común si la cuenta edita el catálogo; si no, personal. Series, marcas y 1RM siguen siendo privados.
+  setEstado(comun ? "«" + nombreLimpio + "» se ha añadido al catálogo común: lo verán todos los usuarios aprobados. Tus series y marcas siguen siendo solo tuyas."
+                  : "«" + nombreLimpio + "» se ha creado como ejercicio personal: solo lo ves tú.");
   return id;
 }
 let grupoSel = "";
@@ -6712,7 +6715,7 @@ function pintarSelector() {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "opcion crear-dist";
-    b.textContent = "+ Crear «" + sugerencia + "» (carrera) en el catálogo común";
+    b.textContent = "+ Crear «" + sugerencia + "» (carrera) " + dondeSeCrea();
     b.addEventListener("click", () => abrirNuevoEjercicio(sugerencia, "carrera"));   // v262: ficha en borrador antes de crear
     lista.appendChild(b);
   }
@@ -6724,7 +6727,7 @@ function pintarSelector() {
     const t = document.createElement("button");
     t.type = "button";
     t.className = "cf-t";
-    t.textContent = "+ Crear «" + q + "» en el catálogo común (" + TIPOS[sugerido].nombre.toLowerCase() + ")" + (tipoSel ? "" : " · o elige el tipo:");
+    t.textContent = "+ Crear «" + q + "» " + dondeSeCrea() + " (" + TIPOS[sugerido].nombre.toLowerCase() + ")" + (tipoSel ? "" : " · o elige el tipo:");
     t.addEventListener("click", () => abrirNuevoEjercicio(q, sugerido));
     fila.appendChild(t);
     (tipoSel ? [] : [sugerido].concat(Object.keys(TIPOS).filter(k => k !== sugerido))).forEach(k => {
@@ -6786,7 +6789,7 @@ function abrirNuevoEjercicio(nombre, tipo) {
   borradorEj = { tipo: t, medidas: (MEDIDAS_BASE[t] || []).slice(), regiones: [], tecnica: false, destino: { dia: diaSelector, alElegir: alElegirSel, grupo: grupoSel, parte: parteSel }, hecho: false };
   $("neNombre").value = String(nombre || "").trim();
   $("neVideo").value = ""; $("neNotas").value = ""; $("neLado").checked = false;
-  $("neComunL").hidden = true; $("neComun").checked = true;   // v266 beta: catálogo único, sin opción de ejercicio personal
+  $("neComunL").hidden = !creaComun(); $("neComun").checked = creaComun();
   pintarNuevoEj();
   $("dlgNuevoEj").showModal();
   $("neNombre").focus();
@@ -14196,7 +14199,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v413" + (BETA ? " beta" : "");
+const VERSION_APP = "v414" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

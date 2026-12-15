@@ -3576,3 +3576,8 @@ summary:focus-visible, .ms-tit:focus-visible { outline: 2px solid var(--accent);
 .cuenta-acc > #claveBtn, .cuenta-acc > #salirBtn { font-size: 15px; font-weight: 500; color: var(--muted-txt); }
 #app:has(#vistaPlan:not([hidden]) #cuentaAcc:not([hidden])) > .pie { margin-top: 10px; border-top: 0; padding-top: 2px; }
 @media (max-width: 360px) { .cuenta-acc { grid-template-columns: minmax(0, 1fr); } }   /* pantallas muy estrechas: una acción bajo otra, todas iguales */
+
+/* v415 (MEJ-COMP-002): fecha de caducidad visible antes de crear el código; en rojo si los días no son válidos */
+.comp-cad { margin: -4px 0 0; font-size: 13px; line-height: 1.35; color: var(--muted-txt); }
+.comp-cad.comp-cad-mal { color: var(--error, #b3261e); font-weight: 600; }
+.comp-campo[hidden] { display: none; }

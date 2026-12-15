@@ -3545,3 +3545,32 @@ button.pl-ej-nombre { text-decoration: underline; text-decoration-color: var(--l
 @media (prefers-color-scheme: dark) { .grupo-iniciar.empezar-arriba { color: #08121b; } }
 @media (max-width: 760px) { .grupo-iniciar.empezar-arriba { font-size: 16px; padding: 11px; } }
 .dia-cuerpo-in:has(.grupo:not(.g-plegado) > .empezar-arriba) > .empezar { display: none !important; }
+
+/* v412 (FASE_09 C1, CA-48): en el móvil, la cabecera ABIERTA de una categoría de Ejercicios llevaba un borde de 1 px (pensado para la cabecera fija)
+   y otra regla le quitaba el redondeo: se veía un marco cuadrado dentro de la tarjeta. Sin marco: la cabecera abierta se ve igual que cerrada y que en el PC */
+@media (max-width: 760px) { #vistaEjercicios .cat-sec:not(.cerrada) > .sec-toggle { border: 0; } }
+
+/* v412 (FASE_09 C2, CA-48): iOS pinta un recuadro gris semitransparente al tocar cualquier elemento pulsable si la app no dice lo contrario.
+   Las cabeceras plegables ya responden abriéndose o cerrándose: sin ese recuadro. El foco con teclado se conserva (contorno de acento). */
+.sec-toggle, .ms-tit, summary, .g-toggle, .p-toggle, .lg-toggle, .ls-toggle, .bloque-toggle, .informe-toggle, .dia-abrir, .add-toggle { -webkit-tap-highlight-color: transparent; }
+summary:focus-visible, .ms-tit:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* v412 (FASE_09 I1, CA-49): el prompt de «Crear con IA» iba a 12 px; iOS amplía la pantalla al tocar o enfocar una caja con letra de menos de 16 px
+   y la página se podía arrastrar de lado. En el móvil, 16 px (como la caja de «Pegar respuesta» desde v392) */
+@media (max-width: 760px) { #iaTexto { font-size: 16px; } }
+
+/* v412 (FASE_09 M1, CA-50/51/52): los subapartados de Marcas («Forma en carrera», «Mis carreras», «Marcas previstas», «Ritmos», «Mejores marcas»…)
+   conservan su recuadro, pero el contenido ya no toca la línea: margen interior lateral; «+ Carrera» y «+ Marca» quedan dentro del recuadro */
+.marcas-sec .plan-sec.ms-plegable { padding-left: 12px; padding-right: 12px; }
+.marcas-sec .ms-plegable > .sec-cab { align-items: center; gap: 8px; }
+
+/* v412 (FASE_09 A1, CA-53): zona de cuenta en Ajustes. «Enviar sugerencia» destacada a todo el ancho; «Cambiar contraseña» y «Cerrar sesión»
+   juntas, del mismo tamaño y letra; todo en un bloque, con el estado de sincronización justo debajo (antes quedaba ~270 px más abajo). Sin cambios de función */
+.cuenta-acc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; box-sizing: border-box; width: 100%; max-width: 520px; margin: 14px auto 0;
+  padding: 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+.cuenta-acc[hidden] { display: none; }
+.cuenta-acc > .enlace { box-sizing: border-box; width: 100%; min-height: 44px; padding: 8px 10px; border-radius: 10px; font-size: 15px; white-space: normal; text-align: center; }
+.cuenta-acc > #sugPie { grid-column: 1 / -1; background: var(--accent-soft); color: var(--accent-txt); font-weight: 600; }
+.cuenta-acc > #claveBtn, .cuenta-acc > #salirBtn { font-size: 15px; font-weight: 500; color: var(--muted-txt); }
+#app:has(#vistaPlan:not([hidden]) #cuentaAcc:not([hidden])) > .pie { margin-top: 10px; border-top: 0; padding-top: 2px; }
+@media (max-width: 360px) { .cuenta-acc { grid-template-columns: minmax(0, 1fr); } }   /* pantallas muy estrechas: una acción bajo otra, todas iguales */

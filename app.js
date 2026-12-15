@@ -3746,7 +3746,9 @@ function resumenCatalogoCompartido(c) {
 function copiarTexto(t, que) {
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => avisoDeshacer("📋 " + (que || "Copiado") + ": " + t, null), () => avisoDeshacer((que || "Copia esto") + ": " + t, null));
 }
-const DIAS_CADUCIDAD = [[7, "7 días"], [30, "30 días (recomendado)"], [90, "90 días"], [180, "180 días"]];
+const DIAS_CADUCIDAD = [[7, "7 días"], [30, "30 días (recomendado)"], [90, "90 días"], [180, "180 días"], ["p", "Personalizar…"]];   // v415 (MEJ-COMP-002): «Personalizar…» = días enteros de 1 a 180
+const DIAS_CAD_MAX = 180;   // el servidor (trigger de H1) admite de 1 hora a 365 días: 180 es el límite de la app y él sigue de red de seguridad
+const diasCadValidos = txt => { const t = String(txt).trim(); if (!/^\d{1,3}$/.test(t)) return null; const n = +t; return n >= 1 && n <= DIAS_CAD_MAX ? n : null; };
 const fechaLarga = d => new Date(d).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" });
 function mensajeErrorCompartir(texto, codigo) {
   if (/compartido_limite_diario/.test(texto)) return "Has creado demasiados códigos en 24 horas (máximo 30). Revoca los que ya no uses en «Mis enlaces compartidos» o inténtalo más tarde.";
@@ -3803,8 +3805,26 @@ function compartir(nombre, items, crudo) {
   const selDias = document.createElement("select");
   DIAS_CADUCIDAD.forEach(([d, t]) => { const o = document.createElement("option"); o.value = d; o.textContent = t; selDias.appendChild(o); });
   selDias.value = "30";
-  selDias.addEventListener("change", () => { sel.dias = +selDias.value; });
-  caja.append(fila("Nombre que verá tu amigo", inpNombre), fila("El código caduca a los", selDias));
+  // v415 (MEJ-COMP-002): «Personalizar…» muestra un campo de días (1–180, enteros) y la fecha exacta se ve ANTES de crear el código
+  const inpDias = document.createElement("input"); inpDias.type = "text"; inpDias.inputMode = "numeric"; inpDias.pattern = "[0-9]*"; inpDias.maxLength = 3;
+  inpDias.autocomplete = "off"; inpDias.value = "30"; inpDias.setAttribute("aria-describedby", "compCad");
+  const filaDias = fila("Días (de 1 a " + DIAS_CAD_MAX + ")", inpDias); filaDias.hidden = true;
+  const cad = document.createElement("p"); cad.className = "comp-cad"; cad.id = "compCad"; cad.setAttribute("aria-live", "polite");
+  const pintarCad = () => {
+    sel.dias = selDias.value === "p" ? diasCadValidos(inpDias.value) : +selDias.value;
+    cad.classList.toggle("comp-cad-mal", !sel.dias);
+    cad.textContent = sel.dias ? "Caducará el " + fechaLarga(Date.now() + sel.dias * 86400000) + " (dentro de " + sel.dias + (sel.dias === 1 ? " día)." : " días).")
+                               : "Escribe un número entero de días entre 1 y " + DIAS_CAD_MAX + ".";
+  };
+  selDias.addEventListener("change", () => {
+    filaDias.hidden = selDias.value !== "p";
+    if (selDias.value === "p") { if (!diasEscritos || !diasCadValidos(inpDias.value)) inpDias.value = String(sel.dias || 30); inpDias.focus(); inpDias.select(); }   // empieza en la opción anterior mientras no se haya escrito nada
+    pintarCad();
+  });
+  let diasEscritos = false;
+  inpDias.addEventListener("input", () => { diasEscritos = true; inpDias.value = inpDias.value.replace(/\D/g, "").slice(0, 3); pintarCad(); });
+  pintarCad();
+  caja.append(fila("Nombre que verá tu amigo", inpNombre), fila("El código caduca a los", selDias), filaDias, cad);
   const casilla = (clave, texto, detalle) => {
     const l = document.createElement("label"); l.className = "comp-check";
     const c = document.createElement("input"); c.type = "checkbox"; c.checked = false;
@@ -3861,6 +3881,7 @@ function compartir(nombre, items, crudo) {
   abrirMenu("Compartir «" + (nombre || "Entrenamiento") + "»", "Revisa qué se envía antes de crear el código. Tus datos originales no se modifican.", [
     { texto: "Crear código y enlace", mantener: true, accion: async () => {
       if (enviando) return;
+      if (!sel.dias) { aviso.textContent = "Elige cuántos días dura el código: un número entero entre 1 y " + DIAS_CAD_MAX + ". No se ha creado nada."; inpDias.focus(); return; }   // v415
       enviando = true; aviso.textContent = "Creando…";
       const { items: salida } = filtrarCompartido(bruto, sel), nom = (sel.nombre || "").trim().slice(0, 120) || "Entrenamiento";
       const res = await crearCodigoCompartido(nom, salida, sel.dias);
@@ -14143,7 +14164,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v353" + (BETA ? " beta" : "");
+const VERSION_APP = "v354" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

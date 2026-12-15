@@ -2164,6 +2164,7 @@ function cambiarModoSemana() {
   escribir("semana-modo-v1", modoEditar ? "editar" : "ver");
   aplicarModoSemana();
   setEstado(modoEditar ? "Modo Editar: ya puedes cambiar el plan" : "Modo Ver");
+  if (!modoEditar) comprobarOriginales();   // v413 (MEJ-LISTAS-006): al pulsar «Listo», ¿actualizar también lo guardado?
 }
 // v406 (INC-SEM-011): el nombre de un ejercicio (.ej-nombre) ya no está en BLOQUEO_VER: en Ver abre la ficha de consulta y su «▶ vídeo» (que va dentro) abre el vídeo
 // Red de seguridad del modo Ver: aunque un control de planificar quedara a la vista (o se pulse por programa, p. ej. el círculo de una serie que pide datos), no hace nada
@@ -2531,12 +2532,13 @@ function pegarDiaEntero(dia) {
   }
   pegarItems(dia.id, porta.items);
 }
-async function guardarPlantilla(nombreSugerido, series) {
+async function guardarPlantilla(nombreSugerido, series, ambito) {   // v413: «ambito» = grupo del entreno guardado, null = el día entero, undefined = sin vínculo (MEJ-LISTAS-006)
   const nombre = await pedirNombre("Guardar como plantilla", nombreSugerido, "Si ya tienes una plantilla con este nombre, se reemplaza.");
   if (!nombre) return;
   const items = itemsDe(series).map(it => it.bloque ? { bloque: true, seccion: it.seccion || "", tramos: it.tramos } : { ejercicio_id: it.ejercicio_id, seccion: it.seccion || "", series: it.series });
-  const existe = vivos("plantillas").find(p => norm(p.nombre) === norm(nombre));
-  cambiar("plantillas", { id: existe ? existe.id : nuevoId(), nombre, items, borrado: false });
+  const existe = vivos("plantillas").find(p => norm(p.nombre) === norm(nombre)), id = existe ? existe.id : nuevoId();
+  cambiar("plantillas", { id, nombre, items, borrado: false });
+  apuntarOriginal(series, ambito, { t: "p", id });   // v413: este entreno de la semana es el ORIGINAL de la plantilla
   setEstado("Plantilla «" + nombre + "» guardada");
 }
 // ---------- v273: calentamientos guardados ----------
@@ -2903,8 +2905,8 @@ function menuDia(dia) {
     { texto: "Añadir plantilla…", accion: () => elegirPlantilla("Añadir plantilla al " + titulo, p => aplicarPlantilla(dia, p)) },
     // v263: sin «+ Bloque suelto (sin entreno)…» en este menú (los bloques se crean dentro de un entrenamiento: «＋ Añadir» › «+ Bloque»)
     series.filter(s => !s.bloque_id).length > 1 && { texto: "Seleccionar series para agrupar en superserie", accion: () => empezarSelSeries(dia) },
-    series.length && { texto: "Guardar en una lista de entrenos…", accion: () => guardarEnLista(series[0].grupo || "Entrenamiento", series) },
-    series.length && { texto: "Guardar ejercicios como plantilla…", accion: () => guardarPlantilla(series[0].grupo || "Entrenamiento", series) },
+    series.length && { texto: "Guardar en una lista de entrenos…", accion: () => guardarEnLista(series[0].grupo || "Entrenamiento", series, null) },   // v413: null = el día entero (MEJ-LISTAS-006)
+    series.length && { texto: "Guardar ejercicios como plantilla…", accion: () => guardarPlantilla(series[0].grupo || "Entrenamiento", series, null) },
     series.length && { texto: "Compartir con un amigo…", accion: () => compartir(series[0].grupo || titulo, itemsDe(series, true)) },
     { grupo: "Entrenos" },
     gruposDelDia(dia.id).length > 0 && { texto: "Cambiar nombre de un entreno…", accion: () => {
@@ -3526,9 +3528,9 @@ function menuGrupo(dia, grupo) {
     nGrupos > 1 && !dia.bloquesEl.querySelector(":scope > .grupo .grupo-cab .asa") && { texto: "Bajar sesión", accion: () => moverGrupo(dia.id, grupo, 1) },
     series.filter(s => !s.bloque_id).length > 1 && { texto: "Seleccionar series para agrupar en superserie", accion: () => empezarSelSeries(dia) },
     series.length && { texto: "Copiar entreno", accion: () => copiar(grupo || "Entreno 1", "", series, "entreno") },
-    series.length && { texto: "Guardar en una lista de entrenos…", accion: () => guardarEnLista(grupo || "Entrenamiento", series) },
+    series.length && { texto: "Guardar en una lista de entrenos…", accion: () => guardarEnLista(grupo || "Entrenamiento", series, grupo || "") },   // v413: este entreno (MEJ-LISTAS-006)
     { texto: "Añadir calentamiento guardado…", accion: () => elegirCalentamientoGuardado(dia, grupo) },   // v273
-    { texto: "Guardar como plantilla…", accion: () => guardarPlantilla(grupo, series) },
+    { texto: "Guardar como plantilla…", accion: () => guardarPlantilla(grupo, series, grupo || "") },   // v413: este entreno (MEJ-LISTAS-006)
     { texto: "Compartir con un amigo…", accion: () => compartir(grupo, itemsDe(series, true)) },
     { texto: "Quitar este entreno del día", peligro: true, confirmar: series.length ? "Pulsa otra vez: se borran " + plural(series.length, "serie", "series") : "Pulsa otra vez para quitarlo", accion: () => {
       registrarAntes("@dia", dia.id, instantaneaDia(dia.id, []));
@@ -7029,10 +7031,10 @@ function insertarEntradaEn(fresca, entrada, ubi) {
   guardarLista(fresca, { items });
 }
 const textoUbi = (ubi, l) => ubi && ubi.bloque ? " en el bloque nuevo «" + ubi.bloque + "» de «" + l.nombre + "»" : " en la lista «" + l.nombre + "»";
-function guardarEnLista(nombreSugerido, series) {
+function guardarEnLista(nombreSugerido, series, ambito) {   // v413: «ambito» como en guardarPlantilla (MEJ-LISTAS-006)
   elegirLista("¿En qué lista lo guardo?", l => {
     const fresca = db.listas[l.id] || l;
-    elegirUbicacionLista(fresca, "¿Dónde lo guardo en «" + fresca.nombre + "»?", ubi => guardarEnListaEn(l, ubi, nombreSugerido, series));
+    elegirUbicacionLista(fresca, "¿Dónde lo guardo en «" + fresca.nombre + "»?", ubi => guardarEnListaEn(l, ubi, nombreSugerido, series, ambito));
   });
 }
 // MEJ-SEM-007 (v377), Listas ↔ Semana. «Copiar entreno» en una entrada de lista deja en el portapapeles (formato de siempre, ámbito «entreno») sus ejercicios; en Semana se pega con el pegado normal
@@ -7061,14 +7063,17 @@ async function pegarEnListaEn(l, ubi) {
   insertarEntradaEn(fresca, nuevaEntradaPropia(nombre, items), ubi);   // v381: entrada propia, sin plantilla · v384: o en un bloque nuevo
   avisoDeshacer("«" + nombre + "» pegado" + textoUbi(ubi, fresca) + " como entrada nueva", antes);
 }
-async function guardarEnListaEn(l, ubi, nombreSugerido, series) {
+async function guardarEnListaEn(l, ubi, nombreSugerido, series, ambito) {
   const nombre = await pedirNombre("Nombre del entreno", nombreSugerido, "Se guarda como una entrada nueva de esta lista (no se guarda en tus plantillas). Puede tener el mismo nombre que otras entradas; no se reemplaza nada.");
   if (!nombre) return;
   const fresca = db.listas[l.id];
   if (!fresca || fresca.borrado) { setEstado("La lista ya no está disponible. No se ha guardado el entreno."); return; }
   if (ubi && JSON.stringify(fresca.items || []) !== ubi.estructura) { setEstado("La lista ha cambiado mientras escribías. No se ha guardado el entreno; vuelve a intentarlo."); return; }
   const antes = [["listas", { ...fresca, items: copiaJson(fresca.items || []) }]];
-  insertarEntradaEn(fresca, nuevaEntradaPropia(nombre, itemsParaEntrada(series)), ubi);   // v381: entrada propia, sin plantilla · v384: o en un bloque nuevo
+  const entrada = nuevaEntradaPropia(nombre, itemsParaEntrada(series));
+  insertarEntradaEn(fresca, entrada, ubi);   // v381: entrada propia, sin plantilla · v384: o en un bloque nuevo
+  const quitarVinculo = apuntarOriginal(series, ambito, { t: "l", id: l.id, e: entrada.e });   // v413: este entreno de la semana es el ORIGINAL de la entrada
+  if (quitarVinculo) antes.push(["fn", quitarVinculo]);
   avisoDeshacer("«" + nombre + "» guardado" + textoUbi(ubi, fresca), antes);
 }
 // Renombrar una posición no modifica la plantilla original ni las demás referencias a su ID.
@@ -7088,6 +7093,119 @@ async function renombrarEntradaLista(listaId, i) {
   const items = (fresca.items || []).slice(); items[i] = esEntradaPropia(x) ? { ...x, nombre } : nuevaEntradaPropia(nombre, actual.items);
   guardarLista(fresca, { items });
   avisoDeshacer("Entrada renombrada como «" + nombre + "»", antes);
+}
+// ---------- v413 (3.17 MEJ-LISTAS-006): ¿actualizar también lo guardado? ----------
+// Al guardar un entreno de la semana en una lista («Guardar en una lista…») o como plantilla, ese entreno pasa a ser el ORIGINAL de lo guardado. El vínculo se
+// apunta en entrenos.extra.ori del día (campo que ya existe y se sincroniza; las versiones anteriores lo conservan como propiedad desconocida, v249). Cada vínculo:
+// { t: "l" (entrada propia de una lista, por su id «e») | "p" (plantilla), id, e, g (grupo del entreno; null = el día entero), f (firma de lo guardado) }.
+// Lo que se pone en un día DESDE una lista o una plantilla no lleva vínculo (es una copia): por eso nunca se pregunta por ello.
+// Al pulsar «Listo» (salir de Editar) se compara cada original de los días a la vista con su firma; si cambió algo que cuenta, se pregunta si actualizar lo guardado.
+// Cuenta: la estructura (ejercicios, partes, superseries, su orden y el número de series) y reps, distancia, tiempo, descanso, recuperación y % de las series
+// SIN HACER. No cuenta: pesos, lo apuntado al completar una serie (resultados y marcas), notas ni el texto del día. Solo existe para lo guardado desde v413.
+const ORI_MAX = 12;
+const oriSerie = v => [v._h ? 1 : 0, n0(v.reps), n0(v.distancia), n0(v.tiempo), n0(v.descanso), n0(v.rec_dist), n0(v.pct)];
+const firmaOri = items => (items || []).map(it => it.bloque
+  ? { b: 1, s: it.seccion || "", t: (it.tramos || []).map(t => ({ e: t.ejercicio_id, v: (t.series || []).map(oriSerie) })) }
+  : { s: it.seccion || "", e: it.ejercicio_id, v: (it.series || []).map(oriSerie) });
+const seriesOri = (fecha, g) => seriesDelDia(fecha).filter(s => g === null || (s.grupo || "") === g);
+const firmaSemana = (fecha, g) => firmaOri(itemsDe(seriesOri(fecha, g), true));
+function oriIgual(a, b) {   // una serie hecha (en cualquiera de las dos firmas) solo cuenta por existir: sus valores son resultados
+  const ser = (p, q) => Array.isArray(p) && Array.isArray(q) && p.length === q.length && p.every((x, k) => x[0] || q[k][0] || x.slice(1).join("|") === q[k].slice(1).join("|"));
+  return Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => {
+    const y = b[i];
+    if (!x || !y || !!x.b !== !!y.b || (x.s || "") !== (y.s || "")) return false;
+    if (x.b) return Array.isArray(x.t) && Array.isArray(y.t) && x.t.length === y.t.length && x.t.every((t, k) => t.e === y.t[k].e && ser(t.v, y.t[k].v));
+    return x.e === y.e && ser(x.v, y.v);
+  });
+}
+const vinculosOri = fecha => { const o = ((db.entrenos[fecha] || {}).extra || {}).ori; return Array.isArray(o) ? o.filter(v => v && (v.t === "l" || v.t === "p") && typeof v.id === "string") : []; };
+const mismoDestino = (a, b) => a.t === b.t && a.id === b.id && (a.e || "") === (b.e || "");
+function escribirOri(fecha, vinculos) {
+  const previo = db.entrenos[fecha] || { fecha, html: "", texto: "", rpe: 0, sensacion: "" }, extra = extraDe(fecha);
+  if (vinculos.length) extra.ori = vinculos.slice(-ORI_MAX); else delete extra.ori;
+  cambiar("entrenos", { ...previo, fecha, extra }, true);
+}
+// Apunta el vínculo y devuelve cómo quitarlo (para «Deshacer»). ambito: grupo del entreno, null = el día entero; undefined = sin vínculo
+function apuntarOriginal(series, ambito, destino) {
+  const fecha = series && series[0] && series[0].fecha;
+  if (ambito === undefined || !fecha || !/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !series.every(s => s.fecha === fecha)) return null;
+  const antes = vinculosOri(fecha).map(v => ({ ...v }));
+  escribirOri(fecha, antes.filter(v => !mismoDestino(v, destino)).concat([{ ...destino, g: ambito, f: firmaSemana(fecha, ambito) }]));
+  persistir();
+  return () => escribirOri(fecha, antes);
+}
+// Dónde está hoy lo guardado (null si ya no existe: entrada quitada, lista o plantilla borrada)
+function destinoOri(v) {
+  if (v.t === "p") { const p = db.plantillas[v.id]; return p && !p.borrado ? { v, items: p.items || [], texto: "la plantilla «" + p.nombre + "»" } : null; }
+  const l = db.listas[v.id];
+  if (!l || l.borrado) return null;
+  const items = l.items || [], i = items.findIndex(x => esEntradaPropia(x) && x.e === v.e);
+  if (i < 0) return null;
+  let sitio = "";
+  for (let j = i - 1; j >= 0; j--) if (esSep(items[j]) || esGrupoL(items[j])) { sitio = items[j].titulo || ""; break; }
+  return { v, items: items[i].items || [], texto: "«" + l.nombre + "»" + (sitio ? " · " + sitio : "") };
+}
+// Originales de los días a la vista que han cambiado desde que se guardaron (o desde la última respuesta), agrupados por entreno
+function originalesCambiados() {
+  const out = [];
+  dias.forEach(d => {
+    const vs = vinculosOri(d.id);
+    if (!vs.length) return;
+    const vivos = vs.filter(v => destinoOri(v));
+    if (vivos.length !== vs.length) { escribirOri(d.id, vivos); persistir(); }   // lo guardado ya no existe: el vínculo se olvida
+    const porG = new Map();
+    vivos.forEach(v => {
+      const g = v.g === undefined ? null : v.g, actual = firmaSemana(d.id, g);
+      if (!actual.length || oriIgual(v.f, actual)) return;   // sin cambios que cuenten (o el entreno ya no está en este día)
+      const k = g === null ? "\u0000" : g;
+      if (!porG.has(k)) porG.set(k, { fecha: d.id, g, destinos: [] });
+      porG.get(k).destinos.push(destinoOri(v));
+    });
+    out.push(...porG.values());
+  });
+  return out;
+}
+const marcarRespondido = (c, destinos, firma) => escribirOri(c.fecha, vinculosOri(c.fecha).map(v => destinos.some(dn => mismoDestino(v, dn.v)) ? { ...v, f: firma } : v));
+function actualizarOriginal(c, destinos) {
+  const items = itemsParaEntrada(seriesOri(c.fecha, c.g)), firma = firmaSemana(c.fecha, c.g), antesOri = vinculosOri(c.fecha).map(v => ({ ...v })), antes = [];
+  destinos.forEach(dn => {
+    const v = dn.v;
+    if (v.t === "p") {
+      const p = db.plantillas[v.id];
+      if (!p || p.borrado) return;
+      antes.push(["plantillas", { ...p, items: copiaJson(p.items || []) }]);
+      cambiar("plantillas", { ...p, items: copiaJson(items) }, true);
+      return;
+    }
+    const l = db.listas[v.id];
+    if (!l || l.borrado) return;
+    const its = (l.items || []).slice(), i = its.findIndex(x => esEntradaPropia(x) && x.e === v.e);
+    if (i < 0) return;
+    antes.push(["listas", { ...l, items: copiaJson(l.items || []) }]);
+    its[i] = { ...its[i], items: copiaJson(items) };   // mismo nombre y mismo sitio; solo cambia el contenido
+    cambiar("listas", { ...l, items: its }, true);
+  });
+  marcarRespondido(c, destinos, firma);
+  antes.push(["fn", () => escribirOri(c.fecha, antesOri)]);
+  persistir();
+  pintarListas(); pintarPlan();
+  avisoDeshacer("Actualizado también en " + destinos.map(d => d.texto).join(" y "), antes);
+}
+function preguntarOriginales(cola) {
+  const c = cola.shift();
+  if (!c) return;
+  const sigue = () => setTimeout(() => preguntarOriginales(cola), 60);
+  const nombre = c.g === null ? "el entreno del " + NOMBRES[(deIso(c.fecha).getDay() + 6) % 7].toLowerCase() + " " + fmt(deIso(c.fecha)) : "«" + (c.g || "Entreno 1") + "»";
+  const tambien = c.destinos.some(dn => !oriIgual(dn.v.f, firmaOri(dn.items)));
+  abrirMenu("Has cambiado " + nombre, "Está guardado en " + c.destinos.map(d => d.texto).join(" y ") + ". ¿Actualizar también lo guardado? Los pesos y lo que apuntas al completar una serie no cuentan." +
+    (tambien ? " Ojo: lo guardado también ha cambiado desde entonces; si actualizas, se sustituye por lo de esta semana." : ""),
+    c.destinos.map(dn => ({ texto: "Actualizar en " + dn.texto, accion: () => { actualizarOriginal(c, [dn]); sigue(); } }))
+      .concat(c.destinos.length > 1 ? [{ texto: "Actualizar en todos", accion: () => { actualizarOriginal(c, c.destinos); sigue(); } }] : [])
+      .concat([{ texto: "Solo en esta semana", accion: () => { marcarRespondido(c, c.destinos, firmaSemana(c.fecha, c.g)); persistir(); sigue(); } }]));
+}
+function comprobarOriginales() {
+  try { const cola = originalesCambiados(); if (cola.length) preguntarOriginales(cola); }
+  catch (e) { console.error("MEJ-LISTAS-006", e); }   // nunca impide salir de Editar
 }
 // Pone el entrenamiento k de la lista en un día; el siguiente pasa a ser el de después
 function ponerEnDia(l, p, k, f) {
@@ -14025,7 +14143,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v352" + (BETA ? " beta" : "");
+const VERSION_APP = "v353" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

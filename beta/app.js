@@ -93,7 +93,8 @@ const TABLAS = {
   entrenos: { clave: "fecha", conflicto: "user_id,fecha", campos: ["fecha", "html", "texto", "rpe", "sensacion", "extra", "actualizado"] },
   molestias: { clave: "id", conflicto: "id", campos: ["id", "zona", "descripcion", "inicio", "estado", "borrado", "actualizado"] },
   listas: { clave: "id", conflicto: "id", campos: ["id", "nombre", "items", "siguiente", "orden", "borrado", "actualizado"], opcional: true },   // v344: «orden» (MEJ-LISTAS-005), opcional: ver COLUMNAS_OPCIONALES
-  carreras: { clave: "id", conflicto: "id", campos: ["id", "nombre", "fecha", "lugar", "distancia", "tiempo", "chip", "pos_general", "total_general", "categoria", "pos_categoria", "total_categoria", "desnivel_pos", "fc_media", "notas", "enlace", "previsto", "borrado", "actualizado"] }
+  carreras: { clave: "id", conflicto: "id", campos: ["id", "nombre", "fecha", "lugar", "distancia", "tiempo", "chip", "pos_general", "total_general", "categoria", "pos_categoria", "total_categoria", "desnivel_pos", "fc_media", "notas", "enlace", "previsto", "borrado", "actualizado"] },
+  records_manuales: { clave: "id", conflicto: "id", campos: ["id", "ejercicio_id", "fecha", "peso", "reps", "distancia", "tiempo", "notas", "borrado", "actualizado"], tablaOpcional: true }   // v416 (MEJ-REC-001): récords apuntados a mano desde la ficha; tabla que puede no existir aún en el servidor
 };
 const DEFECTOS = { pct_ref: "", ref_reps: 0, medida: "", lado: false, extra: {}, seccion: "", por_lado: false, nota: "", letra_nueva: false, max_tiempo: false, max_reps: false, rango_min: 0, rango_max: 0, fecha: null, lugar: "", categoria: "", enlace: "", fc_hist: [], tipo: "fuerza", hecha: true, grupo: "", meso_id: "", bloque_id: "", ciclo_id: "", importadas: [], cerrado: false, compartido: false, medidas: [], regiones: [], tecnica: false, items: [], dias: {}, descarga: {}, zonas: [], calentamiento: false, inicio: null, zona: "", descripcion: "", estado: "activa", nombre: "", video_url: "", notas: "", html: "", texto: "", sensacion: "", borrado: false };
 let sesion = leer("sesion-v1");                 // {access_token, refresh_token, expires_at, user_id, email}
@@ -735,8 +736,15 @@ function indiceSeries() {
 }
 const seriesVivas = () => indiceSeries().vivas.slice();
 const seriesDe = id => (indiceSeries().porEj[id] || []).slice();   // solo lo hecho (sin calentamiento) cuenta para récords
-// Récords de un ejercicio, calculados una vez por versión de los datos
-const prsEj = id => { const ix = indiceSeries(); return ix.prs[id] || (ix.prs[id] = prsDe(ix.porEj[id] || [], tipoDe(id), tipoDe(id) === "fuerza" ? medidaDe(id) : "")); };
+// v416 (MEJ-REC-001): récords apuntados a mano desde la ficha (tabla records_manuales). NO son series: no salen en el día, el volumen, las sesiones,
+// la gráfica ni las estadísticas semanales. SÍ son la marca a batir (aviso «¡Nuevo récord!» y PR del historial: una serie solo es récord si supera
+// también los manuales) y cuentan en los récords y el 1RM estimado de la ficha y de Marcas, con la etiqueta «Manual». Movilidad no tiene récords.
+const recsManuales = id => tipoDe(id) === "movilidad" ? [] : vivos("records_manuales").filter(r => r.ejercicio_id === id).sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")));
+const comoSerie = r => ({ id: r.id, ejercicio_id: r.ejercicio_id, fecha: r.fecha || "", orden: -1e9, peso: n0(r.peso), reps: n0(r.reps), distancia: n0(r.distancia), tiempo: n0(r.tiempo),
+  hecha: true, calentamiento: false, por_lado: false, pct: 0, ciclo_id: "", manual: true });
+const manualesComoSeries = id => recsManuales(id).map(comoSerie);
+// Récords de un ejercicio, calculados una vez por versión de los datos (v416: con los récords manuales como marca a batir; el mismo día, el manual va antes)
+const prsEj = id => { const ix = indiceSeries(); return ix.prs[id] || (ix.prs[id] = prsDe((ix.porEj[id] || []).concat(manualesComoSeries(id)).sort(ordenSerie), tipoDe(id), tipoDe(id) === "fuerza" ? medidaDe(id) : "")); };
 // PR: más peso (o más reps sin peso) en fuerza; menos tiempo para la misma distancia en carrera y natación
 function prsDe(lista, tipo, medida) {
   const prs = new Set();
@@ -796,51 +804,54 @@ function porSesion(lista) {
 function estadisticas(id) {
   const tipo = tipoDe(id);
   let lista = seriesDe(id);
-  if (!lista.length) return { tipo, lista, sesiones: [], resumen: "Sin series todavía", ultima: "" };
+  const man = manualesComoSeries(id);   // v416 (MEJ-REC-001): cuentan para el mejor récord y el 1RM estimado; las sesiones, totales y «Última vez» siguen siendo solo series
+  if (!lista.length && !man.length) return { tipo, lista, man, sesiones: [], resumen: "Sin series todavía", ultima: "" };
   const sesiones = porSesion(lista);
   const ult = sesiones[sesiones.length - 1];
-  const st = { tipo, lista, sesiones, ultima: "Última vez: " + fechaCorta(ult.fecha) + " · " + ult.series.slice(0, 3).map(serieTexto).join(", ") + (ult.series.length > 3 ? "…" : "") };
+  const st = { tipo, lista, man, sesiones, ultima: ult ? "Última vez: " + fechaCorta(ult.fecha) + " · " + ult.series.slice(0, 3).map(serieTexto).join(", ") + (ult.series.length > 3 ? "…" : "") : "" };
+  const ses = () => st.sesiones.length + (st.sesiones.length === 1 ? " sesión" : " sesiones");
   if (esDistancia(tipo)) {
     st.total = lista.reduce((a, s) => a + n0(s.distancia), 0);
-    const marcadas = lista.filter(conMarca);
+    const marcadas = lista.filter(conMarca).concat(man.filter(conMarca));
     if (marcadas.length) st.mejorRitmo = marcadas.reduce((m, s) => ritmoSeg(s, tipo) < ritmoSeg(m, tipo) ? s : m);
     const porDist = {};
     marcadas.forEach(s => { const d = n0(s.distancia); if (!porDist[d] || n0(s.tiempo) < n0(porDist[d].tiempo)) porDist[d] = s; });
     st.marcas = Object.keys(porDist).map(Number).sort((a, b) => a - b).map(d => porDist[d]);
     st.tiempoTotal = lista.reduce((a, s) => a + n0(s.tiempo), 0);
-    st.resumen = (st.mejorRitmo ? "Mejor ritmo: " + ritmo(st.mejorRitmo, tipo) + " (" + fmtDist(st.mejorRitmo.distancia) + ") · " : "") + (st.total > 0 ? fmtDist(st.total) : fmtTiempo(st.tiempoTotal)) + " en total";
+    st.resumen = (st.mejorRitmo ? "Mejor ritmo: " + ritmo(st.mejorRitmo, tipo) + " (" + fmtDist(st.mejorRitmo.distancia) + (st.mejorRitmo.manual ? ", manual" : "") + ")" + (lista.length ? " · " : "") : "") + (lista.length ? (st.total > 0 ? fmtDist(st.total) : fmtTiempo(st.tiempoTotal)) + " en total" : "");
     return st;
   }
   if (tipo === "movilidad") {
     st.tiempoTotal = lista.reduce((a, s) => a + n0(s.tiempo) * (s.por_lado ? 2 : 1), 0);
-    st.resumen = st.sesiones.length + (st.sesiones.length === 1 ? " sesión" : " sesiones") + (st.tiempoTotal > 0 ? " · " + fmtSegs(st.tiempoTotal) + " en total" : "");
+    st.resumen = ses() + (st.tiempoTotal > 0 ? " · " + fmtSegs(st.tiempoTotal) + " en total" : "");
     return st;
   }
   // v262: las series por condición tienen sus propios récords (st.condiciones); el resumen de siempre usa solo las demás
-  st.condiciones = mejoresPorCondicion(lista.filter(porCondicion));
+  st.condiciones = mejoresPorCondicion(lista.concat(man).filter(porCondicion));
   st.normal = lista.filter(s => !porCondicion(s));
-  if (!st.normal.length) {
+  st.manNormal = man.filter(s => !porCondicion(s));
+  if (!st.normal.length && !st.manNormal.length) {
     const c = st.condiciones[st.condiciones.length - 1];
-    st.resumen = st.condiciones.length ? "Mejor marca: " + c.valor + " (" + c.cond + ")" + (st.condiciones.length > 1 ? " · " + st.condiciones.length + " condiciones" : "") : st.sesiones.length + (st.sesiones.length === 1 ? " sesión" : " sesiones");
+    st.resumen = st.condiciones.length ? "Mejor marca: " + c.valor + " (" + c.cond + ")" + (st.condiciones.length > 1 ? " · " + st.condiciones.length + " condiciones" : "") : ses();
     return st;
   }
-  lista = st.normal;
-  const med = tipo === "fuerza" && lista[0] ? medidaDe(lista[0].ejercicio_id) : "peso";
+  lista = st.normal.concat(st.manNormal);
+  const med = tipo === "fuerza" ? medidaDe(id) : "peso";
   if (med === "reps" || med === "tiempo") {
     const campo = med === "reps" ? "reps" : "tiempo", m = Math.max.apply(null, lista.map(x => n0(x[campo])).concat(0));
     st.medida = med;
     st.mejorReps = lista.reduce((a, x) => n0(x[campo]) > n0(a[campo]) ? x : a, lista[0]);
-    st.resumen = m > 0 ? "Récord: " + (med === "reps" ? m + " reps" : fmtSegs(m)) : st.sesiones.length + (st.sesiones.length === 1 ? " sesión" : " sesiones");
+    st.resumen = m > 0 ? "Récord: " + (med === "reps" ? m + " reps" : fmtSegs(m)) + (st.mejorReps.manual ? " (manual)" : "") : ses();
     return st;
   }
   const pesadas = lista.filter(cuentaRm);
   if (pesadas.length) {
     st.mejor = pesadas.reduce((m, s) => n0(s.peso) > n0(m.peso) || (n0(s.peso) === n0(m.peso) && n0(s.reps) > n0(m.reps)) ? s : m);
     st.mejorRm = pesadas.reduce((m, s) => rm(s) > rm(m) ? s : m);
-    st.resumen = "Récord: " + serieTexto(st.mejor) + " · 1RM est. " + num(Math.round(rm(st.mejorRm))) + " kg";
+    st.resumen = "Récord: " + serieTexto(st.mejor) + (st.mejor.manual ? " (manual)" : "") + " · 1RM est. " + num(Math.round(rm(st.mejorRm))) + " kg";
   } else {
     st.mejorReps = lista.reduce((m, s) => n0(s.reps) > n0(m.reps) ? s : m);
-    st.resumen = "Récord: " + n0(st.mejorReps.reps) + " reps";
+    st.resumen = "Récord: " + n0(st.mejorReps.reps) + " reps" + (st.mejorReps.manual ? " (manual)" : "");
   }
   return st;
 }
@@ -967,6 +978,26 @@ let columnaMedidas = true;
 const COLUMNAS_OPCIONALES = { ejercicios: ["medidas", "regiones", "tecnica"], listas: ["orden"], personales: ["ref_reps"], series: ["pct_ref"] };   // v345: personales.ref_reps y series.pct_ref (MEJ-RM-001)   // v344: listas.orden (MEJ-LISTAS-005)
 const faltanPorTabla = Object.fromEntries(Object.keys(TABLAS).map(t => [t, new Set()]));
 const columnasFaltan = faltanPorTabla.ejercicios;
+// v416 (MEJ-REC-001): tablas que pueden no existir aún en el servidor (TABLAS[t].tablaOpcional: hoy records_manuales, hasta aplicar su SQL).
+// Si el servidor dice que la tabla no existe, la app sigue sincronizando todo lo demás, no sube esa tabla y oculta «+ Añadir récord».
+// «soporte-rec» recuerda, en este dispositivo, que la última lectura de records_manuales funcionó (así se ve también sin conexión).
+const tablasAusentes = new Set();
+let soporteRec = leerGeneral("soporte-rec") === true;
+const recOk = () => soporteRec && !tablasAusentes.has("records_manuales");
+function ponerSoporteRec(v) {
+  if (soporteRec === v) return;
+  soporteRec = v;
+  try { localStorage.setItem(PREFIJO + "soporte-rec", JSON.stringify(v)); } catch { /* sin almacenamiento: solo esta sesión */ }
+  if (typeof refrescarDetalle === "function" && $("detalle") && $("detalle").open) refrescarDetalle();
+}
+async function faltaTablaOpcional(r, tabla) {
+  if (r.ok || !TABLAS[tabla].tablaOpcional || (r.status !== 404 && r.status !== 400)) return false;
+  const txt = await r.clone().text().catch(() => "");
+  if (!/PGRST205|42P01/.test(txt) && !(/could not find the table|does not exist/i.test(txt) && txt.includes(tabla))) return false;
+  tablasAusentes.add(tabla);
+  if (tabla === "records_manuales") ponerSoporteRec(false);
+  return true;
+}
 const camposDe = t => faltanPorTabla[t].size ? TABLAS[t].campos.filter(c => !faltanPorTabla[t].has(c)) : TABLAS[t].campos;
 // v263: la clasificación (Región y Técnica) solo se muestra cuando el servidor la soporta. «soporte-p8» recuerda, en este dispositivo, que la
 // última lectura de ejercicios con esas columnas funcionó (así se ve también sin conexión); se pone a false en cuanto el servidor las rechaza.
@@ -1319,7 +1350,7 @@ function volcarExtra() {
 // Un ejercicio privado heredado que no existe en la nube queda «retenido»: se conserva en el dispositivo, no se sube (el servidor ya no admite ejercicios privados nuevos) y no cuenta como pendiente.
 const retenidoEj = v => !!v.retenido && !v.compartido;
 const subibleEj = v => !retenidoEj(v) && (puedeEditarCatalogo() || (!v.compartido && (!v.user_id || v.user_id === sesion.user_id)));
-const hayPendientes = () => Object.keys(TABLAS).some(t => Object.values(db[t]).some(v => v.sucio && !(t === "ejercicios" && !subibleEj(v))));
+const hayPendientes = () => Object.keys(TABLAS).some(t => !tablasAusentes.has(t) && Object.values(db[t]).some(v => v.sucio && !(t === "ejercicios" && !subibleEj(v))));
 
 // Fechas pendientes: no adivinar el día ni sustituir un entrenamiento por el día actual.
 function fechaSerieValida(v) {
@@ -1683,7 +1714,9 @@ async function sincronizar() {
       for (const t of Object.keys(TABLAS)) {
         const desde = cursores[t] ? "&servidor_ts=gte." + encodeURIComponent(new Date(Date.parse(cursores[t]) - 5000).toISOString()) : "";
         let lectura = await leerTablaCompleta(t, desde), r = lectura.respuesta;
+        if (!r.ok && await faltaTablaOpcional(r, t)) continue;   // v416: el servidor aún no tiene esta tabla (records_manuales): se sigue con el resto
         if (!r.ok) throw new Error("No se pudo leer " + t + " (" + r.status + "). Los cambios siguen pendientes.");
+        if (TABLAS[t].tablaOpcional) { tablasAusentes.delete(t); if (t === "records_manuales") ponerSoporteRec(true); }
         for (const f of lectura.filas) {
           if (mezclar(t, f)) cambio = true;
           if (!cursores[t] || Date.parse(f.servidor_ts) > Date.parse(cursores[t])) cursores[t] = f.servidor_ts;
@@ -1694,6 +1727,7 @@ async function sincronizar() {
       // Subir lo pendiente
       fallosEjercicios = [];
       for (const t of Object.keys(TABLAS)) {
+        if (tablasAusentes.has(t)) continue;   // v416: tabla que el servidor aún no tiene: lo local se queda pendiente hasta que exista
         const pend = Object.values(db[t]).filter(v => v.sucio && !(t === "ejercicios" && !subibleEj(v)));
         if (!pend.length) continue;
         if (pend.some(v => v.conflicto)) { mostrarConflictos(); throw new Error("Revisa los cambios pendientes antes de sincronizar."); }
@@ -7766,19 +7800,22 @@ function refrescarDetalle() {
   const rec = $("detRecords"), marcas = $("detMarcas");
   rec.textContent = ""; marcas.textContent = "";
   let puntos = [], etiqueta = v => num(v);
-  if (!st.lista.length) {
-    rec.innerHTML = '<p class="vacio-lista">Aún no hay series hechas. Añádelas desde un día de la semana con «+ Ejercicio».</p>';
+  const deMano = x => x && x.manual ? "Manual · " : "";   // v416 (MEJ-REC-001): la marca ganadora es un récord apuntado a mano
+  const conSes = st.sesiones.length > 0;   // v416: sin series hechas (solo récords manuales) no se pintan Sesiones ni totales
+  pintarRecsManuales(e, tipo);
+  if (!st.lista.length && !(st.man || []).length) {
+    rec.innerHTML = '<p class="vacio-lista">Aún no hay series hechas. Añádelas desde un día de la semana con «+ Ejercicio»' + (recOk() && tipo !== "movilidad" ? ' o apunta una marca con «+ Añadir récord»' : '') + '.</p>';
     $("detGraficaTit").textContent = "Progreso";
   } else if (esDistancia(tipo)) {
-    if (st.mejorRitmo) rec.appendChild(recuadro("Mejor ritmo", ritmo(st.mejorRitmo, tipo), fmtDist(st.mejorRitmo.distancia) + " en " + fmtTiempo(st.mejorRitmo.tiempo) + " · " + fechaCorta(st.mejorRitmo.fecha), true));
-    rec.appendChild(recuadro("Distancia total", fmtDist(st.total), plural(st.sesiones.length, "sesión", "sesiones") + " · " + plural(st.lista.length, "serie", "series")));
+    if (st.mejorRitmo) rec.appendChild(recuadro("Mejor ritmo", ritmo(st.mejorRitmo, tipo), deMano(st.mejorRitmo) + fmtDist(st.mejorRitmo.distancia) + " en " + fmtTiempo(st.mejorRitmo.tiempo) + " · " + fechaCorta(st.mejorRitmo.fecha), true));
+    if (conSes) rec.appendChild(recuadro("Distancia total", fmtDist(st.total), plural(st.sesiones.length, "sesión", "sesiones") + " · " + plural(st.lista.length, "serie", "series")));
     if (st.tiempoTotal > 0) rec.appendChild(recuadro("Tiempo total", fmtTiempo(st.tiempoTotal), ""));
     (st.marcas || []).forEach(s => {
       const li = document.createElement("li");
       li.innerHTML = '<span class="m-d"></span><span class="m-t"></span><span class="m-f"></span>';
       li.querySelector(".m-d").textContent = fmtDist(s.distancia);
       li.querySelector(".m-t").textContent = fmtTiempo(s.tiempo) + " · " + ritmo(s, tipo);
-      li.querySelector(".m-f").textContent = fechaCorta(s.fecha);
+      li.querySelector(".m-f").textContent = (s.manual ? "Manual · " : "") + fechaCorta(s.fecha);
       marcas.appendChild(li);
     });
     const km = tipo === "carrera";
@@ -7792,9 +7829,9 @@ function refrescarDetalle() {
     $("detGraficaTit").textContent = "Progreso · minutos por sesión";
     puntos = st.sesiones.slice(-12).map(s => ({ f: s.fecha, v: Math.round(s.series.reduce((m, x) => m + segs(x), 0) / 6) / 10 }));
     etiqueta = v => num(v) + " min";
-  } else if (st.normal && !st.normal.length) {
+  } else if (st.normal && !st.normal.length && !(st.manNormal || []).length) {
     // v262: solo series por condición (p. ej. pasos de granjero): una marca por condición, sin ganador entre condiciones distintas
-    rec.appendChild(recuadro("Sesiones", String(st.sesiones.length), plural(st.lista.length, "serie", "series"), true));
+    if (conSes) rec.appendChild(recuadro("Sesiones", String(st.sesiones.length), plural(st.lista.length, "serie", "series"), true));
     if (!st.condiciones.length) rec.appendChild(recuadro("Marcas", "—", "Se comparan con la misma carga y distancia (con su tiempo) o la misma carga por tiempo o repeticiones"));
     $("detGraficaTit").textContent = "Progreso · series por sesión";
     puntos = st.sesiones.slice(-12).map(s => ({ f: s.fecha, v: s.series.length }));
@@ -7802,23 +7839,23 @@ function refrescarDetalle() {
   } else if (medida === "reps" || medida === "tiempo") {
     // Peso corporal: el récord son las repeticiones (o el tiempo) máximas de una serie
     const campo = medida === "reps" ? "reps" : "tiempo", fmtV = v => medida === "reps" ? v + " reps" : fmtSegs(v);
-    const val = (st.normal || st.lista).filter(x => n0(x[campo]) > 0 && !x.calentamiento);
+    const val = (st.normal || st.lista).concat(st.manNormal || []).filter(x => n0(x[campo]) > 0 && !x.calentamiento);
     const mejor = val.reduce((m, x) => !m || n0(x[campo]) > n0(m[campo]) ? x : m, null);
-    if (mejor) rec.appendChild(recuadro(medida === "reps" ? "Máximo de repeticiones" : "Tiempo máximo", fmtV(n0(mejor[campo])), (n0(mejor.peso) > 0 ? "con " + num(mejor.peso) + " kg · " : "") + fechaCorta(mejor.fecha), true));
-    rec.appendChild(recuadro("Sesiones", String(st.sesiones.length), plural(st.lista.length, "serie", "series")));
+    if (mejor) rec.appendChild(recuadro(medida === "reps" ? "Máximo de repeticiones" : "Tiempo máximo", fmtV(n0(mejor[campo])), deMano(mejor) + (n0(mejor.peso) > 0 ? "con " + num(mejor.peso) + " kg · " : "") + fechaCorta(mejor.fecha), true));
+    if (conSes) rec.appendChild(recuadro("Sesiones", String(st.sesiones.length), plural(st.lista.length, "serie", "series")));
     $("detGraficaTit").textContent = "Progreso · " + (medida === "reps" ? "repeticiones máximas" : "tiempo máximo") + " por sesión";
     puntos = st.sesiones.slice(-12).map(x => ({ f: x.fecha, v: Math.max.apply(null, x.series.filter(y => !porCondicion(y)).map(y => n0(y[campo])).concat(0)) }));
     etiqueta = v => medida === "reps" ? num(v) + " reps" : fmtSegs(Math.round(v));
   } else if (st.mejor) {
-    rec.appendChild(recuadro("Peso máximo", num(st.mejor.peso) + " kg", "× " + n0(st.mejor.reps) + " · " + fechaCorta(st.mejor.fecha), true));
-    rec.appendChild(recuadro("1RM estimado", num(Math.round(rm(st.mejorRm))) + " kg", serieTexto(st.mejorRm) + " · " + fechaCorta(st.mejorRm.fecha)));
-    rec.appendChild(recuadro("Sesiones", String(st.sesiones.length), plural(st.lista.length, "serie", "series")));
+    rec.appendChild(recuadro("Peso máximo", num(st.mejor.peso) + " kg", deMano(st.mejor) + "× " + n0(st.mejor.reps) + " · " + fechaCorta(st.mejor.fecha), true));
+    rec.appendChild(recuadro("1RM estimado", num(Math.round(rm(st.mejorRm))) + " kg", deMano(st.mejorRm) + serieTexto(st.mejorRm) + " · " + fechaCorta(st.mejorRm.fecha)));
+    if (conSes) rec.appendChild(recuadro("Sesiones", String(st.sesiones.length), plural(st.lista.length, "serie", "series")));
     $("detGraficaTit").textContent = "Progreso · 1RM estimado";
     puntos = st.sesiones.slice(-12).map(s => ({ f: s.fecha, v: Math.max.apply(null, s.series.filter(cuentaRm).map(rm).concat(0)) }));
     etiqueta = v => num(Math.round(v * 10) / 10) + " kg";
   } else {
-    rec.appendChild(recuadro("Más repeticiones", n0(st.mejorReps.reps) + " reps", fechaCorta(st.mejorReps.fecha), true));
-    rec.appendChild(recuadro("Sesiones", String(st.sesiones.length), plural(st.lista.length, "serie", "series")));
+    rec.appendChild(recuadro("Más repeticiones", n0(st.mejorReps.reps) + " reps", deMano(st.mejorReps) + fechaCorta(st.mejorReps.fecha), true));
+    if (conSes) rec.appendChild(recuadro("Sesiones", String(st.sesiones.length), plural(st.lista.length, "serie", "series")));
     $("detGraficaTit").textContent = "Progreso · repeticiones";
     puntos = st.sesiones.slice(-12).map(s => ({ f: s.fecha, v: Math.max.apply(null, s.series.map(x => n0(x.reps))) }));
     etiqueta = v => num(v) + " reps";
@@ -7829,11 +7866,11 @@ function refrescarDetalle() {
     li.innerHTML = '<span class="m-d"></span><span class="m-t"></span><span class="m-f"></span>';
     li.querySelector(".m-d").textContent = c.cond;
     li.querySelector(".m-t").textContent = c.valor;
-    li.querySelector(".m-f").textContent = fechaCorta(c.s.fecha);
+    li.querySelector(".m-f").textContent = (c.s.manual ? "Manual · " : "") + fechaCorta(c.s.fecha);
     marcas.appendChild(li);
   });
   $("detGrafica").innerHTML = st.lista.length ? grafica(puntos, etiqueta) : "";
-  const hist = $("detHistorial"), prs = prsDe(st.lista, tipo, tipo === "fuerza" ? medidaDe(e.id) : "");
+  const hist = $("detHistorial"), prs = prsEj(e.id);   // v416: con los récords manuales como marca a batir
   hist.textContent = "";
   st.sesiones.slice().reverse().forEach(s => {
     const li = document.createElement("li");
@@ -7850,6 +7887,130 @@ function refrescarDetalle() {
     hist.appendChild(li);
   });
 }
+// ---------- v416 (MEJ-REC-001): récords manuales desde la ficha («+ Añadir récord») ----------
+// Una marca que no viene de una serie (una competición, un test, lo que hiciste antes de usar la app). Se guarda en records_manuales, solo tuya;
+// no crea series, sesiones ni nada en el calendario. Campos según el tipo y la medida del ejercicio. Se edita o borra tocándola (con Deshacer).
+let recEdit = null, recEj = null;
+function modoRecord(id) {
+  const tipo = tipoDe(id);
+  if (esDistancia(tipo)) return "dist";
+  if (tipo !== "fuerza") return "";
+  if (medidasPropias(id).length) return "cond";
+  return medidaDe(id);   // peso | reps | tiempo
+}
+const textoRecord = r => serieTexto(comoSerie(r));
+function pintarRecsManuales(e, tipo) {
+  const caja = $("detRecMan"), lista = $("detRecManLista");
+  const sop = recOk() && tipo !== "movilidad" && !!modoRecord(e.id);
+  caja.hidden = !sop;
+  lista.textContent = "";
+  if (!sop) return;
+  recsManuales(e.id).slice().reverse().forEach(r => {
+    const li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button"; b.className = "rec-man-item";
+    b.innerHTML = '<span class="rec-man-tag">Manual</span><span class="rec-man-txt"></span><span class="rec-man-f"></span>';
+    b.querySelector(".rec-man-txt").textContent = textoRecord(r) + (r.notas ? " · " + r.notas : "");
+    b.querySelector(".rec-man-f").textContent = fechaCorta(r.fecha);
+    b.setAttribute("aria-label", "Récord manual: " + textoRecord(r) + ", " + fechaCorta(r.fecha) + ". Toca para editarlo o borrarlo");
+    b.addEventListener("click", () => abrirRecord(e.id, r));
+    li.appendChild(b); lista.appendChild(li);
+  });
+}
+// Tiempo de un récord: «21:30», «1:05:00», «1:05,3» (décimas), «45 s» o «45,2 s». Un número solo: segundos en isométricos y minutos en carrera/natación.
+function leerTiempoRecord(txt, numeroSonSegundos) {
+  const t = String(txt || "").trim().toLowerCase().replace(/\s+/g, "");
+  if (!t) return 0;
+  let m = t.match(/^(\d+(?:[.,]\d+)?)(s|seg|segundos?)$/);
+  if (m) return parseFloat(m[1].replace(",", "."));
+  m = t.match(/^(\d+(?:[.,]\d+)?)(m|min|minutos?)$/);
+  if (m) return parseFloat(m[1].replace(",", ".")) * 60;
+  m = t.match(/^(\d+(?:[.,]\d+)?)$/);
+  if (m) return parseFloat(m[1].replace(",", ".")) * (numeroSonSegundos ? 1 : 60);
+  m = t.match(/^(?:(\d+):)?(\d+):(\d{1,2})(?:[.,](\d))?$/);
+  if (!m || +m[3] >= 60 || (m[1] !== undefined && +m[2] >= 60)) return NaN;
+  return (m[1] !== undefined ? +m[1] * 3600 : 0) + +m[2] * 60 + +m[3] + (m[4] ? +m[4] / 10 : 0);
+}
+// Distancia: «5 km», «400 m», «21,1 km». Sin unidad: km en carrera si es menor de 50; metros en natación y en fuerza (pasos de granjero)
+function leerDistRecord(txt, tipo) {
+  const m = String(txt || "").trim().toLowerCase().replace(",", ".").match(/^(\d+(?:\.\d+)?)\s*(km|k|m|metros)?$/);
+  if (!m) return NaN;
+  const v = parseFloat(m[1]);
+  return Math.round(m[2] === "km" || m[2] === "k" || (!m[2] && tipo === "carrera" && v < 50) ? v * 1000 : v);
+}
+const fmtTiempoCampo = seg => { const t = n0(seg); if (!(t > 0)) return ""; const h = Math.floor(t / 3600), mi = Math.floor((t % 3600) / 60), se = Math.round((t % 60) * 10) / 10;
+  return (h ? h + ":" + String(mi).padStart(2, "0") : String(mi)) + ":" + (se < 10 ? "0" : "") + num(se); };
+function abrirRecord(id, r) {
+  recEj = id; recEdit = r ? { ...r } : null;
+  const modo = modoRecord(id), tipo = tipoDe(id), propias = medidasPropias(id);
+  const ver = { peso: modo === "peso" || modo === "reps" || modo === "tiempo" || (modo === "cond" && propias.includes("carga")),
+    reps: modo === "peso" || modo === "reps" || (modo === "cond" && propias.includes("reps")),
+    dist: modo === "dist" || (modo === "cond" && propias.includes("distancia")),
+    tiempo: modo === "dist" || modo === "tiempo" || (modo === "cond" && propias.includes("tiempo")) };
+  $("rmPesoL").hidden = !ver.peso; $("rmRepsL").hidden = !ver.reps; $("rmDistL").hidden = !ver.dist; $("rmTiempoL").hidden = !ver.tiempo;
+  [$("rmPesoL"), $("rmDistL")].forEach(l => { l.parentElement.hidden = [...l.parentElement.children].every(c => c.hidden); });   // sin hueco si una fila queda vacía
+  $("rmPesoEtq").textContent = modo === "peso" ? "Peso (kg)" : "Lastre o carga (kg, opcional)";
+  $("rmRepsEtq").textContent = modo === "reps" ? "Repeticiones máximas" : "Repeticiones";
+  $("rmTiempoEtq").textContent = modo === "dist" ? "Tiempo (min:seg)" : "Tiempo (segundos)";
+  $("rmTiempo").placeholder = modo === "dist" ? "21:30, 1:05:00 o 1:05,3" : "45, 1:30 o 45,5 s";
+  $("rmDist").placeholder = tipo === "carrera" ? "5 km, 400 m…" : "100 m, 400…";
+  $("rmTit").textContent = r ? "Récord manual" : "Añadir récord";
+  $("rmDet").textContent = (nombreEj(id) || "Ejercicio") + ": una marca que no viene de una serie (una competición, un test o lo que hiciste antes de usar la app). Cuenta como récord a batir, pero no crea series ni suma a tu volumen ni a tus estadísticas.";
+  $("rmPeso").value = r && n0(r.peso) > 0 ? num(r.peso) : "";
+  $("rmReps").value = r && n0(r.reps) > 0 ? String(n0(r.reps)) : "";
+  $("rmDist").value = r && n0(r.distancia) > 0 ? (tipo === "carrera" && n0(r.distancia) >= 1000 ? num(n0(r.distancia) / 1000) + " km" : n0(r.distancia) + " m") : "";
+  $("rmTiempo").value = r && n0(r.tiempo) > 0 ? (modo === "dist" || n0(r.tiempo) >= 60 ? fmtTiempoCampo(r.tiempo) : num(r.tiempo)) : "";
+  $("rmFecha").value = r ? r.fecha : iso(new Date());
+  $("rmFecha").max = iso(new Date());
+  $("rmNota").value = r ? r.notas || "" : "";
+  $("rmAviso").textContent = "";
+  $("rmBorrar").hidden = !r;
+  $("dlgRecord").showModal();
+  const primero = ["rmPeso", "rmReps", "rmDist", "rmTiempo"].find(k => !$(k + "L").hidden && !(modo === "reps" && k === "rmPeso") && !(modo === "tiempo" && k === "rmPeso"));
+  if (!r && primero) $(primero).focus();
+}
+$("detRecAnadir").addEventListener("click", () => { if (detalleId && recOk()) abrirRecord(detalleId, null); });
+$("rmGuardar").addEventListener("click", () => {
+  const id = recEj, modo = modoRecord(id), tipo = tipoDe(id), aviso = x => { $("rmAviso").textContent = x; };
+  if (!id || !modo) { $("dlgRecord").close(); return; }
+  const vis = k => !$(k + "L").hidden, txt = k => vis(k) ? $(k).value.trim() : "";
+  const peso = txt("rmPeso") ? parseFloat(txt("rmPeso").replace(",", ".")) : 0;
+  const repsTxt = txt("rmReps"), reps = repsTxt ? (/^\d{1,4}$/.test(repsTxt) ? +repsTxt : NaN) : 0;
+  const dist = txt("rmDist") ? leerDistRecord(txt("rmDist"), tipo) : 0;
+  const tiempo = txt("rmTiempo") ? leerTiempoRecord(txt("rmTiempo"), modo !== "dist") : 0;
+  if (isNaN(peso) || peso < 0 || peso > 2000) { aviso("El peso no es válido: pon los kg (por ejemplo 100 o 102,5)."); $("rmPeso").focus(); return; }
+  if (isNaN(reps)) { aviso("Las repeticiones deben ser un número entero."); $("rmReps").focus(); return; }
+  if (isNaN(dist)) { aviso("La distancia no es válida: 5 km, 400 m…"); $("rmDist").focus(); return; }
+  if (isNaN(tiempo) || tiempo < 0) { aviso(modo === "dist" ? "El tiempo no es válido: minutos y segundos (21:30), con horas si hace falta (1:05:00)." : "El tiempo no es válido: segundos (45) o minutos y segundos (1:30)."); $("rmTiempo").focus(); return; }
+  if (modo === "peso" && !(peso > 0 && reps > 0)) { aviso("Pon el peso y las repeticiones."); $(peso > 0 ? "rmReps" : "rmPeso").focus(); return; }
+  if (modo === "reps" && !(reps > 0)) { aviso("Pon las repeticiones."); $("rmReps").focus(); return; }
+  if (modo === "tiempo" && !(tiempo > 0)) { aviso("Pon el tiempo."); $("rmTiempo").focus(); return; }
+  if (modo === "dist" && !(dist > 0 && tiempo > 0)) { aviso("Pon la distancia y el tiempo."); $(dist > 0 ? "rmTiempo" : "rmDist").focus(); return; }
+  if (modo === "cond") {
+    if (dist > 0 && !(tiempo > 0)) { aviso("Con distancia, pon también el tiempo: el récord se compara por tiempo a la misma carga y distancia."); $("rmTiempo").focus(); return; }
+    if (!(reps > 0 || tiempo > 0 || dist > 0)) { aviso("Pon la marca: repeticiones, tiempo o distancia."); return; }
+  }
+  const fecha = $("rmFecha").value;
+  if (!fecha) { aviso("Pon la fecha."); $("rmFecha").focus(); return; }
+  if (fecha > iso(new Date())) { aviso("La fecha no puede ser posterior a hoy."); $("rmFecha").focus(); return; }
+  const antes = recEdit ? { ...db.records_manuales[recEdit.id] } : null;
+  const fila = { ...(antes || {}), id: recEdit ? recEdit.id : nuevoId(), ejercicio_id: id, fecha, peso: Math.round(peso * 100) / 100, reps, distancia: dist, tiempo: Math.round(tiempo * 10) / 10,
+    notas: $("rmNota").value.trim().slice(0, 200), borrado: false };
+  delete fila.sucio; delete fila.conflicto;
+  cambiar("records_manuales", fila);
+  $("dlgRecord").close();
+  refrescarDetalle();
+  avisoDeshacer((antes ? "Récord manual cambiado: " : "Récord manual guardado: ") + nombreEj(id) + " · " + textoRecord(fila),
+    [["records_manuales", antes || { ...fila, borrado: true }], ["fn", () => { if (detalleId === id) refrescarDetalle(); }]]);
+});
+$("rmBorrar").addEventListener("click", () => {
+  if (!recEdit) return;
+  const id = recEj, antes = { ...db.records_manuales[recEdit.id] };
+  delete antes.sucio; delete antes.conflicto;
+  cambiar("records_manuales", { ...antes, borrado: true });
+  $("dlgRecord").close();
+  refrescarDetalle();
+  avisoDeshacer("Récord manual borrado (está en la papelera)", [["records_manuales", antes], ["fn", () => { if (detalleId === id) refrescarDetalle(); }]]);
+});
 // Bilbo en la ficha: ciclo activo con su tabla, aviso de reseteo y ciclos anteriores
 let bilboReset = false;
 function pintarBilbo(e) {
@@ -8524,7 +8685,9 @@ const textoObjetivo = o => !o ? "" : (o.suave ? "obj. suave ~" + fmtTiempo(o.rit
 function marcasDe(tipo) {
   const lista = seriesVivas().filter(s => hecha(s) && !s.calentamiento && tipoDe(s.ejercicio_id) === tipo && n0(s.distancia) > 0 && n0(s.tiempo) > 0 && !fueraDeMarcas(s))
     .concat(tipo === "carrera" ? carrerasHechas().map(c => ({ fecha: c.fecha, distancia: n0(c.distancia), tiempo: tiempoCarrera(c), carrera: true })) : [])
-    .concat(tipo === "carrera" ? marcasManuales().map(c => ({ fecha: c.fecha, distancia: n0(c.distancia), tiempo: n0(c.tiempo), manual: true })) : []);   // las carreras oficiales son marcas reales
+    .concat(tipo === "carrera" ? marcasManuales().map(c => ({ fecha: c.fecha, distancia: n0(c.distancia), tiempo: n0(c.tiempo), manual: true })) : [])
+    .concat(vivos("records_manuales").filter(r => ejercicioVivo(r.ejercicio_id) && tipoDe(r.ejercicio_id) === tipo && n0(r.distancia) > 0 && n0(r.tiempo) > 0)
+      .map(r => ({ fecha: r.fecha, distancia: n0(r.distancia), tiempo: n0(r.tiempo), manual: true })));   // v416 (MEJ-REC-001): récords manuales de la ficha (carrera y natación)   // las carreras oficiales son marcas reales
   return (tipo === "natacion" ? DIST_NADO : DIST_MARCAS).map(d => {
     let mejor = null;
     const evol = {};
@@ -8841,7 +9004,7 @@ function marcarComoCarrera(dia, series, nombre) {
   abrirCarrera(null, { nombre, fecha: dia.id, distancia: Math.round(d), tiempo: Math.round(t), desnivel_pos: Math.round(hechas.reduce((x, s) => x + n0(s.desnivel_pos), 0)), fc_media: tf ? Math.round(conFc.reduce((x, s) => x + n0(s.fc_media) * n0(s.tiempo), 0) / tf) : 0 });
 }
 function marcasFuerza(cont) {
-  const ejs = vivos("ejercicios").filter(e => tipoDe(e.id) === "fuerza" && seriesDe(e.id).length);
+  const ejs = vivos("ejercicios").filter(e => tipoDe(e.id) === "fuerza" && (seriesDe(e.id).length || recsManuales(e.id).length));   // v416: también con solo récords manuales
   const caja = apartadoMarcas(cont, "fuerza", "Fuerza", ejs.length);
   if (!ejs.length) { caja.appendChild(nota("Cuando apuntes series de fuerza, aquí verás tu récord y tu 1RM estimado de cada ejercicio, separados por pierna, torso, brazos y core.")); return; }
   ["Pierna", "Torso", "Brazos", "Core", "Otros"].forEach(region => {
@@ -8853,7 +9016,7 @@ function marcasFuerza(cont) {
       const m = st.mejor || st.mejorReps;
       const sinPeso = m && !st.mejor ? (st.medida === "tiempo" ? fmtSegs(n0(m.tiempo)) : n0(m.reps) + (n0(m.reps) === 1 ? " rep" : " reps")) + (n0(m.peso) > 0 ? " · " + num(m.peso) + " kg" : "") + (m.por_lado ? " por lado" : "") : "";
       const c = !m && (st.condiciones || []).length ? st.condiciones[st.condiciones.length - 1] : null;   // v262: solo marcas por condición
-      return { celdas: [e.nombre, m ? (st.mejor ? serieTexto(m) : sinPeso) : c ? c.valor + " (" + c.cond + ")" + (st.condiciones.length > 1 ? " · +" + (st.condiciones.length - 1) : "") : "—", st.mejorRm ? num(Math.round(rm(st.mejorRm))) + " kg" : "—", m ? fechaCorta(m.fecha) : c ? fechaCorta(c.s.fecha) : ""], alPulsar: () => abrirDetalle(e.id) };
+      return { celdas: [e.nombre, m ? (st.mejor ? serieTexto(m) : sinPeso) + (m.manual ? " · manual" : "") : c ? c.valor + " (" + c.cond + ")" + (st.condiciones.length > 1 ? " · +" + (st.condiciones.length - 1) : "") : "—", st.mejorRm ? num(Math.round(rm(st.mejorRm))) + " kg" : "—", m ? fechaCorta(m.fecha) : c ? fechaCorta(c.s.fecha) : ""], alPulsar: () => abrirDetalle(e.id) };
     })));
     caja.appendChild(s);
   });
@@ -13444,7 +13607,7 @@ $("toastBtn").addEventListener("click", () => {
 // «borrado de una vez» (filas seguidas con ≤ 1 s entre ellas, de cualquier tabla: p. ej. un mesociclo con sus series), y «Restaurar» las desmarca
 // con cambiar() (se sincroniza como cualquier cambio), con Deshacer. Sin Supabase ni borrado físico (la limpieza automática es la parte 4.14, grupo 4).
 // No incluye: entradas quitadas de una lista (no son filas propias), el texto del día ni los ciclos Bilbo internos. Ejercicios: solo los propios.
-const PAPELERA_DIAS = 30, PAPELERA_TABLAS = ["series", "ejercicios", "plantillas", "listas", "mesociclos", "molestias", "carreras"];
+const PAPELERA_DIAS = 30, PAPELERA_TABLAS = ["series", "ejercicios", "plantillas", "listas", "mesociclos", "molestias", "carreras", "records_manuales"];   // v416: récords manuales
 function gruposPapelera() {
   const desde = Date.now() - PAPELERA_DIAS * 864e5, filas = [];
   PAPELERA_TABLAS.forEach(t => Object.values(db[t] || {}).forEach(f => {
@@ -13469,6 +13632,7 @@ function describirGrupoPapelera(g) {
   nom(por.ejercicios, "nombre", "Ejercicio", "ejercicios");
   nom(por.carreras, "nombre", "Carrera", "carreras");
   nom(por.molestias, "zona", "Molestia", "molestias");
+  if (por.records_manuales) { const r = por.records_manuales; partes.push(r.length === 1 ? "Récord manual de «" + (nombreEj(r[0].ejercicio_id) || "ejercicio") + "»" : r.length + " récords manuales"); if (r.length === 1) detalle.push(textoRecord(r[0]) + " · " + fechaCorta(r[0].fecha)); }   // v416
   if (por.series) {
     const s = por.series, ejs = [...new Set(s.map(x => nombreEj(x.ejercicio_id)).filter(Boolean))];
     const fechas = [...new Set(s.map(x => x.fecha).filter(Boolean))].sort(), grs = [...new Set(s.map(x => x.grupo || "").filter(Boolean))];
@@ -14220,7 +14384,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v415" + (BETA ? " beta" : "");
+const VERSION_APP = "v416" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

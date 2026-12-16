@@ -3581,3 +3581,14 @@ summary:focus-visible, .ms-tit:focus-visible { outline: 2px solid var(--accent);
 .comp-cad { margin: -4px 0 0; font-size: 13px; line-height: 1.35; color: var(--muted-txt); }
 .comp-cad.comp-cad-mal { color: var(--error, #b3261e); font-weight: 600; }
 .comp-campo[hidden] { display: none; }
+
+/* v416 (MEJ-REC-001): récords manuales en la ficha del ejercicio («+ Añadir récord») */
+.rec-man { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.rec-man[hidden], #dlgRecord .campo[hidden], #dlgRecord .fila[hidden] { display: none; }
+.rec-man-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rec-man-lista:empty { display: none; }
+.rec-man-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 8px 10px; text-align: left; font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.rec-man-tag { flex: none; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; color: var(--gold); background: var(--gold-soft); }
+.rec-man-txt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rec-man-f { flex: none; font-size: 13px; color: var(--muted-txt); }
+#detRecAnadir { align-self: flex-start; }

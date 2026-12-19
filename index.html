@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://qtdvehlewuuljolistlw.supabase.co blob: data:">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://qqyedigitphvitejquxo.supabase.co https://generativelanguage.googleapis.com blob: data:">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fuerza y Ritmo</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v356">
+<link rel="stylesheet" href="estilos.css?v=v421">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -178,14 +178,14 @@
       <div class="lista-tarjetas" id="listaPlantillas"></div>
     </section>
     <section class="plan-sec" data-sec="mesociclos">
-      <div class="sec-cab"><h3>Mesociclos</h3><span class="sec-botones"><button type="button" class="nav-btn ia-btn" data-asistente="meso">✨ Con IA</button><button type="button" class="nav-btn" id="selMesoEntrar" hidden>Seleccionar</button><button type="button" class="nav-btn" id="nuevoMeso">+ Nuevo</button></span></div>
+      <div class="sec-cab"><h3>Mesociclos</h3><span class="sec-botones"><button type="button" class="nav-btn ia-btn" data-asistente="meso">✨ Con IA</button><button type="button" class="nav-btn" id="selMesoEntrar" hidden>Seleccionar</button><label class="nav-btn meso-doc-btn" title="Importar un plan de varias semanas desde un documento o una foto">Importar…<input type="file" id="mesoDocArchivo" accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xls,.ods,image/*,application/pdf" hidden></label><button type="button" class="nav-btn" id="nuevoMeso">+ Nuevo</button></span></div>
       <div class="lista-tarjetas" id="listaMesos"></div>
     </section>
     <section class="plan-sec" data-sec="documento">
       <h3>Importar entrenamiento</h3>
       <p class="vacio-lista">Trae un entrenamiento o un plan que ya tengas: un documento (PDF, Word, Excel, CSV o texto) o su texto pegado. La app lo lee y te enseña una vista previa para revisarlo; no guarda nada hasta que eliges dónde.</p>
       <div class="botonera"><label class="anadir doc-btn">Importar documento…<input type="file" id="iaDocArchivo" accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xls,.ods,image/*,application/pdf" hidden></label><button type="button" class="nav-btn" id="impTextoAbrir">Pegar texto</button></div>
-      <p class="menu-det nota">Reconoce el formato de la app y planes sencillos con sesiones y ejercicios (por ejemplo «Sentadilla: 3x10»). Una foto o un PDF escaneado no tienen texto que la app pueda leer: te prepara un prompt para que se lo pases a una IA junto con el archivo. Si el plan trae ejercicios que no tienes, la app te pregunta antes de crearlos.</p>
+      <p class="menu-det nota" id="docNotaIA">Con tu clave de Gemini (Ajustes → IA con tu propia clave), la IA lee e interpreta el documento o la foto directamente y te enseña el resultado. Sin clave, la app reconoce su propio formato y planes sencillos (por ejemplo «Sentadilla: 3x10»); una foto o un PDF escaneado no tienen texto que leer: te prepara un prompt para tu IA («Enviar a mi IA» en el móvil, «Abrir ChatGPT» o «Abrir Gemini» en el ordenador, o copiándolo). Si el plan trae ejercicios que no tienes, la app te pregunta antes de crearlos.</p>
     </section>
     <section class="plan-sec" data-sec="importar">
       <h3>Importar carreras y natación</h3>
@@ -235,6 +235,23 @@
         <label class="campo">FC en reposo (opcional, zonas por reserva) <input id="ajFcReposo" inputmode="numeric" pattern="[0-9]*"></label>
       </div>
       <label class="campo">Series importadas con mucho desnivel (pendiente media de más del 4 %) <select id="ajDesnivel"><option value="excluir">No cuentan para las marcas por distancia</option><option value="contar">Cuentan, con su ritmo ajustado</option></select></label>
+    </section>
+    <section class="plan-sec" data-sec="iaclave">
+      <h3>IA con tu propia clave</h3>
+      <p class="vacio-lista">Con tu clave de Gemini (Google), la IA lee e interpreta los documentos y las fotos que importas y crea planes desde «Crear con IA», sin copiar ni pegar. Siempre ves el resultado antes de guardarlo.</p>
+      <p class="ia-clave-estado" id="iaClaveEstado" role="status"></p>
+      <label class="campo">Clave de Gemini <input id="iaClaveInput" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Pega aquí tu clave"></label>
+      <div class="botonera"><button type="button" class="anadir" id="iaClaveGuardar">Guardar y comprobar</button><button type="button" class="nav-btn" id="iaClaveBorrar" hidden>Borrar clave</button></div>
+      <p class="aviso" id="iaClaveAviso" role="status"></p>
+      <details class="ia-clave-ayuda"><summary>Cómo conseguir una clave gratis (2 minutos)</summary>
+        <ol>
+          <li>Abre <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> y entra con tu cuenta de Google.</li>
+          <li>Pulsa «Create API key» (crear clave de API).</li>
+          <li>Copia la clave, pégala aquí arriba y pulsa «Guardar y comprobar».</li>
+        </ol>
+        <p>El nivel gratuito tiene un límite de peticiones al día, de sobra para importar planes de vez en cuando. Si lo superas, espera o activa la facturación en tu cuenta de Google (pagas tú, por uso). Una suscripción de ChatGPT Plus o Gemini Advanced no sirve como clave.</p>
+      </details>
+      <p class="menu-det nota">Privacidad: la clave se guarda solo en este dispositivo, para tu cuenta; no se sube a la nube, no va en las copias de seguridad y se borra al cerrar sesión. Al usarla se envía a Google el documento o el texto del prompt (que puede incluir tus 1RM, marcas y molestias si los tienes), nunca tu nombre ni tu correo. En el nivel gratuito, Google puede usar lo enviado para mejorar sus productos.</p>
     </section>
     <section class="plan-sec" data-sec="ayuda">
       <h3>Instrucciones de uso</h3>
@@ -351,8 +368,8 @@
     <button class="cerrar" aria-label="Cerrar" autofocus>✕</button>
   </form>
   <div class="d-cuerpo">
+    <p id="detAvisoLectura" class="aviso-estim" hidden>Ficha en modo consulta: se abre desde el entreno y aquí no se edita. Al cerrarla vuelves a la misma serie.</p>
     <p id="detAvisoComun" class="aviso-estim" hidden>Ejercicio del catálogo común: solo lo editan el administrador y quien él autorice. Tus series y tu 1RM son solo tuyos.</p>
-    <p id="detAvisoLectura" class="aviso-estim" hidden>Ficha en modo consulta: se abre desde el entrenamiento y aquí no se edita. Al cerrarla vuelves a la misma serie.</p>
     <label id="detCompSec" class="permiso" hidden><input type="checkbox" id="detComp"> En el catálogo común (lo ven todos los usuarios aprobados)</label>
     <section id="detMedidaSec" hidden>
       <h3>Cómo se hace y cómo mides tu progreso</h3>
@@ -469,23 +486,6 @@
     </div>
   </form>
 </dialog>
-<dialog id="dlgFechaPlant" aria-label="Elegir fecha">
-  <form method="dialog" class="d-cab">
-    <h3 class="d-tit">Añadir a una fecha</h3>
-    <button class="cerrar" aria-label="Cerrar">✕</button>
-  </form>
-  <div class="d-cuerpo">
-    <p class="menu-det" id="fpResumen" style="padding:0"></p>
-    <label class="campo">Fecha <input id="fpFecha" type="date" min="1000-01-01" max="9999-12-31" aria-describedby="fpElegida"></label>
-    <p class="eb-nota" id="fpElegida" role="status"></p>
-    <p class="aviso" id="fpAviso" role="status"></p>
-    <div class="d-botones">
-      <button type="button" class="nav-btn" id="fpCancelar">Cancelar</button>
-      <button type="button" class="anadir" id="fpAnadir" disabled>Añadir</button>
-    </div>
-  </div>
-</dialog>
-
 <dialog id="dlgRitmos" aria-labelledby="crTitulo">
   <form method="dialog" class="d-cab">
     <h3 id="crTitulo" class="d-tit">Calculadora de ritmos</h3>
@@ -528,21 +528,6 @@
   </form>
 </dialog>
 
-<dialog id="dlgPlantilla" aria-label="Plantilla">
-  <form method="dialog" class="d-cab">
-    <h3 class="d-tit" id="plTit">Plantilla</h3>
-    <button class="cerrar" aria-label="Cerrar">✕</button>
-  </form>
-  <div class="d-cuerpo" id="plCuerpo"></div>
-</dialog>
-<dialog id="dlgCalent" aria-label="Calentamiento guardado">
-  <form method="dialog" class="d-cab">
-    <h3 class="d-tit" id="calTit">Calentamiento</h3>
-    <button class="cerrar" aria-label="Cerrar">✕</button>
-  </form>
-  <div class="d-cuerpo" id="calCuerpo"></div>
-</dialog>
-
 <dialog id="dlgBloque" aria-label="Nueva superserie">
   <form method="dialog" class="d-cab">
     <h3 class="d-tit">Nueva superserie</h3>
@@ -560,6 +545,38 @@
     <div class="d-botones">
       <button type="button" class="nav-btn" id="blqVacio" title="Una superserie sin ejercicios: luego arrastras ejercicios del entreno dentro con ≡">Crear vacío</button>
       <button type="button" class="anadir" id="blqCrear">Crear superserie</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlgPlantilla" aria-label="Plantilla">
+  <form method="dialog" class="d-cab">
+    <h3 class="d-tit" id="plTit">Plantilla</h3>
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+  </form>
+  <div class="d-cuerpo" id="plCuerpo"></div>
+</dialog>
+<dialog id="dlgCalent" aria-label="Calentamiento guardado">
+  <form method="dialog" class="d-cab">
+    <h3 class="d-tit" id="calTit">Calentamiento</h3>
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+  </form>
+  <div class="d-cuerpo" id="calCuerpo"></div>
+</dialog>
+
+<dialog id="dlgFechaPlant" aria-label="Elegir fecha">
+  <form method="dialog" class="d-cab">
+    <h3 class="d-tit">Añadir a una fecha</h3>
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+  </form>
+  <div class="d-cuerpo">
+    <p class="menu-det" id="fpResumen" style="padding:0"></p>
+    <label class="campo">Fecha <input id="fpFecha" type="date" min="1000-01-01" max="9999-12-31" aria-describedby="fpElegida"></label>
+    <p class="eb-nota" id="fpElegida" role="status"></p>
+    <p class="aviso" id="fpAviso" role="status"></p>
+    <div class="d-botones">
+      <button type="button" class="nav-btn" id="fpCancelar">Cancelar</button>
+      <button type="button" class="anadir" id="fpAnadir" disabled>Añadir</button>
     </div>
   </div>
 </dialog>
@@ -748,13 +765,15 @@
       <label class="campo">Material <input id="iaMaterial" placeholder="Gimnasio completo, mancuernas en casa, pista…" autocomplete="off"></label>
       <label class="campo">Limitaciones <input id="iaLimites" placeholder="Molestias de rodilla, 45 min por sesión…" autocomplete="off"></label>
       <label class="campo">Prompt para la IA <textarea id="iaTexto" readonly rows="7"></textarea></label>
-      <div class="d-botones"><span class="menu-det nota" id="iaCopiarAviso" role="status"></span><button type="button" class="anadir" id="iaCopiar">Copiar prompt</button></div>
+      <div class="d-botones"><span class="menu-det nota" id="iaCopiarAviso" role="status"></span><button type="button" class="nav-btn" id="iaCompartir" hidden>Enviar a mi IA…</button><a class="nav-btn ia-web" id="iaAbrirChatGPT" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" hidden>Abrir ChatGPT</a><a class="nav-btn ia-web" id="iaAbrirGemini" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" hidden>Abrir Gemini</a><button type="button" class="anadir" id="iaCopiar">Copiar prompt</button><button type="button" class="anadir ia-generar" id="iaGenerar" hidden>✨ Crear con mi IA</button></div>
+      <p class="menu-det nota" id="iaGenerarNota" hidden>«✨ Crear con mi IA» envía a Gemini, con tu clave, el texto del prompt de arriba.</p>
       <p class="aviso-estim">Las rutinas que propone una IA son sugerencias generales, no un plan médico ni personalizado. Revísalas y adáptalas a cómo te encuentres.</p>
     </div>
     <div id="iaPegar" class="ia-paso" hidden>
+      <p class="ia-estado" id="iaEstadoIA" role="status" hidden></p>
       <label class="campo">Texto del entreno · puedes editarlo <textarea id="iaRespuesta" rows="9" placeholder="Pega aquí la respuesta completa de la IA (empieza por «RUTINA:»)"></textarea></label>
       <p class="aviso" id="iaError" role="status"></p>
-      <div class="d-botones"><button type="button" class="nav-btn" id="iaDocumentoAyuda" hidden>Preparar conversión con mi IA</button><button type="button" class="anadir" id="iaRevisar">Revisar entreno</button></div>
+      <div class="d-botones"><button type="button" class="nav-btn" id="iaDocumentoAyuda" hidden>Preparar conversión con mi IA</button><button type="button" class="nav-btn ia-generar" id="iaInterpretar" hidden>✨ Interpretar con mi IA</button><button type="button" class="anadir" id="iaRevisar">Revisar entreno</button></div>
     </div>
     <div id="iaVistaCaja" class="ia-paso" hidden>
       <h3 id="iaVistaTit" class="ia-tit"></h3>
@@ -962,7 +981,7 @@
       <p>En <b>Entrenos → Crear o importar</b> eliges objetivo, días, nivel, material y limitaciones. Copia el prompt, pégalo en ChatGPT, Claude u otra IA y pega su respuesta en el paso 2.</p>
       <p>La app te muestra una vista previa y lo guarda como plantillas, en una <b>lista de entrenamientos</b> (si cambia cada semana, cada semana va en su bloque) o como mesociclo. Crea los ejercicios que falten. Si algo no encaja, te dice qué línea falla.</p>
       <p><b>Entrenamiento suelto:</b> en «¿Qué quieres?» elige «Entreno suelto», el tipo de sesión (pierna, torso, series, umbral, tirada larga, natación, «Otro»…), la duración y la intensidad. Tus molestias activas y tus ritmos van en el prompt. Al pegar la respuesta, elige el día y pulsa <b>Añadir al día</b> (y, si quieres, guárdala también como plantilla).</p>
-      <p><b>Importar un documento:</b> en Entrenos → Crear o importar → <b>Importar entrenamiento</b>, «Importar documento…» admite PDF, Word (.docx), Excel (.xlsx), CSV o texto, y «Pegar texto» lee un plan pegado. La app extrae el texto y lo abre para revisarlo y editarlo. Reconoce el formato de la app y estructuras sencillas con sesiones y ejercicios como «Sentadilla: 3x10». Si no reconoce alguna línea, la conserva para corregirla o preparar una conversión con tu IA. Después puedes editar las cantidades, elegir una sesión y fecha para el calendario, o asignar días y revisar un mesociclo antes de rellenarlo. Un PDF escaneado o una foto no tienen texto que leer: la app te lo dice y te prepara el prompt para que adjuntes el archivo a la IA. Si el plan (o la respuesta de una IA) trae ejercicios que no tienes, la vista previa lo indica y, al guardar, la app te pregunta antes de crearlos; si alguno ya lo tienes con otro nombre, elígelo en su desplegable.</p>
+      <p><b>Importar un documento:</b> en Entrenos → Crear o importar → <b>Importar entrenamiento</b>, «Importar documento…» admite PDF, Word (.docx), Excel (.xlsx), CSV o texto, y «Pegar texto» lee un plan pegado. La app extrae el texto y lo abre para revisarlo y editarlo. Reconoce el formato de la app y estructuras sencillas con sesiones y ejercicios como «Sentadilla: 3x10». Si no reconoce alguna línea, la conserva para corregirla o preparar una conversión con tu IA. Después puedes editar las cantidades, elegir una sesión y fecha para el calendario, o asignar días y revisar un mesociclo antes de rellenarlo. Un PDF escaneado o una foto no tienen texto que leer: la app te lo dice y te prepara el prompt para que adjuntes el archivo a la IA (en el móvil, «Enviar a mi IA» lo abre en tu app de IA con el archivo; en el ordenador, «Abrir ChatGPT» o «Abrir Gemini» copian el prompt y abren la web, donde adjuntas el archivo). <b>Con tu clave de Gemini</b> (Ajustes → <b>IA con tu propia clave</b>), la IA lee directamente el documento o la foto y lo convierte; en «Crear con IA», «✨ Crear con mi IA» genera el plan sin copiar ni pegar. En <b>Plantillas y mesociclos → Mesociclos</b>, «Importar…» hace lo mismo y lleva el plan al editor de mesociclo. Si el plan (o la respuesta de una IA) trae ejercicios que no tienes, la vista previa lo indica y, al guardar, la app te pregunta antes de crearlos; si alguno ya lo tienes con otro nombre, elígelo en su desplegable.</p>
       <p><b>Media maratón y maratón:</b> además de 5 y 10 km. Puedes poner tu marca objetivo y la fecha de la carrera (las semanas se cuentan hasta ella). El prompt incluye tus marcas previstas de Marcas (VDOT y Riegel) y pide descarga y tapering antes de la carrera. Las tiradas largas pueden llevar ritmos distintos por tramos.</p>
       <p>En <b>Entrenos → Plantillas y mesociclos → Rutinas tipo</b> tienes algunos ejemplos listos. Todo se copia a tus plantillas y lo puedes editar como cualquier otra.</p>
       <p>Son sugerencias generales, no un plan médico ni personalizado.</p>
@@ -1298,6 +1317,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v356"></script>
+<script src="app.js?v=v421"></script>
 </body>
 </html>

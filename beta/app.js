@@ -12167,7 +12167,7 @@ function pintarCamposIA() {
   $("iaPrompt").classList.toggle("con-doc", !!docIA);
   $("iaDocNota").hidden = !docIA;
   if (docIA) $("iaDocNota").textContent = docIA.sinTexto
-    ? "📄 «" + docIA.nombre + "» no tiene texto que la app pueda leer (foto o PDF escaneado). Copia el prompt y pégalo en ChatGPT, Claude u otra IA adjuntando el documento; después pega aquí su respuesta (paso 2)."
+    ? "📄 «" + docIA.nombre + "» no tiene texto que la app pueda leer (foto o PDF escaneado). Copia el prompt y pégalo en ChatGPT, Claude u otra IA adjuntando el documento; después pega aquí su respuesta (paso 2)." + (navigator.share ? " También puedes usar «Enviar a mi IA»." : "") + " Con tu clave de Gemini (Ajustes → IA con tu propia clave), la app lo lee sola."
     : "📄 Prompt preparado con el texto de «" + docIA.nombre + "»" + (docIA.cortado ? " (es largo: va la primera parte)" : "") + ". Cópialo, pégalo en tu IA y pega aquí su respuesta (paso 2).";
   const sesion = $("iaModo").value === "sesion", carrera = !sesion && !!CARRERA_IA[$("iaObjetivo").value];
   $("iaCamposPlan").hidden = sesion;

@@ -3625,3 +3625,44 @@ summary:focus-visible, .ms-tit:focus-visible { outline: 2px solid var(--accent);
 .ec-s-act .ec-s-m { color: var(--accent-txt); }
 .ec-s-ahora { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--card); font-size: 12px; font-weight: 700; }
 .ec-ej-cab:focus-visible, .ec-s:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* v418 (MEJ-IMP-003 + MEJ-001 parcial): IA con la clave propia (Gemini), «Importar…» en Mesociclos y «Enviar a mi IA» */
+.meso-doc-btn { cursor: pointer; display: inline-flex; align-items: center; }
+.meso-doc-btn:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ia-estado { margin: 0 0 8px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-txt); font-weight: 700; }
+.ia-estado[hidden] { display: none; }
+.ia-generar { white-space: normal; }
+.ia-clave-estado { margin: 4px 0 8px; font-size: 14px; color: var(--muted-txt); overflow-wrap: anywhere; }
+.ia-clave-estado.ok { color: var(--accent-txt); font-weight: 700; }
+#iaClaveInput { width: 100%; font-size: 16px; }
+.ia-clave-ayuda { margin: 8px 0; font-size: 14px; }
+.ia-clave-ayuda summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--accent-txt); }
+.ia-clave-ayuda ol { margin: 4px 0 8px; padding-left: 22px; }
+.ia-clave-ayuda li { margin: 4px 0; }
+.ia-clave-ayuda p { margin: 6px 0; color: var(--muted-txt); }
+#iaClaveAviso.bien { color: var(--accent-txt); }
+
+/* v419: en el ordenador, «Abrir ChatGPT / Gemini» (copian el prompt y abren la web en otra pestaña) */
+.ia-web { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.ia-web[hidden] { display: none; }
+
+/* v420: vista previa de la importación compacta, como la tarjeta del día («✎ Editar» despliega las herramientas de cada ejercicio) */
+#iaVista .ia-ej-editor { border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 6px 8px 8px; margin: 6px 0; }
+#iaVista .ia-ej-editor.ia-ej-abierto { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.ia-ej-cab { display: flex; align-items: center; gap: 8px; }
+.ia-ej-tit { flex: 1; min-width: 0; margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.ia-ej-etq { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--gold-soft); color: var(--fg); vertical-align: middle; }
+.ia-ej-etq.posible { background: var(--accent-soft); color: var(--accent-txt); }
+.ia-ej-toggle { flex: none; min-height: 44px; padding: 6px 12px; font-size: 14px; }
+.ia-ej-nota { margin: 2px 0 0; font-size: 13px; color: var(--muted-txt); overflow-wrap: anywhere; }
+.ia-parte-opc { margin: 2px 0 4px; }
+.ia-parte-opc > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--accent-txt); }
+
+/* v423 (MEJ-MESO-002): mover entrenamientos entre días del mesociclo (menú al tocar y arrastrar) */
+.md-chip { touch-action: none; -webkit-user-select: none; user-select: none; cursor: grab; }
+.md-chip-ico { color: var(--muted-txt); font-weight: 700; }
+.md-chip.md-arrastrando { opacity: 0.4; }
+.md-fantasma { position: fixed; z-index: 50; pointer-events: none; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.25); background: var(--card); }
+#mesoDias .meso-dia.md-destino { background: var(--accent-soft); border-radius: 10px; box-shadow: 0 0 0 2px var(--accent); }
+.md-chips .md-chip { min-height: 36px; }
+@media (max-width: 760px) { .md-chips .md-chip { min-height: 44px; } }

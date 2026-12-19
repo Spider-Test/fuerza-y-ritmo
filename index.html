@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v355">
+<link rel="stylesheet" href="estilos.css?v=v356">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -1233,7 +1233,8 @@
     <h2 class="en-ej" id="enEj"></h2>
     <div class="en-accesos"><button type="button" class="nav-btn en-video" id="enVideo" aria-haspopup="dialog" hidden>▶ Ver vídeo del ejercicio</button>
     <button type="button" class="nav-btn en-ficha" id="enFicha" aria-haspopup="dialog">ⓘ Ficha del ejercicio</button>
-    <button type="button" class="nav-btn en-series" id="enSeries" aria-haspopup="dialog">☰ Ver todas las series</button></div>
+    <button type="button" class="nav-btn en-series" id="enSeries" aria-haspopup="dialog">☰ Ver todas las series</button>
+    <button type="button" class="nav-btn en-completo" id="enCompleto" aria-haspopup="dialog">▤ Entreno completo</button></div>
     <button type="button" class="en-desc" id="enDesc" aria-expanded="false" hidden></button>
     <button type="button" class="en-nota" id="enNota" hidden></button>
     <p class="en-serie" id="enSerie"></p>
@@ -1272,6 +1273,13 @@
   <div class="d-cuerpo" id="ensCuerpo"></div>
 </dialog>
 
+<dialog id="dlgEnCompleto" aria-labelledby="ecTit">
+  <form method="dialog" class="d-cab"><h3 class="d-tit" id="ecTit">Entreno completo</h3><button class="cerrar" aria-label="Cerrar">✕</button>
+    <p class="ec-sub" id="ecSub"></p>
+    <div class="ec-desc" id="ecDesc" role="group" aria-label="Cronómetro de descanso" hidden><span class="ec-d-txt" id="ecDescTxt" aria-live="off"></span><button type="button" class="nav-btn" id="ecSaltarD">Saltar</button></div></form>
+  <div class="d-cuerpo" id="ecCuerpo"></div>
+</dialog>
+
 <div class="sel-acciones" id="selSerBarra" hidden><span class="sel-n" id="selSerN"></span><button type="button" id="selSerAgrupar">Agrupar en superserie</button><button type="button" id="selSerSalir">Cancelar</button></div>
 <div class="sel-acciones" id="selPlantAcciones" hidden>
   <button type="button" id="selPlantDia">Añadir a un día</button>
@@ -1290,6 +1298,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v355"></script>
+<script src="app.js?v=v356"></script>
 </body>
 </html>

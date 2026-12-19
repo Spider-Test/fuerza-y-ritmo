@@ -13523,7 +13523,7 @@ function pintarCabDia(dia) {
 
 // ---------- Deshacer, deslizar y récords ----------
 let deshacerPend = null, timerAviso = null;
-const capaArriba = () => ($("detalle").open ? $("detalle") : $("dlgPlantilla").open ? $("dlgPlantilla") : $("dlgPapelera").open ? $("dlgPapelera") : $("dlgEnSeries").open ? $("dlgEnSeries") : $("dlgEntreno").open ? $("dlgEntreno") : document.body);   // v397 (INC-UI-011): + ficha del ejercicio, que se abre encima de las demás   // v387: + papelera   // v328: el aviso con Deshacer va en la capa más alta
+const capaArriba = () => ($("detalle").open ? $("detalle") : $("dlgPlantilla").open ? $("dlgPlantilla") : $("dlgPapelera").open ? $("dlgPapelera") : $("dlgEnSeries").open ? $("dlgEnSeries") : $("dlgEnCompleto").open ? $("dlgEnCompleto") : $("dlgEntreno").open ? $("dlgEntreno") : document.body);   // v417: + «Entreno completo»   // v397 (INC-UI-011): + ficha del ejercicio, que se abre encima de las demás   // v387: + papelera   // v328: el aviso con Deshacer va en la capa más alta
 function avisoDeshacer(texto, deshacer, pr, arriba) {   // v331: «arriba» (solo tras ✓ Hecha en la pantalla de serie) lo coloca en una zona libre y lo acorta; los demás usos no cambian
   const t = $("toast");
   deshacerSug = null;
@@ -13895,6 +13895,7 @@ function pintarEntreno() {
   $("enSig").disabled = ent.i >= lista.length - 1;
   pintarListaEntreno();   // v374
   pintarRmBilbo(s);   // v396
+  if ($("dlgEnCompleto").open) pintarEntrenoCompleto();   // v417 (MEJ-ENT-017): la vista abierta refleja el estado
 }
 // v396 (MEJ-RM-001, OBS-2026-11-07-01): al hacer una serie Bilbo se ve, en el mismo entreno, el 1RM estimado con la fórmula de tu hoja (peso × reps × 0,03 + peso).
 // Solo informativo: no se guarda en la ficha ni cambia el ciclo. Se ve en la pantalla que sigue a la serie y siempre que estés en una serie Bilbo hecha;
@@ -14312,8 +14313,114 @@ $("dlgEnSeries").addEventListener("close", () => {
   if (ent) ensAplicarBorradorActiva();
 });
 
+// ---------- v417 (MEJ-ENT-017): «Entreno completo» dentro del modo entreno ----------
+// Muestra el entreno que se está haciendo (solo ese) como la tarjeta del día en Semana: partes con su color y su contador, cada ejercicio con su etiqueta (A1, B2…),
+// su resumen y sus series; las superseries por rondas. Solo lee: no marca ni guarda nada. Tocar un ejercicio lleva a su primera serie pendiente y tocar una serie,
+// a esa serie (con entIrA, que conserva lo escrito sin confirmar). Mismo orden que la cola del modo entreno (= Semana).
+function ecResumen(filas) {
+  const s0 = filas[0], tipo = tipoDe(s0.ejercicio_id), dist = esDistancia(tipo);
+  const efect = filas.filter(x => !x.calentamiento), textos = new Set(efect.map(x => serieTexto({ ...x, hecha: false, tiempo: dist ? 0 : x.tiempo })));
+  if (!efect.length || textos.size !== 1) return "";
+  const e0 = efect[0], kg0 = pesoMostrado(e0);
+  return tipo === "fuerza" && n0(e0.reps) > 0 && !(n0(e0.tiempo) > 0) && !e0.pct && !e0.ciclo_id
+    ? efect.length + " × " + n0(e0.reps) + (kg0 > 0 ? " (" + num(kg0) + " kg)" : "") + (e0.por_lado ? " por lado" : "")
+    : [...textos][0] + " · ×" + efect.length;
+}
+function pintarEntrenoCompleto() {
+  const cuerpo = $("ecCuerpo"), dlg = $("dlgEnCompleto");
+  if (!ent) { if (dlg.open) dlg.close(); return; }
+  const actual = ent.cola[ent.i], lista = ent.cola.map(id => db.series[id]).filter(Boolean);
+  const el = (tag, cls, txt) => { const x = document.createElement(tag); if (cls) x.className = cls; if (txt !== undefined) x.textContent = txt; return x; };
+  // Partes (en el orden de la cola) → ejercicios/superseries (por clave) → series
+  const partes = [];
+  lista.forEach(s => {
+    const nombre = s.seccion || "";
+    let p = partes[partes.length - 1];
+    if (!p || p.nombre !== nombre) { p = { nombre, items: [] }; partes.push(p); }
+    const k = claveSerie(s);
+    let it = p.items.find(x => x.clave === k);
+    if (!it) { it = { clave: k, filas: [] }; p.items.push(it); }
+    it.filas.push(s);
+  });
+  const hechas = lista.filter(hecha).length;
+  $("ecSub").textContent = (ent.grupo || NOMBRES[ent.dia.i] + " " + fmt(deIso(ent.dia.id))) + " · " + hechas + " de " + lista.length + " hechas";
+  cuerpo.textContent = "";
+  const conNombre = [...new Set(partes.filter(p => p.nombre).map(p => p.nombre))];
+  const ir = id => { dlg.close(); entIrA(id); };
+  partes.forEach(p => {
+    const caja = el("section", "ec-parte" + (p.nombre ? " ec-con-nombre parte-c" + (conNombre.indexOf(p.nombre) % 5) : ""));
+    if (p.nombre) {
+      const ss = p.items.flatMap(x => x.filas), cab = el("h4", "ec-parte-cab");
+      cab.append(el("span", "ec-p-nom", p.nombre), el("span", "ec-prog", ss.filter(hecha).length + "/" + ss.length));
+      caja.appendChild(cab);
+    }
+    p.items.forEach(it => {
+      const f0 = it.filas[0], bloque = !!f0.bloque_id, todas = it.filas.every(hecha), tieneAct = it.filas.some(x => x.id === actual);
+      const tarjeta = el("div", "ec-ej" + (todas ? " ec-ej-hecho" : "") + (tieneAct ? " ec-ej-act" : ""));
+      const destino = (it.filas.find(x => !hecha(x)) || f0).id;
+      const cab = el("button", "ec-ej-cab"); cab.type = "button";
+      const tit = el("span", "ec-ej-nom");
+      const nombres = [...new Set(it.filas.map(x => x.ejercicio_id))].map(nombreEj);
+      const rondas = bloque ? new Set(it.filas.map(x => n0(x.ronda))).size : 0;
+      nombreConEtiqueta(tit, f0, bloque ? "×" + rondas + " " + nombres.join(" + ") : nombreEj(f0.ejercicio_id) + (copiaDeClave(it.clave) > 1 && !f0.seccion ? " (" + copiaDeClave(it.clave) + ")" : ""));
+      cab.appendChild(tit);
+      const res = bloque ? "" : ecResumen(it.filas);
+      const linea = el("span", "ec-ej-linea");
+      if (res) linea.appendChild(el("span", "ec-ej-res", res));
+      linea.appendChild(el("span", "ec-prog", (todas ? "✓ " : "") + it.filas.filter(hecha).length + "/" + it.filas.length));
+      cab.appendChild(linea);
+      cab.setAttribute("aria-label", "Ir a " + nombres.join(" y ") + (todas ? " (hecho)" : ""));
+      cab.addEventListener("click", () => ir(destino));
+      tarjeta.appendChild(cab);
+      const ol = el("ol", "ec-series");
+      let ronda = null, n = 0;
+      it.filas.forEach(f => {
+        if (bloque && n0(f.ronda) !== ronda) { ronda = n0(f.ronda); ol.appendChild(el("li", "ec-ronda", "R" + ronda)); }
+        if (!bloque) n += f.calentamiento ? 0 : 1;
+        const esHecha = hecha(f), esAct = f.id === actual;
+        const li = el("li"), b = el("button", "ec-s" + (esHecha ? " ec-s-hecha" : "") + (esAct ? " ec-s-act" : "")); b.type = "button";
+        b.dataset.sid = f.id;
+        const marca = el("span", "ec-s-m", esAct ? "▶" : esHecha ? "✓" : bloque ? "○" : f.calentamiento ? "·" : String(n));
+        marca.setAttribute("aria-hidden", "true");
+        const txt = (bloque ? nombreEj(f.ejercicio_id) + " · " : f.calentamiento ? "Calentamiento · " : "") + serieTexto(f);
+        b.append(marca, el("span", "ec-s-t", txt));
+        if (esAct) { b.appendChild(el("span", "ec-s-ahora", "Ahora")); b.setAttribute("aria-current", "step"); }
+        b.setAttribute("aria-label", (esAct ? "Ahora: " : esHecha ? "Hecha: " : "Pendiente: ") + txt + (esAct ? "" : ". Ir a esta serie"));
+        b.addEventListener("click", () => ir(f.id));
+        li.appendChild(b); ol.appendChild(li);
+      });
+      tarjeta.appendChild(ol);
+      caja.appendChild(tarjeta);
+    });
+    cuerpo.appendChild(caja);
+  });
+}
+function ecSincDescanso() {
+  if (!$("dlgEnCompleto").open) return;
+  const caja = $("enDescanso"), activo = !caja.hidden && !!ent;
+  $("ecDesc").hidden = !activo;
+  if (!activo) return;
+  const t = $("enDescTit").textContent + " " + $("enReloj").textContent;
+  if ($("ecDescTxt").textContent !== t) $("ecDescTxt").textContent = t;
+  $("ecDesc").classList.toggle("fin", caja.classList.contains("fin"));
+}
+new MutationObserver(ecSincDescanso).observe($("enDescanso"), { attributes: true, attributeFilter: ["hidden", "class"], childList: true, characterData: true, subtree: true });
+$("ecSaltarD").addEventListener("click", () => $("enSaltarD").click());
+$("enCompleto").addEventListener("click", () => {
+  if (!ent || !serieEnt()) return;
+  pintarEntrenoCompleto();
+  $("dlgEnCompleto").showModal();
+  ecSincDescanso();
+  const act = $("ecCuerpo").querySelector(".ec-s-act");
+  if (act) act.scrollIntoView({ block: "center" });
+});
+$("dlgEnCompleto").addEventListener("close", () => {
+  if ($("toast").parentNode === $("dlgEnCompleto")) capaArriba().appendChild($("toast"));
+});
+
 function salirEntreno() {
   if ($("dlgEnSeries").open) $("dlgEnSeries").close();
+  if ($("dlgEnCompleto").open) $("dlgEnCompleto").close();   // v417
   if ($("dlgEntreno").open) $("dlgEntreno").close();
 }
 $("dlgEntreno").addEventListener("close", () => {
@@ -14328,7 +14435,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v355" + (BETA ? " beta" : "");
+const VERSION_APP = "v356" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

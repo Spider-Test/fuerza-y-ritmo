@@ -3590,3 +3590,38 @@ summary:focus-visible, .ms-tit:focus-visible { outline: 2px solid var(--accent);
 .rec-man-txt { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .rec-man-f { flex: none; font-size: 13px; color: var(--muted-txt); }
 #detRecAnadir { align-self: flex-start; }
+
+/* v417 (MEJ-ENT-017): «Entreno completo» dentro del modo entreno, con el aspecto de la tarjeta del día (solo consulta; tocar lleva a esa serie) */
+.en-completo { align-self: flex-start; flex-shrink: 0; min-height: 44px; height: auto; padding: 8px 12px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--muted-txt); white-space: normal; text-align: left; }
+#dlgEnCompleto .d-cab { flex-wrap: wrap; }
+#dlgEnCompleto .d-tit { flex: 1; }
+.ec-sub { flex: 0 0 100%; margin: 0; font-size: 13px; color: var(--muted-txt); overflow-wrap: anywhere; }
+.ec-desc { flex: 0 0 100%; display: flex; align-items: center; gap: 8px; padding: 4px 6px 4px 12px; border-radius: 12px; background: var(--accent-soft); color: var(--accent-txt); font-weight: 700; }
+.ec-desc[hidden] { display: none; }
+.ec-desc.fin { background: var(--gold-soft); color: var(--fg); }
+.ec-d-txt { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; }
+.ec-desc .nav-btn { min-height: 44px; }
+#dlgEnCompleto .d-cuerpo { gap: 10px; }
+.ec-parte { display: flex; flex-direction: column; gap: 6px; }
+.ec-parte.ec-con-nombre { padding: 0 6px 6px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--pc) 45%, var(--line)); background: color-mix(in srgb, var(--pc) 5%, var(--card)); }
+.ec-parte-cab { display: flex; align-items: center; gap: 8px; margin: 0 -6px; padding: 8px 12px; border-radius: 12px 12px 0 0; background: color-mix(in srgb, var(--pc) 16%, var(--card)); font-family: var(--display); font-size: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--pc); }
+.ec-p-nom { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ec-prog { flex: none; font-family: inherit; font-size: 13px; font-weight: 700; color: var(--muted-txt); letter-spacing: 0; text-transform: none; }
+.ec-ej { border: 1px solid var(--line); border-radius: 12px; background: var(--card); overflow: hidden; }
+.ec-ej-act { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.ec-ej-cab { display: flex; flex-direction: column; align-items: stretch; gap: 2px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 0; background: transparent; font: inherit; color: var(--fg); text-align: left; cursor: pointer; }
+.ec-ej-nom { font-weight: 700; font-size: 16px; overflow-wrap: anywhere; }
+.ec-ej-linea { display: flex; align-items: baseline; gap: 10px; }
+.ec-ej-res { min-width: 0; font-size: 13px; font-weight: 600; color: var(--muted-txt); overflow-wrap: anywhere; }
+.ec-ej-hecho .ec-ej-linea .ec-prog { color: var(--accent-txt); }
+.ec-series { list-style: none; margin: 0; padding: 0 6px 6px; }
+.ec-ronda { margin: 6px 4px 0; font-family: var(--display); font-weight: 700; font-size: 13px; color: var(--accent-txt); }
+.ec-s { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; padding: 4px 6px; border: 0; border-radius: 10px; background: transparent; font: inherit; font-size: 15px; color: var(--fg); text-align: left; cursor: pointer; }
+.ec-s-m { flex: none; width: 28px; text-align: center; font-weight: 700; color: var(--muted-txt); }
+.ec-s-t { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ec-s-hecha { color: var(--muted-txt); }
+.ec-s-hecha .ec-s-m { color: var(--accent-txt); font-size: 17px; }
+.ec-s-act { background: var(--accent-soft); font-weight: 700; }
+.ec-s-act .ec-s-m { color: var(--accent-txt); }
+.ec-s-ahora { flex: none; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--card); font-size: 12px; font-weight: 700; }
+.ec-ej-cab:focus-visible, .ec-s:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }

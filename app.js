@@ -1,16 +1,16 @@
-// BETA: conectada EXCLUSIVAMENTE al proyecto de pruebas (fuerza-y-ritmo-pruebas). No debe apuntar nunca al de producción.
-const SUPA = "https://qqyedigitphvitejquxo.supabase.co";
-const CLAVE = "sb_publishable_RFPOOdGh5vEkjk3IW6WqHA_FLGgffFi";   // clave pública; los datos los protegen las reglas de las tablas
-// Barrera de arranque: esta beta solo funciona contra el proyecto de pruebas, desde la ruta /beta/ y con la clave publishable de ese proyecto.
-// Si alguien copia aquí archivos de la versión oficial (o al revés), la aplicación se detiene antes de hacer ninguna petición.
+// OFICIAL (candidata v264 = oficial v263 publicada + mejoras de uso en el móvil; base: beta v260 validada): conectada EXCLUSIVAMENTE al proyecto de PRODUCCIÓN.
+const SUPA = "https://qtdvehlewuuljolistlw.supabase.co";
+const CLAVE = "sb_publishable_1W_oC99R9By_5iGixwbEqw_rogdHvoQ";   // clave pública (la misma de la oficial v238); los datos los protegen las reglas de las tablas
+// Barrera de arranque de la OFICIAL (inversa de la de la beta): solo funciona contra producción y fuera de /beta/. Si alguien copia estos
+// archivos en /beta/ o cambia la configuración, la aplicación se detiene antes de hacer ninguna petición (INC-PUB-001).
 (() => {
-  const URL_PRUEBAS = "https://qqyedigitphvitejquxo.supabase.co", CLAVE_PRUEBAS_INICIO = "sb_publishable_RFPOOd";
-  const mal = SUPA !== URL_PRUEBAS || !CLAVE.startsWith(CLAVE_PRUEBAS_INICIO) || !location.pathname.includes("/beta/");
+  const URL_PRODUCCION = "https://qtdvehlewuuljolistlw.supabase.co";
+  const mal = SUPA !== URL_PRODUCCION || location.pathname.includes("/beta/");
   if (!mal) return;
   document.addEventListener("DOMContentLoaded", () => {
-    document.body.innerHTML = '<main style="font:16px/1.4 -apple-system,system-ui,sans-serif;padding:24px;max-width:34em;margin:auto"><h1>Beta detenida</h1><p>La configuración de esta beta no coincide con el entorno de pruebas, así que no se ha iniciado para no tocar datos reales. No se ha enviado ninguna petición.</p></main>';
+    document.body.innerHTML = '<main style="font:16px/1.4 -apple-system,system-ui,sans-serif;padding:24px;max-width:34em;margin:auto"><h1>Versión oficial detenida</h1><p>Estos archivos son de la versión oficial y no pueden funcionar aquí. No se ha enviado ninguna petición ni se han tocado datos.</p></main>';
   });
-  throw new Error("Beta detenida: configuración distinta del proyecto de pruebas");
+  throw new Error("Oficial detenida: ruta /beta/ o configuración distinta de producción");
 })();
 
 const DIAS = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"];
@@ -78,7 +78,7 @@ const escribir = (k, v) => {
 };
 // Datos de cada día que no son series (ejercicios añadidos aún sin series, entrenos y partes vacíos, su descripción,
 // su letra y su posición): se guardan en el día (tabla entrenos, columna extra) para verlos igual en todos los dispositivos
-const CLAVES_EXTRA = new Set(["orden-grupos-v1", "orden-partes-v1", "pos-partes-v1","bloques-vacios-v1", "bloques-v1", "sesiones-v1", "espera-grupo-v1", "partes-v1", "espera-parte-v1", "espera-nota-v1", "espera-letra-v1", "espera-antes-v1", "nombres-hist-v1"]);
+const CLAVES_EXTRA = new Set(["orden-grupos-v1", "orden-partes-v1", "pos-partes-v1","bloques-vacios-v1", "bloques-v1", "sesiones-v1", "espera-grupo-v1", "partes-v1", "espera-parte-v1", "espera-nota-v1", "espera-letra-v1", "espera-antes-v1"]);
 if (BETA) { document.documentElement.classList.add("beta"); document.title = "Fuerza y Ritmo β"; document.querySelector('meta[name="apple-mobile-web-app-title"]').content = "Fuerza y Ritmo β"; }
 
 // Cada tabla se sincroniza por cuenta; los cambios locales en conflicto se conservan.
@@ -1287,11 +1287,11 @@ function mezclar(tabla, f) {
   return true;
 }
 // ---- Extra de cada día: construirlo desde lo guardado en el dispositivo y aplicarlo cuando llega del servidor ----
-const PROPIEDADES_EXTRA = new Set(["e", "s", "g", "p", "pa", "n", "l", "a", "bv", "og", "op", "pp", "hn", "pu"]);   // v349: «rs» (resumen manual de v348) ya no se usa: queda como propiedad desconocida y se conserva (v249)
+const PROPIEDADES_EXTRA = new Set(["e", "s", "g", "p", "pa", "n", "l", "a", "bv", "og", "op", "pp", "pu"]);   // v349: «rs» (resumen manual de v348) ya no se usa: queda como propiedad desconocida y se conserva (v249)
 function extraDe(f) {
   const pre = f + "|";
   const sub = o => { const r = {}; Object.keys(o || {}).filter(k => k.startsWith(pre)).sort().forEach(k => { r[k.slice(pre.length)] = o[k]; }); return r; };
-  const e = { e: enEspera[f] || [], s: sesionesVacias[f] || [], g: sub(esperaGrupo), p: sub(partesVacias), pa: sub(esperaParte), n: sub(esperaNota), l: sub(esperaLetra), a: sub(esperaAntes), bv: sub(bloquesVacios), og: ordenGrupos[f] || [], op: sub(ordenPartes), hn: sub(nombresHist), pp: sub(posPartes), pu: sub(usoPlant) };
+  const e = { e: enEspera[f] || [], s: sesionesVacias[f] || [], g: sub(esperaGrupo), p: sub(partesVacias), pa: sub(esperaParte), n: sub(esperaNota), l: sub(esperaLetra), a: sub(esperaAntes), bv: sub(bloquesVacios), og: ordenGrupos[f] || [], op: sub(ordenPartes), pp: sub(posPartes), pu: sub(usoPlant) };
   Object.keys(e).forEach(k => { if (Array.isArray(e[k]) ? !e[k].length : !Object.keys(e[k]).length) delete e[k]; });
   // v249: lo que esta versión no conoce (p. ej. propiedades de una versión posterior) se conserva tal cual al volver a serializar el día;
   // las propiedades CONOCIDAS se reconstruyen siempre desde el estado local, así que borrarlas a propósito sigue funcionando
@@ -1311,18 +1311,14 @@ function aplicarExtra(f, e) {
   poner(ordenPartes, e.op);
   poner(posPartes, e.pp);   // v250
   poner(usoPlant, e.pu); escribir("uso-plant-v1", usoPlant);   // v409 (FASE_05 6.1)
-  // v273: «hn» (nombre del entreno de las completadas conservadas por «Vaciar día») se FUSIONA con lo local en vez de reemplazarlo: si el servidor trae un extra sin
-  // «hn» (p. ej. lo reescribió una versión que no lo conocía con datos antiguos), no se pierde el nombre guardado aquí y volcarExtra() lo vuelve a subir. Una entrada
-  // sobrante es inofensiva: el nombre que vale es el `grupo` de la serie si lo tiene, y «Vaciar día» limpia las del día.
-  Object.entries(e.hn || {}).forEach(([k, n]) => { if (typeof n === "string" && n) nombresHist[pre + k] = n; });
   guardarVacios();
-  escribir("bloques-v1", enEspera); guardarSesiones(); escribir("espera-nota-v1", esperaNota); escribir("espera-letra-v1", esperaLetra); escribir("espera-antes-v1", esperaAntes); escribir("nombres-hist-v1", nombresHist);
+  escribir("bloques-v1", enEspera); guardarSesiones(); escribir("espera-nota-v1", esperaNota); escribir("espera-letra-v1", esperaLetra); escribir("espera-antes-v1", esperaAntes);
   aplicandoExtra = false;
 }
 // Tras cambiar algo local, se compara cada día con lo guardado y se marca para subir lo que cambie
 function marcarExtra() {
   if (aplicandoExtra) return;
-  try { esperaAntes; esperaNota; esperaLetra; nombresHist; usoPlant; } catch { return; }   // aún cargando la app
+  try { esperaAntes; esperaNota; esperaLetra; usoPlant; } catch { return; }   // aún cargando la app
   clearTimeout(timerExtra);
   timerExtra = setTimeout(volcarExtra, 400);
 }
@@ -1330,7 +1326,7 @@ function volcarExtra() {
     clearTimeout(timerExtra);
     if (!sesion || sesion.user_id !== cuentaLocal) return;
     const fechas = new Set([...Object.keys(enEspera), ...Object.keys(sesionesVacias), ...Object.keys(ordenGrupos)]);
-    [ordenPartes, posPartes, esperaGrupo, partesVacias, esperaParte, esperaNota, esperaLetra, esperaAntes, bloquesVacios, nombresHist, usoPlant].forEach(o => Object.keys(o || {}).forEach(k => fechas.add(k.split("|")[0])));
+    [ordenPartes, posPartes, esperaGrupo, partesVacias, esperaParte, esperaNota, esperaLetra, esperaAntes, bloquesVacios, usoPlant].forEach(o => Object.keys(o || {}).forEach(k => fechas.add(k.split("|")[0])));
     Object.values(db.entrenos).forEach(x => { if (x.extra && Object.keys(x.extra).length) fechas.add(x.fecha); });
     let hay = false;
     // Guardado interno y automático: no es un paso que deshacer (si no, Ctrl+Z se «gastaba» en él y se perdía el rehacer)
@@ -2515,10 +2511,8 @@ function quitarCopiado() {
   avisoDeshacer("Copia quitada", [["fn", () => { porta = anterior; escribir("portapapeles-v1", anterior); }]]);
 }
 // Pega y deja deshacerlo: todo lo nuevo se puede quitar de golpe
-let sufijoPegado = "";   // v281: aviso de entrenos pegados con sufijo (lo rellena pegarDiaEntero; lo muestra pegarConDeshacer)
 function pegarConDeshacer(dia, hacer) {
   const antes = new Set(Object.keys(db.series));
-  sufijoPegado = "";
   hacer();
   persistir();
   rellenar();
@@ -2527,7 +2521,7 @@ function pegarConDeshacer(dia, hacer) {
   if (!nuevas.length) { avisoDeshacer("No se ha pegado nada (¿el ejercicio copiado se ha borrado?)", null); return; }
   // Si ese ejercicio ya estaba en el mismo entreno y parte, sus series se suman a él (no sale otra tarjeta)
   const yaEstaba = nuevas.some(x => !x.bloque_id && seriesDelDia(x.fecha).some(y => !nuevas.includes(y) && y.ejercicio_id === x.ejercicio_id && !y.bloque_id && (y.grupo || "") === (x.grupo || "") && (y.seccion || "") === (x.seccion || "")));
-  avisoDeshacer("Pegado: " + porta.nombre + " (" + nuevas.length + (nuevas.length === 1 ? " serie" : " series") + ")" + (yaEstaba ? " · añadidas al mismo ejercicio, que ya estaba aquí" : "") + sufijoPegado, nuevas.map(x => ["series", { ...x, borrado: true }]));
+  avisoDeshacer("Pegado: " + porta.nombre + " (" + nuevas.length + (nuevas.length === 1 ? " serie" : " series") + ")" + (yaEstaba ? " · añadidas al mismo ejercicio, que ya estaba aquí" : ""), nuevas.map(x => ["series", { ...x, borrado: true }]));
 }
 function pegar(dia) {
   if (!hayItemsCopiados()) return;
@@ -2570,12 +2564,7 @@ function pegarDiaEntero(dia) {
     const html = antes ? antes + "<br>" + porta.html : porta.html;
     cambiar("entrenos", { ...db.entrenos[dia.id], fecha: dia.id, html, texto: aTexto(html) }, true);
   }
-  // v281: pegar un entreno o un día entero CREA entrenos nuevos: si en el día ya hay uno con el mismo nombre se pega aparte, con sufijo («Nombre (1)»…), sin mezclar
-  const mapa = {}, reservados = [];
-  porta.items.forEach(it => { const g = it.grupo || ""; if (g && !(g in mapa)) { mapa[g] = nombreEntrenoLibre(dia.id, g, reservados); reservados.push(mapa[g]); } });
-  pegarItems(dia.id, porta.items.map(it => it.grupo && mapa[it.grupo] !== it.grupo ? { ...it, grupo: mapa[it.grupo] } : it));
-  const cambios = Object.keys(mapa).filter(g => mapa[g] !== g);
-  if (cambios.length) sufijoPegado = " · entrenos pegados con sufijo por nombre repetido: " + cambios.map(g => "«" + mapa[g] + "»").join(", ");
+  pegarItems(dia.id, porta.items);
 }
 async function guardarPlantilla(nombreSugerido, series, ambito) {   // v413: «ambito» = grupo del entreno guardado, null = el día entero, undefined = sin vínculo (MEJ-LISTAS-006)
   const nombre = await pedirNombre("Guardar como plantilla", nombreSugerido, "Si ya tienes una plantilla con este nombre, se reemplaza.");
@@ -2894,6 +2883,10 @@ function guardarCalentamientoEditado() {
   avisoDeshacer("Calentamiento «" + p.nombre + "» actualizado · las copias ya añadidas no cambian", [["plantillas", antes]]);
 }
 $("dlgCalent").addEventListener("close", () => { ce = null; });
+
+// v267: dias[].id solo se asigna al pintar la pestaña Semana; los menús «Añadir a un día…» lo necesitan aunque aún no se haya pintado (antes: «NaN undefined» y series con fecha vacía).
+// Misma fórmula que pintarSemana (lunes de la semana visible + índice del día).
+function asegurarFechasSemana() { dias.forEach(d => { d.id = iso(sumarDias(lunesVista(), d.i)); }); }
 // v281: nombres de entreno que ya tiene un día (con series, vacíos, con partes o bloques vacíos o con ejercicios en espera). El sin entreno («») no cuenta
 function nombresEntrenoDia(fecha) {
   const s = new Set(seriesDelDia(fecha).map(x => x.grupo || ""));
@@ -2934,70 +2927,6 @@ function elegirPlantilla(titulo, alElegir) {
   abrirMenu(titulo, ps.length ? "" : "Aún no tienes plantillas. Monta un entrenamiento en un día y usa «Guardar ejercicios como plantilla».",
     ps.map(p => ({ texto: p.nombre + " · " + resumenItems(p.items || []) + (esPlantillaCalentamiento(p) ? " · calentamiento" : ""), accion: () => alElegir(p) })));
 }
-// ---------- v272: «Vaciar día» (quita entrenamientos, partes, bloques y lo pendiente; CONSERVA las series completadas) con confirmación y Deshacer completo ----------
-// Decisión del usuario: las series completadas siguen ACTIVAS (mismos id, valores realizados, fecha y estado «hecha»; no se marcan borradas), así que siguen
-// en el historial y en Marcas. Solo pierden su contenedor: pasan a ejercicios sueltos de ese día (grupo y parte vacíos, sin bloque ni ronda, `copia` 0 y sin
-// «letra nueva»); conservan su `orden`, su nota y su calentamiento. Las series PENDIENTES se marcan borradas y se vacía la estructura local del día (entrenos y
-// partes vacíos, ejercicios añadidos sin series, bloques vacíos, descripciones, letras, posiciones y órdenes). No toca otros días, plantillas, listas ni mesociclos,
-// ni la nota/esfuerzo del día. Sin cambios de esquema: solo cambian columnas que ya existen. El Deshacer restaura series (todas las filas completas) y estructura.
-const mapasEstructura = () => ({ esperaGrupo, esperaParte, esperaNota, esperaLetra, esperaAntes, partesVacias, ordenPartes, posPartes, bloquesVacios, esperaOrden, nombresHist });
-function instantaneaEstructura(f) {
-  const pre = f + "|", r = { enEspera: enEspera[f] ? copiaJson(enEspera[f]) : null, sesiones: sesionesVacias[f] ? copiaJson(sesionesVacias[f]) : null, og: ordenGrupos[f] ? copiaJson(ordenGrupos[f]) : null, mapas: {} };
-  Object.entries(mapasEstructura()).forEach(([n, m]) => { r.mapas[n] = {}; Object.keys(m).filter(x => x.startsWith(pre)).forEach(x => { r.mapas[n][x] = copiaJson(m[x]); }); });
-  return r;
-}
-function ponerEstructura(f, snap) {   // snap = null → vacía la estructura del día
-  const pre = f + "|";
-  const poner = (obj, k, v) => { if (v === null || v === undefined) delete obj[k]; else obj[k] = copiaJson(v); };
-  poner(enEspera, f, snap && snap.enEspera); poner(sesionesVacias, f, snap && snap.sesiones); poner(ordenGrupos, f, snap && snap.og);
-  Object.entries(mapasEstructura()).forEach(([n, m]) => {
-    Object.keys(m).filter(x => x.startsWith(pre)).forEach(x => delete m[x]);
-    if (snap) Object.entries(snap.mapas[n] || {}).forEach(([k, v]) => { m[k] = copiaJson(v); });
-  });
-  guardarEspera(); guardarSesiones(); guardarVacios(); guardarEsperaOrden();
-  escribir("espera-nota-v1", esperaNota); escribir("espera-letra-v1", esperaLetra); escribir("espera-antes-v1", esperaAntes); escribir("nombres-hist-v1", nombresHist);
-}
-// Qué hace «Vaciar día» con lo que hay: recuentos para la confirmación
-function resumenVaciarDia(dia) {
-  const f = dia.id, series = seriesDelDia(f), pre = f + "|";
-  const gs = gruposDelDia(f), nPartes = gs.reduce((a, g) => a + nombresPartes(f, g).filter(Boolean).length, 0);
-  const nBloques = new Set(series.filter(x => x.bloque_id).map(x => x.bloque_id)).size + Object.keys(bloquesVacios).filter(k => k.startsWith(pre)).length;
-  const hechas = series.filter(hecha), pend = series.filter(x => !hecha(x));
-  return { gs: gs.length, nPartes, nBloques, hechas: hechas.length, pend: pend.length, sinSeries: (enEspera[f] || []).length };
-}
-function textoVaciarDia(dia) {
-  const r = resumenVaciarDia(dia), pl = (n, a, b) => n + " " + (n === 1 ? a : b);
-  return "se quitan " + pl(r.gs, "entreno", "entrenos") + ", " + pl(r.nPartes, "parte", "partes") + " y " + pl(r.nBloques, "bloque", "bloques") + " de este día. " +
-    "Se CONSERVAN " + pl(r.hechas, "serie completada", "series completadas") + " como ejercicios sueltos del día (siguen en el historial y en Marcas, con sus valores, fecha y estado). " +
-    "Se ELIMINAN " + pl(r.pend, "serie pendiente", "series pendientes") + (r.sinSeries ? " y " + pl(r.sinSeries, "ejercicio añadido sin series", "ejercicios añadidos sin series") : "") +
-    ". No cambia ningún otro día, plantilla ni lista. Después podrás pulsar «Deshacer» (queda disponible unos 15 segundos; pasado ese tiempo, lo eliminado no se recupera y lo completado sigue en el historial)";
-}
-function vaciarDiaCompleto(dia) {
-  const f = dia.id;
-  const vivas = seriesDelDia(f);   // por si algo cambió mientras estaba la confirmación
-  const hechas = vivas.filter(hecha), pend = vivas.filter(x => !hecha(x));
-  const antesSeries = vivas.map(x => ["series", { ...x }]), antesEstructura = instantaneaEstructura(f);
-  const nombres = {};   // nombre del entreno de cada completada: el suyo, o el ya archivado en un vaciado anterior
-  hechas.forEach(x => { const n = nombreEntrenoHist(x); if (n) nombres[f + "|" + x.id] = n; });
-  sinHistorial = true;   // el único Deshacer es el del aviso (restaura series Y estructura); Ctrl+Z no debe deshacer solo la mitad
-  try {
-    pend.forEach(x => cambiar("series", { ...x, borrado: true }, true));
-    hechas.forEach(x => cambiar("series", { ...x, grupo: "", seccion: "", bloque_id: "", ronda: 0, copia: 0, letra_nueva: false }, true));   // solo el contenedor; el resto idéntico
-  } finally { sinHistorial = false; }
-  ponerEstructura(f, null);
-  Object.entries(nombres).forEach(([k, n]) => { nombresHist[k] = n; });   // tras vaciar la estructura (que borra los nombres antiguos del día), se guardan los de las completadas que quedan
-  escribir("nombres-hist-v1", nombresHist);
-  persistir(); pintarDia(dia);
-  avisoDeshacer("Día vaciado · " + hechas.length + (hechas.length === 1 ? " completada conservada" : " completadas conservadas") + " · " + pend.length + (pend.length === 1 ? " pendiente eliminada" : " pendientes eliminadas"), null);
-  $("toastBtn").hidden = false;
-  deshacerSug = () => {
-    sinHistorial = true;
-    try { antesSeries.forEach(([t, r]) => { const c = { ...r }; delete c.sucio; cambiar(t, c, true); }); ponerEstructura(f, antesEstructura); }
-    finally { sinHistorial = false; }
-    persistir(); pintarTodo();
-  };
-  clearTimeout(timerAviso); timerAviso = setTimeout(() => { $("toast").hidden = true; deshacerSug = null; }, 15000);
-}
 function menuDia(dia) {
   const series = seriesDelDia(dia.id), html = db.entrenos[dia.id]?.html || "";
   const titulo = NOMBRES[dia.i] + " " + fmt(deIso(dia.id));
@@ -3023,8 +2952,7 @@ function menuDia(dia) {
     { grupo: "Eliminar" },
     series.length && { texto: "Borrar todas las series del día (también las hechas)", peligro: true, confirmar: "Pulsa otra vez: se borran " + plural(series.length, "serie", "series"), accion: () => {
       series.forEach(s => cambiar("series", { ...s, borrado: true }, true)); delete enEspera[dia.id]; guardarEspera(); persistir(); pintarDia(dia);
-    } },
-    (series.length || gruposDelDia(dia.id).length || (enEspera[dia.id] || []).length || Object.keys(bloquesVacios).some(k => k.startsWith(dia.id + "|"))) && { texto: "Quitar entrenos y pendientes del día (conserva las hechas)", peligro: true, confirmar: "Pulsa otra vez: " + textoVaciarDia(dia), accion: () => vaciarDiaCompleto(dia) }
+    } }
   ]);
 }
 // ---------- Partes de un entreno (opcionales): cabecera de color con su progreso y su menú ----------
@@ -3314,13 +3242,11 @@ async function nuevoEntreno(dia) {
   const existentes = [...new Set(seriesDelDia(dia.id).map(s => s.grupo || "").concat(sesionesVacias[dia.id] || []))];
   const n = await pedirNombre("Nombre del nuevo entreno", existentes.length ? "Entreno " + (existentes.length + 1) : "Entreno 2", "Por ejemplo «Mañana», «Tarde», «Carrera» o «Gimnasio». Tendrá sus propios ejercicios y superseries.");
   if (!n) return;
-  const nf = nombreEntrenoLibre(dia.id, n);   // v281: si ya hay un entreno con ese nombre, se crea otro aparte («Nombre (1)»…) en vez de reutilizar el existente
-  (sesionesVacias[dia.id] = sesionesVacias[dia.id] || []).push(nf); guardarSesiones();
+  if (!existentes.includes(n)) { (sesionesVacias[dia.id] = sesionesVacias[dia.id] || []).push(n); guardarSesiones(); }
   volcarExtra();   // Proteger ya el entreno vacío frente a una lectura remota en curso.
   if (dia.col.classList.contains("plegado")) plegarDia(dia);
   pintarDia(dia);
-  if (nf !== n) avisoDeshacer(avisoNombreEntreno(n, nf), null);
-  const caja = dia.bloquesEl.querySelector('.grupo[data-grupo="' + CSS.escape(nf) + '"]');
+  const caja = dia.bloquesEl.querySelector('.grupo[data-grupo="' + CSS.escape(n) + '"]');
   if (caja) caja.scrollIntoView({ block: "center", behavior: "smooth" });
 }
 // ---------- v407 (MEJ-REDISENO-001 C): rutina tipo y parte guardada desde el «+ Añadir» del día ----------
@@ -4124,7 +4050,7 @@ async function abrirCompartido(texto) {
         { texto: "Guardar en mis plantillas", accion: () => guardarPaqueteCompartido(c) },
         { texto: "Ponerlas en un día…", accion: () => elegirDiaDestino(lunesP, "¿En qué día pongo «" + c.nombre + "»?", async f => {
           const mapa = await resolverEjerciciosCompartidos(ejerciciosDeItemsCompartidos(listaEj)); if (!mapa) return;
-          const renom = []; x.plantillas.forEach(p => { const nf = nombreEntrenoLibre(f, p.nombre); pegarItems(f, desdeCompartido(p.items, mapa), nf); if (nf !== p.nombre) renom.push("«" + nf + "»"); }); persistir(); irADia(f, "«" + c.nombre + "» añadido" + (renom.length ? " · con sufijo por nombre repetido: " + renom.join(", ") : ""));
+          x.plantillas.forEach(p => pegarItems(f, desdeCompartido(p.items, mapa), p.nombre)); persistir(); irADia(f, "«" + c.nombre + "» añadido");
         }) }
       ]) }, { texto: "Solo mirar (cerrar)", accion: () => {} }], conResumen(vista));
     return;
@@ -4817,7 +4743,7 @@ function pintarDiaSinAncla(dia) {
         { texto: "+ Ejercicio", accion: () => abrirSelector(dia, null, g.nombre) },
         { texto: "+ Superserie", accion: () => abrirBloque(dia, g.nombre) },
         { texto: "+ Parte", accion: () => nuevaParte(dia, g.nombre) },
-        { texto: "+ Calentamiento guardado", accion: () => elegirCalentamientoGuardado(dia, g.nombre) },   // v273
+        { texto: "+ Calentamiento guardado", accion: () => elegirCalentamientoGuardado(dia, g.nombre) },
         { texto: "+ Parte guardada (de Plantillas)…", accion: () => elegirParteGuardada(dia, g.nombre) },   // v405 (MEJ-REDISENO-001 A)
         ...opcionesPegar(dia, g.nombre)   // v377 (MEJ-SEM-007)
       ]));
@@ -5313,7 +5239,7 @@ function bloque(dia, id, series, grupo, parte, copia) {
       fa.value = t ? ti : m;
       fb.value = t ? m : ti;
     }
-    else if (mov) { fa.value = n0(s.reps) || ""; fb.value = n0(s.tiempo) > 0 ? (n0(s.tiempo) < 60 ? String(n0(s.tiempo)) : fmtTiempo(s.tiempo)) : ""; b.querySelector(".por-lado").checked = (modoForm === "editar" && !!s.por_lado) || ladoDe(id); }   // v271: una serie nueva toma «por lado» de la ficha, no de la anterior
+    else if (mov) { fa.value = n0(s.reps) || ""; fb.value = n0(s.tiempo) > 0 ? (n0(s.tiempo) < 60 ? String(n0(s.tiempo)) : fmtTiempo(s.tiempo)) : ""; b.querySelector(".por-lado").checked = (modoForm === "editar" && !!s.por_lado) || ladoDe(id); }
     else {
       const t = ((n0(s.tiempo) > 0 || !!s.max_tiempo) && !(n0(s.reps) > 0)) || (!(n0(s.reps) > 0) && !admite(id, "reps") && admite(id, "tiempo"));
       ponerPorT(t);
@@ -5323,7 +5249,7 @@ function bloque(dia, id, series, grupo, parte, copia) {
       fb.value = t ? segTxt(s.tiempo) : n0(s.reps) || "";
       if (!t && esPctReps(s) && modoForm !== "editar") fb.value = "";   // v351: una serie nueva que copia la última «% reps» no hereda sus reps
       if (!t && esRango(s) && !hecha(s)) { fb.value = modoForm === "editar" ? "" : rangoTxt(s); if (modoForm === "editar") setTimeout(() => { fb.placeholder = rangoTxt(s) + ": ¿cuántas?"; }, 0); }
-      if (b.querySelector(".por-lado")) b.querySelector(".por-lado").checked = (modoForm === "editar" && !!s.por_lado) || ladoDe(id);   // v271
+      if (b.querySelector(".por-lado")) b.querySelector(".por-lado").checked = (modoForm === "editar" && !!s.por_lado) || ladoDe(id);
       const esMax = !(n0(s.reps) > 0) && !(n0(s.tiempo) > 0) && !(n0(s.distancia) > 0) && !s.ciclo_id;
       // Completar una serie «máx» pendiente: se apunta lo que salió (reps o segundos)
       if (esMax && modoForm === "editar") { ponerMax(false); fb.placeholder = t ? "¿cuántos segundos?" : "¿cuántas reps?"; }
@@ -6172,6 +6098,29 @@ function tarjetaBloque(dia, bloqueId, series) {
     ]);
   });
 
+  // Descansos: entre ejercicios (dentro de la ronda), entre rondas (tras el último de cada ronda) y al acabar el bloque
+  // (tras la última serie: es el descanso antes de lo siguiente). Se guardan en la serie, como en los ejercicios sueltos
+  function menuDescansos() {
+    const porRonda = rondas.map(r => series.filter(s => n0(s.ronda) === r).sort((a, b) => a.orden - b.orden));
+    const entreEj = porRonda.flatMap(l => l.slice(0, -1)), entreR = porRonda.slice(0, -1).map(l => l[l.length - 1]), alFinal = [porRonda[porRonda.length - 1].slice(-1)[0]];
+    const actual = l => { const t = l.map(recTexto); return t.every(x => x === t[0]) ? t[0] : ""; };
+    const poner = async (lista, titulo) => {
+      const t = await pedirNombre(titulo, actual(lista) || "", "Tiempo («1,30»), metros trotando («300 m») o ambos («300 m · 1:30»). «0» lo quita.");
+      if (t === null) return;
+      const rec = /^\s*0\s*$/.test(t) ? { descanso: 0, rec_dist: 0 } : leerRecuperacion(t);
+      if (!rec) { setEstado("No entiendo «" + t + "»: prueba 1,30, 90 o 300 m"); return; }
+      const antes = lista.map(x => ["series", { ...x }]);
+      lista.forEach(x => cambiar("series", { ...x, descanso: rec.descanso, rec_dist: rec.rec_dist }, true));
+      persistir(); pintarDia(dia);
+      avisoDeshacer("Descanso puesto en " + lista.length + (lista.length === 1 ? " serie" : " series"), antes);
+    };
+    const et = l => actual(l) ? " (ahora " + actual(l) + ")" : "";
+    abrirMenu("Descansos de la superserie", "Se guardan en la serie de antes del descanso, y el modo entreno los usa.", [
+      variosTramos && { texto: "Entre ejercicios" + et(entreEj), accion: () => poner(entreEj, "Descanso entre ejercicios") },
+      rondas.length > 1 && { texto: "Entre rondas" + et(entreR), accion: () => poner(entreR, "Descanso entre rondas") },
+      { texto: "Al terminar la superserie" + et(alFinal), accion: () => poner(alFinal, "Descanso al terminar la superserie") }
+    ]);
+  }
   const form = c.querySelector("form"), fa = c.querySelector(".in-a"), fb = c.querySelector(".in-b"), fc = c.querySelector(".in-c");
   const brModo = c.querySelector(".br-modo"), brCalc = c.querySelector(".br-calc"), brTodas = c.querySelector(".br-todas");
   let brPct = false, brM = "reps";
@@ -7764,7 +7713,7 @@ function refrescarDetalle() {
   $("detMedidaSec").hidden = tipo !== "fuerza" && tipo !== "movilidad";
   $("detMedida").hidden = tipo !== "fuerza"; $("detMedidaInfo").hidden = tipo !== "fuerza";
   $("detLado").checked = ladoDe(e.id);
-  pintarLadoAplicar(e.id);   // v271
+  pintarLadoAplicar(e.id);   // MEJ-LADO-001: diferencias frente a la ficha
   if (tipo === "fuerza") {
     $("detMedida").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.m === medida)));
     const puesta = MEDIDAS[(db.personales[e.id] || {}).medida];
@@ -9417,9 +9366,7 @@ function textoUsosPlantillas(ids) {
 function menuPlantilla(p) {
   abrirMenu(p.nombre, (esPlantillaCalentamiento(p) ? "Calentamiento · " : "") + resumenItems(p.items || []) + ": " + nombresItems(p.items || []), [
     { texto: "Añadir a un día de esta semana…", accion: () => {
-      // v291: fechas propias desde el calendario real, también al entrar antes de visitar Semana; no se modifica dias[].id.
       const fechas = fechasGenerales();
-      // v278/v291: «Elegir otra fecha…» además de los siete días de la semana actual del calendario.
       abrirMenu("¿A qué día?", p.nombre, [{ texto: "📅 Elegir otra fecha…", accion: () => abrirFechaPlantillas([p]) }].concat(fechas.map(d => ({ texto: NOMBRES[d.i] + " " + fmt(deIso(d.id)), accion: () => abrirFechaPlantillas([p], d.id) }))));
     } },
     { texto: "Compartir con un amigo…", accion: () => compartir(p.nombre, p.items || []) },
@@ -10933,7 +10880,6 @@ function entrarConSesion(j, recuperando = false) {
 $("salirBtn").addEventListener("click", () => {
   volcarExtra();
   if (hayPendientes()) { setEstado("Hay cambios sin subir. Conéctate a internet antes de cerrar sesión.", true); return; }
-  borrarClaveIA();   // v418: la clave de Gemini del usuario no se queda en el dispositivo al cerrar sesión
   cerrarSesion("", true);
 });
 function mostrarPendiente() {
@@ -11110,7 +11056,7 @@ function abrirPrsSemana(inicio) {
     nombre.textContent = nombreEj(s.ejercicio_id);
     marca.className = "pr-semana-marca"; marca.textContent = serieTexto(s);
     contexto.className = "pr-semana-fecha";
-    contexto.textContent = NOMBRES[(deIso(s.fecha).getDay() + 6) % 7] + " " + fmt(deIso(s.fecha)) + (nombreEntrenoHist(s) ? " · " + nombreEntrenoHist(s) : "");
+    contexto.textContent = NOMBRES[(deIso(s.fecha).getDay() + 6) % 7] + " " + fmt(deIso(s.fecha)) + (s.grupo ? " · " + s.grupo : "");
     li.append(nombre, marca, contexto); lista.appendChild(li);
   });
   if (!filas.length) { const li = document.createElement("li"); li.textContent = "No hay nuevos récords personales en esta semana."; lista.appendChild(li); }
@@ -11207,7 +11153,7 @@ function exportarSeries() {
   const filas = [["Fecha", "Día", "Sesión", "Ejercicio", "Tipo", "Estado", "Peso (kg)", "% 1RM", "Reps", "Distancia (m)", "Tiempo", "Ritmo", "Descanso", "Recuperación (m)", "Superserie", "Esfuerzo del día (RPE)", "Sensaciones del día", "Referencia del %"]];   // v345: la columna «% 1RM» lleva el %; esta dice de qué
   seriesVivas().sort(ordenSerie).forEach(s => {
     const tipo = tipoDe(s.ejercicio_id), e = db.entrenos[s.fecha] || {};
-    filas.push([s.fecha, diaSemana(s.fecha), nombreEntrenoHist(s), nombreEj(s.ejercicio_id), TIPOS[tipo].nombre, (s.calentamiento ? "Calentamiento · " : "") + (hecha(s) ? "Hecha" : "Planificada"),
+    filas.push([s.fecha, diaSemana(s.fecha), s.grupo || "", nombreEj(s.ejercicio_id), TIPOS[tipo].nombre, (s.calentamiento ? "Calentamiento · " : "") + (hecha(s) ? "Hecha" : "Planificada"),
       decimal(pesoMostrado(s)), decimal(n0(s.pct)), n0(s.reps) || "", decimal(n0(s.distancia)), n0(s.tiempo) ? fmtTiempo(s.tiempo) : "",
       esDistancia(tipo) && conMarca(s) ? ritmo(s, tipo) : "", n0(s.descanso) ? fmtTiempo(s.descanso) : "", decimal(n0(s.rec_dist)),
       s.bloque_id ? "Ronda " + n0(s.ronda) : "", n0(e.rpe) || "", e.sensacion || "", esPctReps(s) ? "% máx. reps" : n0(s.pct) > 0 ? "% 1RM" : ""]);
@@ -11338,23 +11284,16 @@ function leerValor(txt, tipo) {
   // Une «400 m» → «400m» para leer cada valor como una sola palabra
   const t = txt.replace(/(\d)\s+(km|m|min|s|seg|reps?)\b/gi, "$1$2").replace(/(\d)\s*(minutos?|mins?)\b/gi, "$1min").trim();
   const v = { peso: 0, reps: 0, distancia: 0, tiempo: 0, descanso: 0, rec_dist: 0, pct: 0, bilbo: false, por_lado: false };
-  const extra = [];   // v421: lo que la IA escribe y la app no convierte en un número se conserva en la nota (nada se pierde sin avisar)
-  if (/(por|cada|\/)\s*(lado|pierna|brazo)|c\/l\b|\bxlado/i.test(t)) v.por_lado = true;   // v421: «por pierna» y «por brazo» = por lado
+  if (/(por|cada|\/)\s*lado|c\/l\b|\bxlado/i.test(t)) v.por_lado = true;
   const tok = (t.split(/\s+/)[0] || "").toLowerCase().replace(/,(?=\d)/, ".");
   let rpe = 0, m;
   if ((m = t.match(/@?\s*RPE\s*(\d+(?:[.,]\d)?)/i))) rpe = parseFloat(m[1].replace(",", "."));
-  if ((m = t.match(/@\s*(?:~|aprox(?:\.|imadamente)?\s*)?(\d+(?:[.,]\d+)?)\s*%/i))) v.pct = parseFloat(m[1].replace(",", "."));   // v421: también «@~60%» y «@aproximadamente 60%»
-  // v421: otras indicaciones tras «@» que no son % ni kg ni RPE ni ritmo (RIR 2, máxima altura…) pasan a la nota
-  for (const a of t.matchAll(/@\s*([^@]*?)(?=\s+(?:desc(?:anso)?|rec(?:uperaci[oó]n)?)\b|\s+(?:por|cada)\s+(?:lado|pierna|brazo)\b|$)/gi)) {
-    const x = a[1].trim();
-    if (x && !/^(?:~|aprox(?:\.|imadamente)?\s*)?\d+(?:[.,]\d+)?\s*(%|kg)$/i.test(x) && !/^RPE\s*\d/i.test(x) && !/^(?:ritmo\s*)?\d+[:'´’]\d{2}\s*\//i.test(x)) extra.push(x.replace(/^RIR\s*/i, "RIR "));
-  }
+  if ((m = t.match(/@\s*(\d+(?:[.,]\d+)?)\s*%/))) v.pct = parseFloat(m[1].replace(",", "."));
   if ((m = t.match(/@\s*(\d+(?:[.,]\d+)?)\s*kg/i))) v.peso = parseFloat(m[1].replace(",", "."));
   const ritmoM = t.match(/@?\s*(?:ritmo\s*)?(\d+[:'´’]\d{2})\s*\/\s*(km|100\s*m)/i);
-  const recM = t.match(/\b(?:desc(?:anso)?|rec(?:uperaci[oó]n)?)\.?\s*:?\s*(\d+(?:[.,:'´’]\d+)?)(?:\s*[-–]\s*(\d+(?:[.,:'´’]\d+)?))?\s*(m\b|metros|min|s\b|seg)?/i);
+  const recM = t.match(/\b(?:desc(?:anso)?|rec(?:uperaci[oó]n)?)\.?\s*:?\s*(\d+(?:[.,:'´’]\d+)?)\s*(m\b|metros|min|s\b|seg)?/i);
   if (recM) {
-    const n = recM[2] || recM[1], u = (recM[3] || "").toLowerCase();   // v421: «desc 2:00-3:00» → se toma el valor alto y el intervalo queda en la nota
-    if (recM[2]) extra.push((u === "m" || u === "metros" ? "Recuperación " : "Descanso ") + recM[1] + "-" + recM[2] + (u ? " " + u : ""));
+    const n = recM[1], u = (recM[2] || "").toLowerCase();
     if (u === "m" || u === "metros") v.rec_dist = parseFloat(n.replace(",", "."));
     else if (u === "min") v.descanso = leerTiempo(n);
     else if (u === "s" || u === "seg") v.descanso = Math.round(parseFloat(n.replace(",", ".")));
@@ -11362,16 +11301,12 @@ function leerValor(txt, tipo) {
     if (isNaN(v.descanso)) return { error: "no entiendo el descanso «" + recM[0] + "»" };
   }
   if ((m = tok.match(/^(\d+(?:\.\d+)?)(km|m)$/))) v.distancia = parseFloat(m[1]) * (m[2] === "km" ? 1000 : 1);
-  else if ((m = tok.match(/^(\d+(?:\.\d+)?)[-–](\d+(?:\.\d+)?)(min|'|s|seg|")$/))) {   // v421: intervalo de tiempo «3-5min», «30-45s»: el valor alto y el intervalo en la nota
-    const seg = /min|'/.test(m[3]) ? 60 : 1; v.tiempo = Math.round(parseFloat(m[2]) * seg); extra.push(m[1] + "-" + m[2] + (seg === 60 ? " min" : " s"));
-  }
   else if ((m = tok.match(/^(\d+(?:\.\d+)?)(min|')$/))) v.tiempo = Math.round(parseFloat(m[1]) * 60);
   else if ((m = tok.match(/^(\d+)(s|seg|")$/))) v.tiempo = +m[1];
   else if (/^\d+[:'´’]\d{2}([:'´’]\d{2})?$/.test(tok)) v.tiempo = leerTiempo(tok);
   else if ((m = tok.match(/^(\d+)(?:-(\d+))?(?:reps?)?$/))) { v.reps = +m[1]; if (m[2] && +m[2] > +m[1]) { v.rango_min = +m[1]; v.rango_max = +m[2]; } }
   else if (/^(m[aá]x|amrap|fallo)/.test(tok)) { v.reps = 0; if (/^\s*m[aá]x\s*(s\b|seg|tiempo)/i.test(t)) v.max_tiempo = true; else v.max_reps = true; }
   else return { error: "no entiendo «" + tok + "» (usa 8, máx, 400m, 40min o 3:30)" };
-  if (extra.length) v.notaExtra = extra.join(" · ");
   if (tipo === "movilidad") {
     if (v.distancia) return { error: "en movilidad las series van en repeticiones o tiempo (por ejemplo 2x10 por lado o 3x45s)" };
     return v;
@@ -11393,38 +11328,17 @@ function leerEjercicio(txt, conCuenta) {
   let resto = (conTipo ? m[3] : m[2]).trim(), nota = "";
   const mn = resto.match(/\s*\b(?:nota|descripci[oó]n)\s*:\s*(.+)$/i);
   if (mn) { nota = mn[1].trim().slice(0, 300); resto = resto.slice(0, mn.index).trim(); }
-  // v421: «desc 60» (o «rec 200m») escrito DESPUÉS de la nota es el descanso, no parte de la nota
-  const dn = nota.match(/[\s,;.]*\b((?:desc(?:anso)?|rec(?:uperaci[oó]n)?)\.?\s*:?\s*\d+(?:[.,:'´’]\d+)?(?:\s*[-–]\s*\d+(?:[.,:'´’]\d+)?)?\s*(?:m\b|metros|min|s\b|seg)?)\s*$/i);
-  if (dn) { nota = nota.slice(0, dn.index).trim(); resto = (resto + " " + dn[1]).trim(); }
   const tipo = conTipo ? TIPO_TEXTO[norm(m[2]).replace(/[^a-z]/g, "")] : adivinarTipo(nombre);
   if (!tipo) return { error: "tipo «" + m[2] + "» desconocido (usa fuerza, carrera, natacion o movilidad)" };
   if (!nombre) return { error: "falta el nombre del ejercicio" };
   const series = [];
-  // El descanso escrito al final vale para todas las partes («barra vacía x8 + 40% x5 desc 90»)
-  const partes = resto.split(/\s+\+\s+/), descFinal = (partes[partes.length - 1].match(/\s(?:desc(?:anso)?|rec(?:uperaci[oó]n)?)\b.*$/i) || [""])[0];
-  for (let parte of partes) {
-    let notaParte = "";
-    if (conCuenta && !/^\d+\s*[x×]/i.test(parte)) {
-      let a;
-      // v421: «3 intentos desc 90» = 3 series de 1
-      if ((a = parte.match(/^(\d+)\s*(?:intentos?|saltos?|veces)\b\s*(.*)$/i))) parte = a[1] + "x1 " + a[2];
-      // v421: series de aproximación «barra vacía x8», «40% x5», «60 kg x3» = una serie de esas repeticiones con esa carga
-      else if ((a = parte.match(/^(.+?)\s*[x×]\s*(\d+)\s*(?:reps?)?(\s.*)?$/i))) {
-        const carga = a[1].trim(), cola = (a[3] || "").trim() || (parte === partes[partes.length - 1] ? "" : descFinal.trim());
-        let pm;
-        if ((pm = carga.match(/^(\d+(?:[.,]\d+)?)\s*%$/))) parte = "1x" + a[2] + " @" + pm[1] + "% " + cola;
-        else if ((pm = carga.match(/^(\d+(?:[.,]\d+)?)\s*kg$/i))) parte = "1x" + a[2] + " @" + pm[1] + "kg " + cola;
-        else { parte = "1x" + a[2] + " " + cola; notaParte = carga.slice(0, 60); }
-      }
-    }
-    const c = conCuenta ? parte.trim().match(/^(\d+)\s*[x×]\s*(.+)$/i) : [null, "1", parte];
+  for (const parte of resto.split(/\s+\+\s+/)) {
+    const c = conCuenta ? parte.match(/^(\d+)\s*[x×]\s*(.+)$/i) : [null, "1", parte];
     if (!c) return { error: "las series van como 4x8, 5x1000m o 1x40min" };
     if (!(+c[1] >= 1 && +c[1] <= 50)) return { error: "entre 1 y 50 series" };
     const v = leerValor(c[2], tipo);
     if (v.error) return v;
-    const notaSerie = [notaParte, v.notaExtra, nota].filter(Boolean).join(" · ").slice(0, 300);
-    delete v.notaExtra;
-    for (let k = 0; k < +c[1]; k++) series.push({ ...v, nota: notaSerie });
+    for (let k = 0; k < +c[1]; k++) series.push({ ...v, nota });
   }
   return { ejercicio: nombre.slice(0, 80), tipo, series };
 }
@@ -11596,7 +11510,7 @@ function avisoImportacionIA(texto) {
   $("iaAvisoDias").textContent = texto;
 }
 
-const ejerciciosEditandoIA = new WeakSet(), ejerciciosAbiertosIA = new WeakSet();   // v420: abiertos = con sus herramientas (mover, vincular, editar) a la vista
+const ejerciciosEditandoIA = new WeakSet();
 function validarCamposBorradorIA() {
   for (const campo of $("iaVista").querySelectorAll("input, textarea, select")) {
     if (!campo.checkValidity()) {
@@ -11639,29 +11553,6 @@ function vistaRutina(r, cont) {
     input.addEventListener("change", () => { serie[clave] = input.checked; });
     lab.append(input, document.createTextNode(texto)); padre.appendChild(lab);
   };
-  // v420: selector «Ejercicio guardado» (vincular con el catálogo), compartido por la vista compacta y la desplegada
-  const vincularIA = (fila, e) => {
-            const lab = document.createElement("label"); lab.className="campo ia-catalogo";
-            lab.appendChild(document.createTextNode("Ejercicio guardado · " + e.ejercicio));
-            const sel = document.createElement("select"); sel.setAttribute("aria-label","Vincular " + e.ejercicio);
-            const lista = catalogoImportacionIA(e), exacto = lista.find(x=>compacto(x.nombre)===compacto(e.ejercicio));
-            sel.appendChild(new Option(puedeCrearEjercicios() ? "Crear si no existe: " + e.ejercicio : "Elegir del catálogo (no se crean ejercicios nuevos)…",""));
-            lista.forEach(x=>sel.appendChild(new Option(x.nombre+(afinidadEjercicioIA(e.ejercicio,x.nombre)>=90 ? " (posible coincidencia)" : ""),x.id)));
-            sel.value=catalogoElegidoIA.get(e)||exacto?.id||"";
-            sel.addEventListener("change",()=>{
-              if(!validarCamposBorradorIA())return;
-              const elegido=lista.find(x=>x.id===sel.value), anterior=e.ejercicio;
-              // La misma denominación importada se vincula también en sus calentamientos y partes.
-              r.bloques.flatMap(b=>b.sesiones).flatMap(s=>s.items).flatMap(it=>it.bloque?it.tramos:[it]).forEach(t=>{
-                if(t.tipo!==e.tipo || t.ejercicio!==anterior)return;
-                if(elegido){t.ejercicio=elegido.nombre;catalogoElegidoIA.set(t,elegido.id);} else catalogoElegidoIA.delete(t);
-              }); repintar();
-            });
-            lab.appendChild(sel); fila.appendChild(lab);
-            if(!exacto && lista.some(x=>afinidadEjercicioIA(e.ejercicio,x.nombre)>=90)) {
-              const n=document.createElement("p"); n.className="nota"; n.textContent="Hay una posible coincidencia. Elígela arriba si es el mismo ejercicio; las variantes no se unen automáticamente."; fila.appendChild(n);
-            }
-          };
   if (r.nota) {
     const info = document.createElement("details"), titulo = document.createElement("summary");
     info.className = "ia-indicaciones"; titulo.textContent = "Indicaciones del documento";
@@ -11700,35 +11591,10 @@ function vistaRutina(r, cont) {
           b.disabled = posicionParte + paso < 0 || posicionParte + paso >= partes.length; acciones.appendChild(b);
         });
         if (!items.length) acciones.appendChild(boton("Quitar parte vacía", () => { s.partesBorrador = (s.partesBorrador || []).filter(p => p !== parte); repintar(); }));
-        // v420: las acciones de la parte van plegadas en «Opciones de la parte» (la vista se lee como la tarjeta del día)
-        const opc = document.createElement("details"); opc.className = "ia-parte-opc";
-        const opcT = document.createElement("summary"); opcT.textContent = "Opciones de la parte"; opc.append(opcT, acciones);
-        caja.appendChild(opc);
+        caja.appendChild(acciones);
         items.forEach((it, posicionEjercicio) => {
           const fila = document.createElement("div"); fila.className = "ia-ej-editor";
-          // v420: cabecera compacta (nombre y series, etiqueta si no está en el catálogo) y «✎ Editar» que despliega las herramientas
-          const tramos = it.bloque ? it.tramos : [it];
-          const sinCatalogo = tramos.filter(e => { const l = catalogoImportacionIA(e); return !catalogoElegidoIA.get(e) && !l.find(x => compacto(x.nombre) === compacto(e.ejercicio)); });
-          const posible = sinCatalogo.some(e => catalogoImportacionIA(e).some(x => afinidadEjercicioIA(e.ejercicio, x.nombre) >= 90));
-          const abierto = ejerciciosAbiertosIA.has(it) || ejerciciosEditandoIA.has(it);
-          fila.classList.toggle("ia-ej-abierto", abierto);
-          const cabE = document.createElement("div"); cabE.className = "ia-ej-cab";
-          const titulo = document.createElement("p"); titulo.className = "ia-ej-tit"; titulo.textContent = textoItemRutina(it);
-          if (sinCatalogo.length) { const et = document.createElement("span"); et.className = "ia-ej-etq" + (posible ? " posible" : ""); et.textContent = posible ? "¿Ya lo tienes?" : "Nuevo"; titulo.append(" ", et); }
-          const notaIt = tramos.map(e => (e.series[0] && e.series[0].nota) || "").find(Boolean);
-          const tog = boton(abierto ? "Listo" : "✎ Editar", () => {
-            if (!validarCamposBorradorIA()) return;
-            if (abierto) { ejerciciosAbiertosIA.delete(it); ejerciciosEditandoIA.delete(it); } else ejerciciosAbiertosIA.add(it);
-            repintar();
-          }, "nav-btn ia-ej-toggle");
-          tog.setAttribute("aria-expanded", String(abierto)); tog.setAttribute("aria-label", (abierto ? "Terminar de editar " : "Editar ") + tramos.map(e => e.ejercicio).join(" y "));
-          cabE.append(titulo, tog); fila.appendChild(cabE);
-          if (notaIt && !abierto) { const n = document.createElement("p"); n.className = "ia-ej-nota"; n.textContent = notaIt; fila.appendChild(n); }
-          if (!abierto) {
-            // Sin desplegar, solo se pide lo que hace falta decidir: vincular los que no están en el catálogo
-            sinCatalogo.forEach(e => vincularIA(fila, e));
-            caja.appendChild(fila); return;
-          }
+          const titulo = document.createElement("p"); titulo.textContent = textoItemRutina(it); fila.appendChild(titulo);
           const mover = document.createElement("div"); mover.className = "ia-editor-acciones";
           [-1,1].forEach(paso => {
             const b = boton(paso < 0 ? "↑ Subir ejercicio" : "↓ Bajar ejercicio", () => {
@@ -11750,7 +11616,29 @@ function vistaRutina(r, cont) {
             repintar();
           });
           labMover.appendChild(destino); mover.appendChild(labMover); fila.appendChild(mover);
-          tramos.forEach(e => vincularIA(fila, e));
+          // La vinculación está disponible sin desplegar todos los campos de las series.
+          (it.bloque ? it.tramos : [it]).forEach(e => {
+            const lab = document.createElement("label"); lab.className="campo ia-catalogo";
+            lab.appendChild(document.createTextNode("Ejercicio guardado · " + e.ejercicio));
+            const sel = document.createElement("select"); sel.setAttribute("aria-label","Vincular " + e.ejercicio);
+            const lista = catalogoImportacionIA(e), exacto = lista.find(x=>compacto(x.nombre)===compacto(e.ejercicio));
+            sel.appendChild(new Option(puedeCrearEjercicios() ? "Crear si no existe: " + e.ejercicio : "Elegir del catálogo (no se crean ejercicios nuevos)…",""));
+            lista.forEach(x=>sel.appendChild(new Option(x.nombre+(afinidadEjercicioIA(e.ejercicio,x.nombre)>=90 ? " (posible coincidencia)" : ""),x.id)));
+            sel.value=catalogoElegidoIA.get(e)||exacto?.id||"";
+            sel.addEventListener("change",()=>{
+              if(!validarCamposBorradorIA())return;
+              const elegido=lista.find(x=>x.id===sel.value), anterior=e.ejercicio;
+              // La misma denominación importada se vincula también en sus calentamientos y partes.
+              r.bloques.flatMap(b=>b.sesiones).flatMap(s=>s.items).flatMap(it=>it.bloque?it.tramos:[it]).forEach(t=>{
+                if(t.tipo!==e.tipo || t.ejercicio!==anterior)return;
+                if(elegido){t.ejercicio=elegido.nombre;catalogoElegidoIA.set(t,elegido.id);} else catalogoElegidoIA.delete(t);
+              }); repintar();
+            });
+            lab.appendChild(sel); fila.appendChild(lab);
+            if(!exacto && lista.some(x=>afinidadEjercicioIA(e.ejercicio,x.nombre)>=90)) {
+              const n=document.createElement("p"); n.className="nota"; n.textContent="Hay una posible coincidencia. Elígela arriba si es el mismo ejercicio; las variantes no se unen automáticamente."; fila.appendChild(n);
+            }
+          });
           const editando = ejerciciosEditandoIA.has(it);
           fila.appendChild(boton(editando ? "Terminar edición" : "Editar ejercicio y series", () => {
             if (!validarCamposBorradorIA()) return;
@@ -12070,7 +11958,6 @@ function formatoIA(sesion, carrera) {
     "- Movilidad y estiramientos en repeticiones o tiempo, y «por lado» si se hace a cada lado: «- Movilidad de cadera 90/90 [movilidad]: 2x8 por lado», «- Estiramiento de isquios [movilidad]: 2x30s por lado».",
     "- Descanso: «desc 2:00» o «desc 90»; en carrera y natación también «rec 200m».",
     "- Indicaciones (tempo, banda, EEP/RIR, pausas…): al final de la línea del ejercicio, «nota: …». Ejemplo: «- Remo con banda [fuerza]: 3x12 nota: Banda roja, tempo 2-0-1-1».",
-    "- «desc» va antes de «nota:». Usa un solo valor en el tiempo y en el descanso (1x5min, desc 2:00), no intervalos. Tests o intentos como series de 1: «3x1». Series de aproximación como «1x8 + 1x5 @40% + 1x3 @60%».",
     "- Divide la sesión en partes con una línea «### Calentamiento», «### Parte principal» y «### Vuelta a la calma» antes de sus ejercicios.",
     "- El calentamiento incluye movilidad [movilidad] de las articulaciones que se van a trabajar (cadera y tobillo para pierna, hombro y columna torácica para torso, movilidad dinámica antes de correr) y, si encaja, otros ejercicios: bici o trote suave, activación, técnica o series de aproximación [fuerza]. La vuelta a la calma puede llevar estiramientos [movilidad].",
     "- Tramos que se repiten: «- SUPERSERIE x4: Ejercicio [tipo] 400m rec 200m | Ejercicio [tipo] 200m». Tirada por tramos: «- Tirada larga [carrera]: 1x8km @5:20/km + 1x6km @4:50/km»."];
@@ -12086,7 +11973,6 @@ function formatoIA(sesion, carrera) {
     "- Intensidad: @RPE8 o @75% (del 1RM) en fuerza, @4:30/km en carrera, @1:50/100m en natación. No pongas kilos fijos.",
     "- Descanso: «desc 2:00» o «desc 90» (segundos). En carrera y natación la recuperación también puede ir en metros: «rec 200m».",
     "- Indicaciones de un ejercicio (tempo, tipo de banda o resistencia, EEP/RIR, pausas…): al final de su línea, «nota: …». Ejemplo: «- Sentadilla [fuerza]: 4x6 @RPE8 nota: Tempo 3-1-1-0».",
-    "- «desc» va antes de «nota:». Usa un solo valor en el tiempo y en el descanso (1x5min, desc 2:00), no intervalos. Tests o intentos como series de 1: «3x1». Series de aproximación como «1x8 + 1x5 @40% + 1x3 @60%».",
     "- Tramos que se repiten seguidos: «- SUPERSERIE x4: Ejercicio [tipo] 400m rec 200m | Ejercicio [tipo] 200m».",
     "- Divide cada sesión en partes con una línea «### Calentamiento», «### Parte principal» y, si encaja, «### Vuelta a la calma» antes de sus ejercicios.",
     "- El calentamiento incluye movilidad [movilidad] de las articulaciones que se van a trabajar ese día (por ejemplo cadera y tobillo para pierna, hombro y columna torácica para torso, o movilidad dinámica antes de correr) y, si encaja, otros ejercicios: bici o trote suave, activación, técnica o series de aproximación [fuerza]. La vuelta a la calma puede llevar estiramientos [movilidad].",
@@ -12193,20 +12079,15 @@ async function textoDocumento(f) {
   }
   return f.text();
 }
-async function importarDocumento(f, opciones = {}) {   // v418: opciones.meso = desde Mesociclos; con clave propia de Gemini, la lee la IA
+async function importarDocumento(f) {
   const ctx = contextoSesion();
   setEstado("Leyendo «" + f.name + "»…");
   let texto = "";
   try { texto = (await textoDocumento(f) || "").replace(/\r/g, "").replace(/[ \t]{2,}/g, " ").replace(/\n{3,}/g, "\n\n").trim(); }
   catch (e) { setEstado(e.message || "No se ha podido leer el documento.", true); return; }
   try { comprobarSesion(ctx); } catch { return; }
-  const conIA = !!claveIA();
-  abrirIA(texto.trim() || conIA ? "pegar" : "prompt");
-  importMeso = !!opciones.meso; docArchivo = f;
-  if (importMeso) $("iaModo").value = "plan";
+  abrirIA(texto.trim() ? "pegar" : "prompt");
   docIA = { nombre: f.name, texto: texto.slice(0, 15000), cortado: texto.length > 15000, sinTexto: !texto.trim() };
-  pintarBotonesIA();
-  if (conIA) { $("iaDocumentoAyuda").hidden = !texto.trim(); $("iaRespuesta").value = ""; interpretarConIA(); return; }   // sin restos de una importación anterior
   if (texto.trim()) {
     $("iaRespuesta").value = prepararTextoImportado(texto, f.name);
     $("iaDocumentoAyuda").hidden = false;
@@ -12219,15 +12100,15 @@ async function importarDocumento(f, opciones = {}) {   // v418: opciones.meso = 
 }
 function textoPromptDocumento() {
   const d = docIA, formato = (() => { const p = docIA; docIA = null; const t = textoPrompt(); docIA = p; return t.slice(t.indexOf("Responde SOLO")); })();
-  return ["Actúa como entrenador. " + (d.sinTexto || d.adjunto ? "Te adjunto en este mismo mensaje un documento («" + d.nombre + "»" + (d.adjunto ? "" : ", foto o PDF escaneado") + ") con un plan o un entrenamiento." : "Este es el texto de un documento («" + d.nombre + "») con un plan o un entrenamiento."),
+  return ["Actúa como entrenador. " + (d.sinTexto ? "Te adjunto en este mismo mensaje un documento («" + d.nombre + "», foto o PDF escaneado) con un plan o un entrenamiento." : "Este es el texto de un documento («" + d.nombre + "») con un plan o un entrenamiento."),
     "Conviértelo a mi formato SIN inventar nada: respeta los ejercicios, series, repeticiones, cargas, distancias, ritmos, descansos, días y semanas que indica. Si algo no aparece, déjalo con la opción más prudente. Si el plan cambia cada semana, usa «SEMANA 1», «SEMANA 2»…; si todas son iguales, «SEMANAS: número». Si es un solo entrenamiento, una sola sesión sin día.",
-    d.sinTexto || d.adjunto ? "" : "Documento:\n<<<\n" + d.texto + (d.cortado ? "\n[… el documento sigue; convierte al menos esta parte]" : "") + "\n>>>", "", formato].filter(x => x !== "").join("\n");
+    d.sinTexto ? "" : "Documento:\n<<<\n" + d.texto + (d.cortado ? "\n[… el documento sigue; convierte al menos esta parte]" : "") + "\n>>>", "", formato].filter(x => x !== "").join("\n");
 }
 function pintarCamposIA() {
   $("iaPrompt").classList.toggle("con-doc", !!docIA);
   $("iaDocNota").hidden = !docIA;
   if (docIA) $("iaDocNota").textContent = docIA.sinTexto
-    ? "📄 «" + docIA.nombre + "» no tiene texto que la app pueda leer (foto o PDF escaneado). Copia el prompt y pégalo en ChatGPT, Claude u otra IA adjuntando el documento; después pega aquí su respuesta (paso 2)." + (!$("iaCompartir").hidden || (navigator.share && window.matchMedia && matchMedia("(pointer: coarse)").matches) ? " También puedes usar «Enviar a mi IA»." : " También puedes usar «Abrir ChatGPT» o «Abrir Gemini».") + " Con tu clave de Gemini (Ajustes → IA con tu propia clave), la app lo lee sola."
+    ? "📄 «" + docIA.nombre + "» no tiene texto que la app pueda leer (foto o PDF escaneado). Copia el prompt y pégalo en ChatGPT, Claude u otra IA adjuntando el documento; después pega aquí su respuesta (paso 2)."
     : "📄 Prompt preparado con el texto de «" + docIA.nombre + "»" + (docIA.cortado ? " (es largo: va la primera parte)" : "") + ". Cópialo, pégalo en tu IA y pega aquí su respuesta (paso 2).";
   const sesion = $("iaModo").value === "sesion", carrera = !sesion && !!CARRERA_IA[$("iaObjetivo").value];
   $("iaCamposPlan").hidden = sesion;
@@ -12237,7 +12118,6 @@ function pintarCamposIA() {
   $("iaRefCaja").hidden = !!docIA;
   pintarRefIA();
   $("iaTexto").value = textoPrompt();
-  pintarBotonesIA();   // v418
 }
 let rutinaIA = null, contextoIA = null;
 // La clasificación usa la estructura reconocida, nunca el número de páginas del PDF.
@@ -12282,8 +12162,7 @@ async function abrirMesoConfirmado() {
 function orientarImportacionIA() {
   const tipo = tipoRutinaImportada(rutinaIA);
   // v391: con ejercicios nuevos, el mesociclo pasa por la vista previa y se pregunta antes de crearlos (si se cancela, se quedan aquí para vincularlos)
-  const aMeso = tipo === "mesociclo" || (importMeso && tipo !== "entrenamiento");   // v418: desde Mesociclos, un plan con varias sesiones va al editor de mesociclo
-  if (aMeso && !(puedeCrearEjercicios() && ejerciciosNuevosIA(rutinaIA).length)) { abrirMesoImportado(); return; }
+  if (tipo === "mesociclo" && !(puedeCrearEjercicios() && ejerciciosNuevosIA(rutinaIA).length)) { abrirMesoImportado(); return; }
   pasoIA("vista");
   $("iaVistaTit").textContent = rutinaIA.nombre.replace(/_/g, " ");
   $("iaAvisoDias").textContent = tipo === "entrenamiento"
@@ -12291,7 +12170,7 @@ function orientarImportacionIA() {
     : tipo === "mesociclo" ? "Es un plan de varias semanas. Revisa los ejercicios que no tienes y pulsa «Abrir editor de mesociclo»."
     : "Hay varias sesiones, pero no se indica una duración en semanas. Elige una sesión para el calendario o abre el editor de mesociclo para organizar el plan.";
   $("iaVistaCaja").scrollIntoView({ block: "start" });
-  if (aMeso) abrirMesoConfirmado();
+  if (tipo === "mesociclo") abrirMesoConfirmado();
 }
 function abrirMesoImportado() {
   if (!rutinaIA || !validarEdicionIA()) return;
@@ -12341,16 +12220,13 @@ function abrirIA(paso) {
   $("iaMensaje").textContent = "";
   $("iaDestino").value = "calendario";
   rutinaIA = null;
-  docIA = null; docArchivo = null; importMeso = false;   // v418
-  iaEsperandoRespuesta = false;   // v420
+  docIA = null;
   $("iaDocumentoAyuda").hidden = true;
-  if (iaCtrl) { iaCtrl.porUsuario = true; iaCtrl.abort(); }
   $("iaVistaTit").textContent = "";
   $("iaError").textContent = "";
   $("dlgIA").setAttribute("aria-label", paso === "vista" ? "Rutina tipo" : "Crear con IA");
   pasoIA(paso);
   if (paso === "prompt") pintarCamposIA();
-  pintarBotonesIA();   // v418
   if (!$("dlgIA").open) $("dlgIA").showModal();
 }
 function pintarVistaIA() {
@@ -12370,7 +12246,6 @@ $("iaPasos").addEventListener("click", ev => { const b = ev.target.closest("[dat
 ["iaObjetivo", "iaDias", "iaNivel", "iaSemanas", "iaMaterial", "iaMeta", "iaLimites", "iaModo", "iaSesTipo", "iaSesOtro", "iaDuracion", "iaIntensidad", "iaMarca", "iaFechaCarrera"].forEach(id => ["input", "change"].forEach(ev => $(id).addEventListener(ev, pintarCamposIA)));
 $("iaCopiar").addEventListener("click", () => {
   const t = $("iaTexto").value;
-  prepararRespuestaIA();   // v420: la respuesta nueva se pegará en un cuadro vacío
   const hecho = () => { $("iaCopiarAviso").textContent = "Prompt copiado. Pégalo en ChatGPT, Claude u otra IA y después pega su respuesta en el paso 2."; };
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(hecho, () => {
     $("iaTexto").focus(); $("iaTexto").select();
@@ -12393,9 +12268,8 @@ $("iaRevisar").addEventListener("click", () => {
   const r = numerado || formato;
   if (!r.error && !numerado) $("iaRespuesta").value = preparado;
   rutinaIA = r.error ? null : r;
-  const detalleError = /^\s*RUTINA\s*:/im.test(preparado) && formato.error ? formato.error : r.error;   // v421: si es el formato de la app, se dice qué línea falla
   $("iaError").textContent = r.error ? (docIA
-    ? "El documento se ha leído, pero no se puede convertir completo. " + detalleError + ". Corrige esa línea aquí y pulsa «Revisar entreno», o prepara la conversión con tu IA. No se ha guardado ningún entreno."
+    ? "El documento se ha leído, pero su estructura no se puede convertir completa automáticamente. No se ha guardado ningún entreno. Puedes preparar la conversión con tu IA o adaptar el texto; añadir solo RUTINA no basta si las series tienen otro formato."
     : r.error + " Puedes editar el texto aquí. Usa ## para cada sesión y - Ejercicio [fuerza]: 3x10 para sus ejercicios.") : "";
   $("iaVistaTit").textContent = r.error ? "" : r.nombre;
   pintarVistaIA();
@@ -12445,7 +12319,10 @@ $("iaAnadirDia").addEventListener("click", async () => {
   if (!(await confirmarNuevosIA({ ...r, bloques: [{ sesiones: [s] }] })) || rutinaIA !== r) return;   // v391 (MEJ-IMP-001)
   if (destino !== "calendario") guardarRutina({ ...r, multi: false, bloques: [{ sesiones: [s] }] }, false);
   if (destino === "plantilla") { $("dlgIA").close(); return; }
-  const nombre = nombreEntrenoLibre(f, s.nombre);   // v281: numeración común «Nombre (1)», «Nombre (2)»… (antes empezaba en (2) y solo miraba series y entrenos vacíos)
+  const usados = new Set(seriesVivas().filter(x => x.fecha === f).map(x => x.grupo || ""));
+  (sesionesVacias[f] || []).forEach(g => usados.add(g));
+  let nombre = s.nombre, n = 2;
+  while (usados.has(nombre)) nombre = s.nombre + " (" + n++ + ")";
   pegarItems(f, itemsDesdeImportacion(s.items), nombre);
   gruposPlegados[f + "|" + nombre] = 0;
   persistir(); $("dlgIA").close(); abrirDia(f);
@@ -12461,235 +12338,7 @@ $("iaDocumentoAyuda").addEventListener("click", () => {
 $("iaAbrir").addEventListener("click", () => abrirIA("prompt"));
 $("iaDocArchivo").addEventListener("change", ev => { const f = ev.target.files[0]; ev.target.value = ""; if (f) importarDocumento(f); });
 $("iaPegarAbrir").addEventListener("click", () => { abrirIA("pegar"); $("iaRespuesta").focus(); });
-$("impTextoAbrir").addEventListener("click", () => { abrirIA("pegar"); $("iaRespuesta").focus(); });
-// ---------- v418 (MEJ-IMP-003 + MEJ-001 parcial): IA con la clave PROPIA del usuario (Gemini), importar directo y «Enviar a mi IA» ----------
-// La clave es del usuario y la paga él: se guarda SOLO en este dispositivo y para su cuenta (leer/escribir; no está en TABLAS ni en CLAVES_EXTRA, así que
-// no se sincroniza ni va en las copias), se borra al cerrar sesión y solo viaja a Google en la cabecera x-goog-api-key (nunca en la URL ni en registros).
-// Lo que devuelve la IA pasa por el mismo lector y la misma vista previa que el copiar/pegar: nada se guarda sin que el usuario elija dónde.
-const IA_K = "ia-gemini-v1", GEMINI_API = "https://generativelanguage.googleapis.com/v1beta";
-const claveIA = () => { const v = leer(IA_K); return v && typeof v.clave === "string" && v.clave.length >= 20 ? v : null; };
-function borrarClaveIA() { try { if (cuentaLocal) localStorage.removeItem(claveCuenta(IA_K)); } catch { /* sin almacenamiento: no había nada guardado */ } }
-let docArchivo = null, importMeso = false, iaCtrl = null;
-const esImagenDoc = f => /^image\//.test(f.type || "") || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name);
-const esPdfDoc = f => f.type === "application/pdf" || /\.pdf$/i.test(f.name);
-function mimeDoc(f) {
-  if (f.type) return f.type;
-  const n = f.name.toLowerCase();
-  return n.endsWith(".pdf") ? "application/pdf" : n.endsWith(".png") ? "image/png" : n.endsWith(".webp") ? "image/webp" : /\.hei[cf]$/.test(n) ? "image/heic" : "image/jpeg";
-}
-const base64Archivo = f => new Promise((ok, mal) => {
-  const r = new FileReader();
-  r.onload = () => ok(String(r.result).split(",")[1] || "");
-  r.onerror = () => mal(new Error("No se ha podido leer el archivo."));
-  r.readAsDataURL(f);
-});
-function errorGemini(status, cuerpo) {
-  const e = (cuerpo && cuerpo.error) || {}, m = String(e.message || ""), st = String(e.status || ""), det = JSON.stringify(e.details || "");
-  if (/API_KEY_INVALID|API key not valid|API key expired/i.test(m + det)) return "Google no acepta la clave. Revísala en Ajustes → IA con tu propia clave.";
-  if (/location|region|country/i.test(m) || st === "FAILED_PRECONDITION") return "Google no permite usar el nivel gratuito de esta clave desde aquí: activa la facturación en tu cuenta de Google o usa «Enviar a mi IA».";
-  if (status === 429 || st === "RESOURCE_EXHAUSTED") return "Tu clave ha llegado a su límite por ahora (nivel gratuito). Prueba más tarde o usa «Enviar a mi IA».";
-  if (status === 401 || status === 403) return "La clave no tiene permiso para usar Gemini. Revísala en Google AI Studio.";
-  if (status >= 500) return "Gemini no responde ahora mismo (error " + status + "). Prueba en unos minutos.";
-  return "Gemini ha devuelto un error (" + status + ")" + (m ? ": " + m.slice(0, 160) : "") + ".";
-}
-async function geminiPedir(url, opciones, clave, ms = 90000) {
-  const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), ms);
-  iaCtrl = ctrl;
-  try {
-    let r;
-    try { r = await fetch(url, { ...opciones, signal: ctrl.signal, cache: "no-store", headers: { ...(opciones.headers || {}), "x-goog-api-key": clave } }); }
-    catch { throw new Error(ctrl.porUsuario ? "Cancelado." : ctrl.signal.aborted ? "Gemini tarda demasiado. Prueba de nuevo o con un archivo más pequeño." : "No se ha podido conectar con Gemini. Comprueba la conexión."); }
-    const cuerpo = await r.json().catch(() => null);
-    if (!r.ok) { const e = new Error(errorGemini(r.status, cuerpo)); e.status = r.status; throw e; }
-    return cuerpo;
-  } finally { clearTimeout(t); if (iaCtrl === ctrl) iaCtrl = null; }
-}
-// Elige el modelo «flash» más reciente que tenga la clave (los nombres cambian con el tiempo; se guarda y se vuelve a elegir si desaparece)
-function elegirModeloGemini(lista) {
-  const ok = (lista || []).filter(m => m && /^models\/gemini-/.test(m.name || "") && /flash/.test(m.name) && (m.supportedGenerationMethods || []).includes("generateContent")
-    && !/(lite|image|tts|audio|live|embedding|thinking|learnlm|robotics|computer|native)/.test(m.name));
-  const ver = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0), prueba = n => /preview|exp/.test(n) ? 1 : 0;
-  ok.sort((a, b) => prueba(a.name) - prueba(b.name) || ver(b.name) - ver(a.name) || a.name.length - b.name.length);
-  return ok.length ? ok[0].name : "";
-}
-async function comprobarClaveIA(clave) {
-  const c = await geminiPedir(GEMINI_API + "/models?pageSize=200", { method: "GET" }, clave, 20000);
-  const modelo = elegirModeloGemini(c && c.models);
-  if (!modelo) throw new Error("La clave funciona, pero no tiene ningún modelo Gemini «flash» disponible.");
-  return modelo;
-}
-async function geminiGenerar(partes) {
-  const ia = claveIA();
-  if (!ia) throw new Error("Pon tu clave de Gemini en Ajustes → IA con tu propia clave.");
-  let modelo = ia.modelo;
-  if (!modelo) { modelo = await comprobarClaveIA(ia.clave); escribir(IA_K, { ...ia, modelo }); }
-  const pedir = m => geminiPedir(GEMINI_API + "/" + m + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contents: [{ role: "user", parts: partes }], generationConfig: { temperature: 0.2 } }) }, ia.clave);
-  let c;
-  try { c = await pedir(modelo); }
-  catch (e) {
-    if (e.status !== 404) throw e;
-    modelo = await comprobarClaveIA(ia.clave); escribir(IA_K, { ...ia, modelo }); c = await pedir(modelo);   // el modelo guardado ya no existe: se elige otro
-  }
-  const cand = c && c.candidates && c.candidates[0];
-  const texto = ((cand && cand.content && cand.content.parts) || []).map(p => p.text || "").join("").trim();
-  if (!texto) throw new Error((c && c.promptFeedback && c.promptFeedback.blockReason) || (cand && cand.finishReason === "SAFETY") ? "Gemini no ha querido procesar este contenido." : "Gemini no ha devuelto texto. Prueba de nuevo.");
-  return texto.replace(/^```[a-zA-Z]*\s*\n?/, "").replace(/\n?```\s*$/, "").trim();
-}
-function pintarBotonesIA() {
-  const hay = !!claveIA();
-  $("iaGenerar").hidden = !hay; $("iaGenerarNota").hidden = !hay || !!docIA;
-  $("iaGenerar").textContent = docIA ? "✨ Leer con mi IA" : "✨ Crear con mi IA";
-  $("iaInterpretar").hidden = !hay;
-  // v419: «Enviar a mi IA» (menú Compartir) solo en pantallas táctiles, donde las apps de IA aparecen en el menú; en el ordenador,
-  // «Abrir ChatGPT / Gemini» copia el prompt y abre la web en una pestaña nueva (allí se adjunta el archivo)
-  const tactil = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
-  $("iaCompartir").hidden = !navigator.share || !tactil;
-  $("iaAbrirChatGPT").hidden = $("iaAbrirGemini").hidden = tactil;
-}
-function iaOcupada(si, msg) {
-  $("iaEstadoIA").hidden = !si; $("iaEstadoIA").textContent = si ? msg : "";
-  ["iaRevisar", "iaInterpretar", "iaGenerar"].forEach(id => { $(id).disabled = si; });
-  $("iaRespuesta").readOnly = si;
-}
-async function interpretarConIA() {
-  if (iaCtrl) return;
-  const ctx = contextoSesion(), f = docArchivo;
-  let d = docIA;
-  if (!d) {
-    const t = $("iaRespuesta").value.trim();
-    if (!t) { $("iaError").textContent = "Pega primero el texto del entreno o importa un documento."; return; }
-    d = docIA = { nombre: "Texto pegado", texto: t.slice(0, 15000), cortado: t.length > 15000, sinTexto: false };
-  }
-  const adjunta = !!f && (esImagenDoc(f) || esPdfDoc(f)) && f.size <= 14 * 1024 * 1024;
-  if (!adjunta && !String(d.texto || "").trim()) { pasoIA("pegar"); $("iaError").textContent = "Este archivo es demasiado grande para enviarlo a Gemini (máximo 14 MB) y no tiene texto que la app pueda leer. Prueba con una foto más pequeña o con «Enviar a mi IA»."; return; }
-  rutinaIA = null; pintarVistaIA(); pasoIA("pegar");
-  $("iaError").textContent = "";
-  iaOcupada(true, "✨ Gemini está leyendo «" + d.nombre + "»… Puede tardar hasta un minuto.");
-  try {
-    docIA = adjunta ? { ...d, adjunto: true } : d;
-    const prompt = textoPromptDocumento(); docIA = d;
-    const partes = adjunta ? [{ inline_data: { mime_type: mimeDoc(f), data: await base64Archivo(f) } }, { text: prompt }] : [{ text: prompt }];
-    const texto = await geminiGenerar(partes);
-    comprobarSesion(ctx);
-    if (!$("dlgIA").open || docIA !== d) return;
-    iaOcupada(false);
-    $("iaRespuesta").value = texto;
-    $("iaRevisar").click();
-    setEstado(rutinaIA ? "Gemini ha leído «" + d.nombre + "». Revisa el resultado antes de guardarlo." : "Gemini ha respondido, pero la app no ha podido convertirlo todo: revisa el texto.");
-  } catch (e) {
-    docIA = d;
-    try { comprobarSesion(ctx); } catch { return; }
-    iaOcupada(false);
-    if (!$("iaRespuesta").value.trim() && d.texto && !d.sinTexto && d.nombre !== "Texto pegado") $("iaRespuesta").value = prepararTextoImportado(d.texto, d.nombre);
-    $("iaError").textContent = (e.message || "No se ha podido usar Gemini.") + " No se ha guardado nada. " + ($("iaRespuesta").value.trim()
-      ? "Puedes volver a intentarlo o pulsar «Revisar entreno» para que lo lea la app." : "Puedes volver a intentarlo o usar «Enviar a mi IA» en el paso 1.");
-  } finally { iaOcupada(false); }
-}
-async function generarConIA() {
-  if (iaCtrl) return;
-  if (docIA) { interpretarConIA(); return; }
-  const ctx = contextoSesion(), prompt = $("iaTexto").value;
-  $("iaCopiarAviso").textContent = "";
-  rutinaIA = null; pintarVistaIA(); pasoIA("pegar");
-  $("iaError").textContent = "";
-  iaOcupada(true, "✨ Gemini está preparando el plan… Puede tardar hasta un minuto.");
-  try {
-    const t = await geminiGenerar([{ text: prompt }]);
-    comprobarSesion(ctx);
-    if (!$("dlgIA").open) return;
-    iaOcupada(false);
-    $("iaRespuesta").value = t;
-    $("iaRevisar").click();
-  } catch (e) {
-    try { comprobarSesion(ctx); } catch { return; }
-    iaOcupada(false);
-    $("iaError").textContent = (e.message || "No se ha podido usar Gemini.") + " No se ha guardado nada. Puedes volver a intentarlo o copiar el prompt (paso 1) y pegarlo en tu IA.";
-  } finally { iaOcupada(false); }
-}
-$("iaGenerar").addEventListener("click", generarConIA);
-$("iaInterpretar").addEventListener("click", interpretarConIA);
-$("dlgIA").addEventListener("close", () => { if (iaCtrl) { iaCtrl.porUsuario = true; iaCtrl.abort(); } });
-// v420: al mandar el prompt a una IA (Copiar prompt, Enviar a mi IA, Abrir ChatGPT/Gemini) se vacía «Pegar respuesta» (ahí irá la respuesta nueva)
-// y, al volver a la app con la ventana aún abierta, se pasa solo al paso 2 listo para pegar
-let iaEsperandoRespuesta = false, iaSalioDeApp = false;
-function prepararRespuestaIA() {
-  $("iaRespuesta").value = ""; rutinaIA = null; $("iaError").textContent = ""; $("iaVistaTit").textContent = ""; pintarVistaIA();
-  iaEsperandoRespuesta = true; iaSalioDeApp = false;
-}
-// Solo si de verdad se salió de la app (a la app o la pestaña de la IA) y se vuelve; cerrar el menú Compartir sin más no cambia de paso
-document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "hidden") { if (iaEsperandoRespuesta) iaSalioDeApp = true; return; }
-  if (!iaEsperandoRespuesta || !iaSalioDeApp) return;
-  iaEsperandoRespuesta = iaSalioDeApp = false;
-  if (!$("dlgIA").open || !$("iaPegar").hidden || $("iaRespuesta").value.trim()) return;
-  pasoIA("pegar");
-  $("iaError").textContent = "";
-  $("iaRespuesta").focus({ preventScroll: true });
-});
-let iaCompartiendo = false;   // v419: el menú Compartir ya está abierto: un segundo toque no hace nada (Safari lo rechazaría y salía un aviso falso)
-function copiarPromptIA() {   // devuelve una promesa; se llama dentro del toque del usuario (requisito del portapapeles)
-  const t = $("iaTexto").value;
-  try { return navigator.clipboard ? navigator.clipboard.writeText(t).then(() => true, () => false) : Promise.resolve(false); } catch { return Promise.resolve(false); }
-}
-$("iaCompartir").addEventListener("click", async () => {
-  if (iaCompartiendo) return;
-  const datos = { title: "Fuerza y Ritmo", text: $("iaTexto").value };
-  if (docArchivo && docIA && navigator.canShare && navigator.canShare({ files: [docArchivo] })) datos.files = [docArchivo];
-  const copiado = copiarPromptIA();   // v419: el prompt también queda copiado, por si la app de IA solo recoge el archivo
-  prepararRespuestaIA();   // v420
-  iaCompartiendo = true; $("iaCompartir").disabled = true;
-  try {
-    await navigator.share(datos);
-    $("iaCopiarAviso").textContent = (await copiado ? "Prompt copiado también. " : "") + "Cuando tu IA conteste, copia su respuesta y pégala en el paso 2." + (await copiado && datos.files ? " Si tu IA solo recibe el archivo, pega el prompt." : "");
-  } catch (e) {
-    const n = e && e.name;
-    if (n === "AbortError") $("iaCopiarAviso").textContent = await copiado ? "Prompt copiado: también puedes pegarlo en tu IA." : "";
-    else if (n === "InvalidStateError") { /* ya había un menú Compartir abierto: no es un fallo */ }
-    else $("iaCopiarAviso").textContent = await copiado ? "No se ha podido abrir el menú Compartir, pero el prompt está copiado: pégalo en tu IA." : "No se ha podido abrir el menú Compartir. Usa «Copiar prompt».";
-  } finally { iaCompartiendo = false; $("iaCompartir").disabled = false; }
-});
-["iaAbrirChatGPT", "iaAbrirGemini"].forEach(id => $(id).addEventListener("click", async () => {   // el enlace abre la pestaña; además se copia el prompt
-  const copia = copiarPromptIA(); prepararRespuestaIA();   // v420
-  const ok = await copia, web = id === "iaAbrirChatGPT" ? "ChatGPT" : "Gemini";
-  $("iaCopiarAviso").textContent = (ok ? "Prompt copiado. En " + web + ", pégalo" : "Copia el prompt (botón «Copiar prompt») y pégalo en " + web) +
-    (docArchivo && docIA ? ", adjunta «" + docArchivo.name + "»" : "") + " y, cuando conteste, copia su respuesta y pégala aquí en el paso 2.";
-}));
-$("mesoDocArchivo").addEventListener("change", ev => { const f = ev.target.files[0]; ev.target.value = ""; if (f) importarDocumento(f, { meso: true }); });
-// Ajustes → IA con tu propia clave
-function pintarClaveIA() {
-  const ia = claveIA();
-  $("iaClaveEstado").textContent = ia ? "✓ Clave guardada en este dispositivo (termina en …" + ia.clave.slice(-4) + ")" + (ia.modelo ? " · " + ia.modelo.replace(/^models\//, "") : "")
-    : "Sin clave: importar y «Crear con IA» funcionan copiando y pegando, o con «Enviar a mi IA».";
-  $("iaClaveEstado").classList.toggle("ok", !!ia);
-  $("iaClaveBorrar").hidden = !ia;
-  $("iaClaveInput").placeholder = ia ? "Pega otra clave para cambiarla" : "Pega aquí tu clave";
-}
-$("iaClaveGuardar").addEventListener("click", async () => {
-  const b = $("iaClaveGuardar"), clave = $("iaClaveInput").value.replace(/\s+/g, ""), av = $("iaClaveAviso");
-  av.classList.remove("bien");
-  if (!clave) { av.textContent = "Pega primero tu clave."; return; }
-  if (!/^[A-Za-z0-9_-]{20,200}$/.test(clave)) { av.textContent = "Eso no parece una clave de Gemini: cópiala entera desde Google AI Studio."; return; }
-  const ctx = contextoSesion();
-  b.disabled = true; av.textContent = "Comprobando la clave con Google…";
-  try {
-    const modelo = await comprobarClaveIA(clave);
-    comprobarSesion(ctx);
-    if (!escribir(IA_K, { clave, modelo })) throw new Error("No se ha podido guardar en este dispositivo.");
-    $("iaClaveInput").value = "";
-    av.textContent = "Clave comprobada y guardada en este dispositivo. Ya puedes importar con IA."; av.classList.add("bien");
-    pintarClaveIA();
-  } catch (e) {
-    if (e instanceof SesionCambiada) return;
-    av.textContent = (e.message || "No se ha podido comprobar la clave.") + " No se ha guardado.";
-  } finally { b.disabled = false; }
-});
-$("iaClaveBorrar").addEventListener("click", async () => {
-  if (!(await confirmar("¿Borrar tu clave de Gemini?", "Se quita de este dispositivo y la app vuelve a importar copiando y pegando. La clave sigue existiendo en tu cuenta de Google: si quieres anularla, hazlo en Google AI Studio.", "Borrar clave"))) return;
-  borrarClaveIA(); $("iaClaveAviso").textContent = "Clave borrada de este dispositivo."; $("iaClaveAviso").classList.add("bien"); pintarClaveIA();
-});
-pintarClaveIA();
-   // v391 (MEJ-IMP-001): «Pegar texto» en «Importar entrenamiento»
+$("impTextoAbrir").addEventListener("click", () => { abrirIA("pegar"); $("iaRespuesta").focus(); });   // v391 (MEJ-IMP-001): «Pegar texto» en «Importar entrenamiento»
 $("iaVista").addEventListener("change", () => actualizarNuevosIA());   // v391: al vincular un ejercicio del catálogo se actualiza el aviso
 // v390 (MEJ-001 fase A, sin servidor): asistente «Añadir con IA». Prepara un prompt de serie con el que la IA externa
 // pregunta los datos uno a uno y responde en el formato de la app (entreno o mesociclo), o responde dudas con el texto de la Ayuda.
@@ -13198,10 +12847,7 @@ let esperaAntes = leer("espera-antes-v1") || {};
 // el ejercicio se pinta en ese sitio entre los que ya tienen series: así el orden en que se añaden varios no depende de cuál se confirma primero.
 // Solo en este dispositivo (como esperaAntes); una posición puesta a mano (arrastre) lo sustituye y, sin él, todo funciona como antes.
 let esperaOrden = leer("espera-orden-v1") || {};
-// v272: nombre del entreno original de las series COMPLETADAS que «Vaciar día» conserva como ejercicios sueltos (fecha|id de serie -> nombre). Va en el extra del día
-// (entrenos.extra.hn, columna que ya existe; sin esquema nuevo), no en la serie ni en sus notas. Solo se usa para IDENTIFICAR en el historial (PR de la semana y
-// exportación); no crea ningún entrenamiento activo. Quien tenga el entreno asignado en la serie (grupo) manda sobre este dato.
-let nombresHist = leer("nombres-hist-v1") || {};
+const guardarEsperaOrden = () => escribir("espera-orden-v1", esperaOrden);
 // ---------- v409 (FASE_05 6.1/6.4): plantillas, partes y calentamientos guardados del más usado al menos ----------
 // Al poner una plantilla en un día (entreno nuevo, «Añadir a un día» desde Plantillas, parte guardada o calentamiento guardado) se anota de cuál salió:
 // «fecha|["entreno","parte"]» → id de la plantilla. Se sube con el día en entrenos.extra (clave «pu»), así que es propio de cada cuenta y sale en otro
@@ -13225,8 +12871,6 @@ function usoDePlantillas() {
   const n = id => dias[id] ? dias[id].size : 0;
   return { n, ordenar: ps => ps.sort((a, b) => n(b.id) - n(a.id) || (ultimo[b.id] || "").localeCompare(ultimo[a.id] || "") || a.nombre.localeCompare(b.nombre, "es")) };
 }
-const nombreEntrenoHist = s => s.grupo || nombresHist[s.fecha + "|" + s.id] || "";
-const guardarEsperaOrden = () => escribir("espera-orden-v1", esperaOrden);
 // Al recibir su primera serie, el ejercicio se queda donde estaba en vez de irse al final
 function colocarPrimeraSerie(fecha, id, grupo, eraEspera) {
   const k = fecha + "|" + id, antes = esperaAntes[k];
@@ -14198,7 +13842,6 @@ function pintarEntreno() {
   if (ent.calent) $("enCalentT").textContent = textoCalent(ent.calent);
   // Campos para apuntar lo que de verdad se hizo
   const mov = tipo === "movilidad";
-  // v271: un ejercicio sin carga (ver sinCarga) no pide kg si la serie no tiene ninguno guardado; si ya lo tiene, el campo se muestra para no ocultar el dato
   const sc = !dist && !mov && sinCarga(s.ejercicio_id) && !cargaGuardada(s);
   const sinReps = !dist && soloTiempo(s.ejercicio_id) && !(n0(s.reps) > 0);   // v371: la ficha solo admite tiempo y la serie no tiene repeticiones guardadas
   ent.campos = sinReps && !sc && !mov ? ["kg", "s"] : sc ? (sinReps || !(n0(s.reps) > 0) && (n0(s.tiempo) > 0 || s.max_tiempo) ? ["s", "reps"] : ["reps", "s"]) : dist ? (n0(s.distancia) > 0 ? ["m", "t"] : ["t", "m"]) : !mov && ((n0(s.tiempo) > 0 || s.max_tiempo) && !(n0(s.reps) > 0) || conDistFuerza(s) && !(n0(s.reps) > 0)) ? ["kg", "s"] : mov ? (!sinReps && (n0(s.reps) > 0 || !(n0(s.tiempo) > 0)) ? ["reps", "s"] : ["s", "reps"]) : ["kg", "reps"];
@@ -14792,7 +14435,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v421" + (BETA ? " beta" : "");
+const VERSION_APP = "v356" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";
@@ -15900,7 +15543,7 @@ document.querySelectorAll("#vistaPlan > .plan-sec[data-sec]").forEach(sec => {
 const GRUPOS_PLAN = {
   crear: ["documento", "importar", "ia", "compartido"],   // v391 (MEJ-IMP-001): «Importar entrenamiento» con sección propia
   entrenos: ["plantillas", "mesociclos", "rutinas"],   // v401: «Programas guiados» pasa a la pestaña «Métodos» (vistaMetodos)
-  cuenta: ["copia", "ajustes", "iaclave", "ayuda", "papelera", "sugerencias", "usuarios"]   // v418: + IA con tu propia clave   // v387: + papelera (MEJ-PAPELERA-001)
+  cuenta: ["copia", "ajustes", "ayuda", "papelera", "sugerencias", "usuarios"]   // v387: + papelera (MEJ-PAPELERA-001)
 };
 function aplicarGrupoPlan() {
   const grupo = leer("plan-grupo-v1") || "crear", secciones = GRUPOS_PLAN[grupo] || GRUPOS_PLAN.crear;

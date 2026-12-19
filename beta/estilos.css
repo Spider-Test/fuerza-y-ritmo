@@ -3659,3 +3659,12 @@ summary:focus-visible, .ms-tit:focus-visible { outline: 2px solid var(--accent);
 .ia-ej-nota { margin: 2px 0 0; font-size: 13px; color: var(--muted-txt); overflow-wrap: anywhere; }
 .ia-parte-opc { margin: 2px 0 4px; }
 .ia-parte-opc > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--accent-txt); }
+
+/* v423 (MEJ-MESO-002): mover entrenamientos entre días del mesociclo (menú al tocar y arrastrar) */
+.md-chip { touch-action: none; -webkit-user-select: none; user-select: none; cursor: grab; }
+.md-chip-ico { color: var(--muted-txt); font-weight: 700; }
+.md-chip.md-arrastrando { opacity: 0.4; }
+.md-fantasma { position: fixed; z-index: 50; pointer-events: none; box-shadow: 0 8px 22px rgba(0, 0, 0, 0.25); background: var(--card); }
+#mesoDias .meso-dia.md-destino { background: var(--accent-soft); border-radius: 10px; box-shadow: 0 0 0 2px var(--accent); }
+.md-chips .md-chip { min-height: 36px; }
+@media (max-width: 760px) { .md-chips .md-chip { min-height: 44px; } }

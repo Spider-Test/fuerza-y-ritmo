@@ -9632,14 +9632,97 @@ function abrirMeso(id, importacion = null) {
   pintarDiasMeso();
   $("dlgMeso").showModal();
 }
+// ---------- v423 (MEJ-MESO-002): mover entrenamientos entre días del mesociclo (menú al tocar y arrastrar) ----------
+// En planes que cambian cada semana (mesoEdit.dias.s1, s2…) se pregunta si solo en esa semana o en todas: en las demás se mueve el entreno que ocupa
+// el mismo puesto ese día. Solo cambia el borrador del editor; «Guardar» lo conserva y «Guardar y rellenar calendario» → «Rehacer lo pendiente» lo lleva al calendario.
+const diasDeMeso = clave => clave ? (mesoEdit.dias[clave] = mesoEdit.dias[clave] || {}) : mesoEdit.dias;
+const clavesSemanasMeso = () => Object.keys(mesoEdit.dias || {}).filter(k => /^s\d+$/.test(k)).sort((a, b) => +a.slice(1) - +b.slice(1));
+function menuChipMeso(clave, i, k, plantilla) {
+  const dias = diasDeMeso(clave), pid = (dias[i] || [])[k];
+  if (!pid) return;
+  const nombre = plantilla(pid)?.nombre || "Plantilla borrada";
+  abrirMenu("«" + nombre + "»", NOMBRES[i] + (clave ? " · semana " + clave.slice(1) : ""), [
+    { grupo: "Mover a otro día" },
+    ...NOMBRES.map((d, j) => j === i ? null : { texto: "Mover al " + d.toLowerCase(), accion: () => alcanceMoverMeso(clave, i, k, j, plantilla) }),
+    { grupo: "Este día" },
+    { texto: "Quitar de este día", accion: () => {
+      const arr = diasDeMeso(clave)[i] || []; if (arr[k] !== pid) return;
+      arr.splice(k, 1); if (!arr.length) delete diasDeMeso(clave)[i]; pintarDiasMeso();
+      $("mesoAviso").textContent = "«" + nombre + "» quitado del " + NOMBRES[i].toLowerCase() + ". Pulsa «Guardar» para conservar el cambio.";
+    } }
+  ]);
+}
+function alcanceMoverMeso(clave, i, k, j, plantilla) {
+  if (!clave || clavesSemanasMeso().length < 2) { moverEntrenoMeso(clave, i, k, j, false, plantilla); return; }
+  const nombre = plantilla((diasDeMeso(clave)[i] || [])[k])?.nombre || "el entreno";
+  abrirMenu("¿En qué semanas?", "Mover «" + nombre + "» del " + NOMBRES[i].toLowerCase() + " al " + NOMBRES[j].toLowerCase() + ".", [
+    { texto: "Solo en la semana " + clave.slice(1), accion: () => moverEntrenoMeso(clave, i, k, j, false, plantilla) },
+    { texto: "En todas las semanas", accion: () => moverEntrenoMeso(clave, i, k, j, true, plantilla) }
+  ]);
+}
+function moverEntrenoMeso(clave, i, k, j, todas, plantilla) {
+  const pid0 = (diasDeMeso(clave)[i] || [])[k];
+  if (!pid0) return;
+  const nombre = plantilla(pid0)?.nombre || "El entreno";
+  let movidas = 0, repetidas = 0;
+  (todas ? clavesSemanasMeso() : [clave]).forEach(c => {
+    const d = diasDeMeso(c), arr = d[i] || [];
+    if (arr.length <= k) return;   // esa semana no tiene entreno en ese puesto del día
+    const pid = arr[k];
+    if ((d[j] || []).includes(pid)) { repetidas++; return; }
+    arr.splice(k, 1); if (!arr.length) delete d[i]; (d[j] = d[j] || []).push(pid); movidas++;   // sin listas vacías guardadas
+  });
+  pintarDiasMeso();
+  $("mesoAviso").textContent = movidas
+    ? "«" + nombre + "» pasa al " + NOMBRES[j].toLowerCase() + (todas ? " en " + movidas + (movidas === 1 ? " semana" : " semanas") : "") + (repetidas ? " (" + repetidas + " ya estaba" + (repetidas === 1 ? "" : "n") + " ese día)" : "") + ". Pulsa «Guardar» para conservarlo. Si el mesociclo ya está en el calendario, «Guardar y rellenar calendario» → «Rehacer lo pendiente según el plan» lo mueve también allí."
+    : "No se ha movido nada: ya estaba ese día.";
+}
+function arrastreChipMeso(c, clave, i, k, plantilla) {
+  let espera = null, activo = false, x0 = 0, y0 = 0, fantasma = null, destino = null;
+  const limpiar = () => {
+    clearTimeout(espera); espera = null; activo = false;
+    if (fantasma) { fantasma.remove(); fantasma = null; }
+    c.classList.remove("md-arrastrando");
+    document.querySelectorAll("#mesoDias .md-destino").forEach(x => x.classList.remove("md-destino"));
+  };
+  const mover = (x, y) => {
+    if (fantasma) { fantasma.style.left = (x - fantasma.offsetWidth / 2) + "px"; fantasma.style.top = (y - fantasma.offsetHeight - 12) + "px"; }
+    const el = document.elementFromPoint(x, y), fila = el && el.closest("#mesoDias .meso-dia");
+    document.querySelectorAll("#mesoDias .md-destino").forEach(f => { if (f !== fila) f.classList.remove("md-destino"); });
+    destino = fila && fila.dataset.semana === (clave || "") ? fila : null;
+    if (destino) destino.classList.add("md-destino");
+  };
+  c.addEventListener("pointerdown", ev => {
+    if (ev.button > 0) return;
+    x0 = ev.clientX; y0 = ev.clientY; const id = ev.pointerId;
+    espera = setTimeout(() => {
+      activo = true; c.classList.add("md-arrastrando");
+      try { c.setPointerCapture(id); } catch { /* sin captura: se sigue con los eventos del propio botón */ }
+      fantasma = c.cloneNode(true); fantasma.className = "chip md-fantasma"; fantasma.removeAttribute("aria-label"); fantasma.setAttribute("aria-hidden", "true");
+      $("dlgMeso").appendChild(fantasma); mover(x0, y0);
+      if (navigator.vibrate) navigator.vibrate(15);
+    }, ev.pointerType === "mouse" ? 180 : 380);
+  });
+  c.addEventListener("pointermove", ev => {
+    if (!activo) { if (espera && Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) { clearTimeout(espera); espera = null; } return; }
+    ev.preventDefault(); mover(ev.clientX, ev.clientY);
+  });
+  const soltar = ev => {
+    const estaba = activo, j = destino ? +destino.dataset.dia : -1;
+    limpiar();
+    if (!estaba) return;
+    c.dataset.arrastrado = "1"; setTimeout(() => { delete c.dataset.arrastrado; }, 400);   // que el clic que sigue al soltar no abra el menú
+    if (ev.type === "pointerup" && j >= 0 && j !== i) alcanceMoverMeso(clave, i, k, j, plantilla);
+  };
+  c.addEventListener("pointerup", soltar);
+  c.addEventListener("pointercancel", soltar);
+}
+
 function pintarDiasMeso() {
   const cont = $("mesoDias");
   cont.textContent = "";
   const propias = semanasPropias(mesoEdit);
-  if (propias && !mesoImportacion) {
-    cont.appendChild(nota("Este mesociclo viene de un plan que cambia cada semana: cada semana usa sus propias plantillas (las que empiezan por «S1 ·», «S2 ·»…)."));
-    return;
-  }
+  if (propias && !mesoImportacion) cont.appendChild(nota("Este mesociclo viene de un plan que cambia cada semana: cada semana usa sus propias plantillas (las que empiezan por «S1 ·», «S2 ·»…). Toca un entreno (o arrástralo) para moverlo de día: en esa semana o en todas."));   // v423 (MEJ-MESO-002): ya se pueden ver y mover los días de cada semana
   const importadas = mesoImportacion?.plantillas || {};
   const plantilla = pid => importadas[pid] || db.plantillas[pid];
   if (mesoImportacion) cont.appendChild(nota("Borrador sin guardar. Revisa la fecha, las semanas y los días. Pulsa + para asignar las sesiones importadas. Guardar conserva el plan; Guardar y rellenar calendario añade sus sesiones para editarlas allí."));
@@ -9653,14 +9736,19 @@ function pintarDiasMeso() {
     if (faltan.length) cont.appendChild(nota("Por asignar: " + faltan.map(p => p.nombre).join(" · ")));
     NOMBRES.forEach((n, i) => {
       const fila = document.createElement("div"); fila.className = "meso-dia";
+      fila.dataset.dia = String(i); fila.dataset.semana = clave || "";   // v423: destino al arrastrar
       fila.innerHTML = '<span class="md-n"></span><span class="md-chips"></span><button type="button" class="nav-btn md-mas">+</button>';
       fila.querySelector(".md-n").textContent = n;
       const chips = fila.querySelector(".md-chips");
       (dias[i] || []).forEach((pid, k) => {
-        const c = document.createElement("button"); c.type = "button"; c.className = "chip";
-        c.textContent = (plantilla(pid)?.nombre || "Plantilla borrada") + " ✕";
-        c.setAttribute("aria-label", "Quitar " + c.textContent.slice(0, -2) + " del " + n);
-        c.addEventListener("click", () => { dias[i].splice(k, 1); pintarDiasMeso(); }); chips.appendChild(c);
+        // v423 (MEJ-MESO-002): tocar el entreno abre «Mover al …» / «Quitar de este día»; mantenerlo pulsado y arrastrarlo lo lleva a otro día
+        const c = document.createElement("button"); c.type = "button"; c.className = "chip md-chip";
+        c.textContent = plantilla(pid)?.nombre || "Plantilla borrada";
+        const ico = document.createElement("span"); ico.className = "md-chip-ico"; ico.setAttribute("aria-hidden", "true"); ico.textContent = " ⋯"; c.appendChild(ico);
+        c.setAttribute("aria-label", (plantilla(pid)?.nombre || "Plantilla borrada") + ", " + n.toLowerCase() + (clave ? ", semana " + clave.slice(1) : "") + ": mover a otro día o quitar");
+        c.addEventListener("click", () => { if (c.dataset.arrastrado) { delete c.dataset.arrastrado; return; } menuChipMeso(clave, i, k, plantilla); });
+        arrastreChipMeso(c, clave, i, k, plantilla);
+        chips.appendChild(c);
       });
       if (!(dias[i] || []).length) { const v = document.createElement("span"); v.className = "md-vacio"; v.textContent = "Descanso"; chips.appendChild(v); }
       const mas = fila.querySelector(".md-mas"); mas.setAttribute("aria-label", "Añadir plantilla al " + n);
@@ -11393,15 +11481,20 @@ function leerEjercicio(txt, conCuenta) {
   let resto = (conTipo ? m[3] : m[2]).trim(), nota = "";
   const mn = resto.match(/\s*\b(?:nota|descripci[oó]n)\s*:\s*(.+)$/i);
   if (mn) { nota = mn[1].trim().slice(0, 300); resto = resto.slice(0, mn.index).trim(); }
+  // v422: puntuación suelta tras un valor («2x15. desc 60», «1x5min,») no forma parte del valor (los decimales «2,5» no se tocan)
+  resto = resto.replace(/([0-9a-zA-Z%áéíóúñ])[.;,]+(?=\s|$)/g, "$1");
+  nota = nota.replace(/[\s.;,]+$/, "");
   // v421: «desc 60» (o «rec 200m») escrito DESPUÉS de la nota es el descanso, no parte de la nota
   const dn = nota.match(/[\s,;.]*\b((?:desc(?:anso)?|rec(?:uperaci[oó]n)?)\.?\s*:?\s*\d+(?:[.,:'´’]\d+)?(?:\s*[-–]\s*\d+(?:[.,:'´’]\d+)?)?\s*(?:m\b|metros|min|s\b|seg)?)\s*$/i);
-  if (dn) { nota = nota.slice(0, dn.index).trim(); resto = (resto + " " + dn[1]).trim(); }
+  if (dn) { nota = nota.slice(0, dn.index).replace(/[\s.;,]+$/, ""); resto = (resto + " " + dn[1]).trim(); }
   const tipo = conTipo ? TIPO_TEXTO[norm(m[2]).replace(/[^a-z]/g, "")] : adivinarTipo(nombre);
   if (!tipo) return { error: "tipo «" + m[2] + "» desconocido (usa fuerza, carrera, natacion o movilidad)" };
   if (!nombre) return { error: "falta el nombre del ejercicio" };
   const series = [];
   // El descanso escrito al final vale para todas las partes («barra vacía x8 + 40% x5 desc 90»)
   const partes = resto.split(/\s+\+\s+/), descFinal = (partes[partes.length - 1].match(/\s(?:desc(?:anso)?|rec(?:uperaci[oó]n)?)\b.*$/i) || [""])[0];
+  // v422: un descanso escrito al final («1x1 + 1x1 desc 45») vale para todas las series de la línea que no tengan el suyo
+  if (descFinal) for (let k = 0; k < partes.length - 1; k++) if (!/\b(?:desc(?:anso)?|rec(?:uperaci[oó]n)?)\b/i.test(partes[k])) partes[k] += descFinal;
   for (let parte of partes) {
     let notaParte = "";
     if (conCuenta && !/^\d+\s*[x×]/i.test(parte)) {
@@ -14792,7 +14885,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v421" + (BETA ? " beta" : "");
+const VERSION_APP = "v423" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

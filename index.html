@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v354">
+<link rel="stylesheet" href="estilos.css?v=v355">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -396,6 +396,10 @@
       <h3>Récords</h3>
       <div class="records" id="detRecords"></div>
       <ul class="marcas" id="detMarcas"></ul>
+      <div class="rec-man" id="detRecMan" hidden>
+        <ul class="rec-man-lista" id="detRecManLista" aria-label="Récords manuales"></ul>
+        <button type="button" class="nav-btn" id="detRecAnadir">+ Añadir récord</button>
+      </div>
     </section>
     <section>
       <h3 id="detGraficaTit">Progreso</h3>
@@ -1109,6 +1113,31 @@
   </div>
 </dialog>
 
+<dialog id="dlgRecord" aria-label="Récord manual">
+  <form method="dialog" class="d-cab">
+    <h3 class="d-tit" id="rmTit">Añadir récord</h3>
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+  </form>
+  <div class="d-cuerpo">
+    <p class="menu-det" style="padding:0" id="rmDet"></p>
+    <div class="fila">
+      <label class="campo" id="rmPesoL"><span id="rmPesoEtq">Peso (kg)</span> <input id="rmPeso" inputmode="decimal" placeholder="100 o 102,5" autocomplete="off"></label>
+      <label class="campo" id="rmRepsL"><span id="rmRepsEtq">Repeticiones</span> <input id="rmReps" inputmode="numeric" pattern="[0-9]*" placeholder="5" autocomplete="off"></label>
+    </div>
+    <div class="fila">
+      <label class="campo" id="rmDistL">Distancia <input id="rmDist" inputmode="decimal" autocomplete="off"></label>
+      <label class="campo" id="rmTiempoL"><span id="rmTiempoEtq">Tiempo</span> <input id="rmTiempo" inputmode="decimal" autocomplete="off"></label>
+    </div>
+    <label class="campo">Fecha <input id="rmFecha" type="date"></label>
+    <label class="campo">Nota (opcional) <input id="rmNota" maxlength="200" placeholder="Competición, test, gimnasio…" autocomplete="off"></label>
+    <p id="rmAviso" class="aviso" role="status"></p>
+    <div class="d-botones">
+      <button type="button" class="peligro" id="rmBorrar" hidden>Borrar</button>
+      <button type="button" class="anadir" id="rmGuardar">Guardar récord</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="dlgCarrera" aria-label="Carrera">
   <form method="dialog" class="d-cab">
     <h3 class="d-tit">Carrera</h3>
@@ -1261,6 +1290,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v354"></script>
+<script src="app.js?v=v355"></script>
 </body>
 </html>

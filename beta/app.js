@@ -11564,7 +11564,7 @@ function avisoImportacionIA(texto) {
   $("iaAvisoDias").textContent = texto;
 }
 
-const ejerciciosEditandoIA = new WeakSet();
+const ejerciciosEditandoIA = new WeakSet(), ejerciciosAbiertosIA = new WeakSet();   // v420: abiertos = con sus herramientas (mover, vincular, editar) a la vista
 function validarCamposBorradorIA() {
   for (const campo of $("iaVista").querySelectorAll("input, textarea, select")) {
     if (!campo.checkValidity()) {
@@ -11607,6 +11607,29 @@ function vistaRutina(r, cont) {
     input.addEventListener("change", () => { serie[clave] = input.checked; });
     lab.append(input, document.createTextNode(texto)); padre.appendChild(lab);
   };
+  // v420: selector «Ejercicio guardado» (vincular con el catálogo), compartido por la vista compacta y la desplegada
+  const vincularIA = (fila, e) => {
+            const lab = document.createElement("label"); lab.className="campo ia-catalogo";
+            lab.appendChild(document.createTextNode("Ejercicio guardado · " + e.ejercicio));
+            const sel = document.createElement("select"); sel.setAttribute("aria-label","Vincular " + e.ejercicio);
+            const lista = catalogoImportacionIA(e), exacto = lista.find(x=>compacto(x.nombre)===compacto(e.ejercicio));
+            sel.appendChild(new Option(puedeCrearEjercicios() ? "Crear si no existe: " + e.ejercicio : "Elegir del catálogo (no se crean ejercicios nuevos)…",""));
+            lista.forEach(x=>sel.appendChild(new Option(x.nombre+(afinidadEjercicioIA(e.ejercicio,x.nombre)>=90 ? " (posible coincidencia)" : ""),x.id)));
+            sel.value=catalogoElegidoIA.get(e)||exacto?.id||"";
+            sel.addEventListener("change",()=>{
+              if(!validarCamposBorradorIA())return;
+              const elegido=lista.find(x=>x.id===sel.value), anterior=e.ejercicio;
+              // La misma denominación importada se vincula también en sus calentamientos y partes.
+              r.bloques.flatMap(b=>b.sesiones).flatMap(s=>s.items).flatMap(it=>it.bloque?it.tramos:[it]).forEach(t=>{
+                if(t.tipo!==e.tipo || t.ejercicio!==anterior)return;
+                if(elegido){t.ejercicio=elegido.nombre;catalogoElegidoIA.set(t,elegido.id);} else catalogoElegidoIA.delete(t);
+              }); repintar();
+            });
+            lab.appendChild(sel); fila.appendChild(lab);
+            if(!exacto && lista.some(x=>afinidadEjercicioIA(e.ejercicio,x.nombre)>=90)) {
+              const n=document.createElement("p"); n.className="nota"; n.textContent="Hay una posible coincidencia. Elígela arriba si es el mismo ejercicio; las variantes no se unen automáticamente."; fila.appendChild(n);
+            }
+          };
   if (r.nota) {
     const info = document.createElement("details"), titulo = document.createElement("summary");
     info.className = "ia-indicaciones"; titulo.textContent = "Indicaciones del documento";
@@ -11645,10 +11668,35 @@ function vistaRutina(r, cont) {
           b.disabled = posicionParte + paso < 0 || posicionParte + paso >= partes.length; acciones.appendChild(b);
         });
         if (!items.length) acciones.appendChild(boton("Quitar parte vacía", () => { s.partesBorrador = (s.partesBorrador || []).filter(p => p !== parte); repintar(); }));
-        caja.appendChild(acciones);
+        // v420: las acciones de la parte van plegadas en «Opciones de la parte» (la vista se lee como la tarjeta del día)
+        const opc = document.createElement("details"); opc.className = "ia-parte-opc";
+        const opcT = document.createElement("summary"); opcT.textContent = "Opciones de la parte"; opc.append(opcT, acciones);
+        caja.appendChild(opc);
         items.forEach((it, posicionEjercicio) => {
           const fila = document.createElement("div"); fila.className = "ia-ej-editor";
-          const titulo = document.createElement("p"); titulo.textContent = textoItemRutina(it); fila.appendChild(titulo);
+          // v420: cabecera compacta (nombre y series, etiqueta si no está en el catálogo) y «✎ Editar» que despliega las herramientas
+          const tramos = it.bloque ? it.tramos : [it];
+          const sinCatalogo = tramos.filter(e => { const l = catalogoImportacionIA(e); return !catalogoElegidoIA.get(e) && !l.find(x => compacto(x.nombre) === compacto(e.ejercicio)); });
+          const posible = sinCatalogo.some(e => catalogoImportacionIA(e).some(x => afinidadEjercicioIA(e.ejercicio, x.nombre) >= 90));
+          const abierto = ejerciciosAbiertosIA.has(it) || ejerciciosEditandoIA.has(it);
+          fila.classList.toggle("ia-ej-abierto", abierto);
+          const cabE = document.createElement("div"); cabE.className = "ia-ej-cab";
+          const titulo = document.createElement("p"); titulo.className = "ia-ej-tit"; titulo.textContent = textoItemRutina(it);
+          if (sinCatalogo.length) { const et = document.createElement("span"); et.className = "ia-ej-etq" + (posible ? " posible" : ""); et.textContent = posible ? "¿Ya lo tienes?" : "Nuevo"; titulo.append(" ", et); }
+          const notaIt = tramos.map(e => (e.series[0] && e.series[0].nota) || "").find(Boolean);
+          const tog = boton(abierto ? "Listo" : "✎ Editar", () => {
+            if (!validarCamposBorradorIA()) return;
+            if (abierto) { ejerciciosAbiertosIA.delete(it); ejerciciosEditandoIA.delete(it); } else ejerciciosAbiertosIA.add(it);
+            repintar();
+          }, "nav-btn ia-ej-toggle");
+          tog.setAttribute("aria-expanded", String(abierto)); tog.setAttribute("aria-label", (abierto ? "Terminar de editar " : "Editar ") + tramos.map(e => e.ejercicio).join(" y "));
+          cabE.append(titulo, tog); fila.appendChild(cabE);
+          if (notaIt && !abierto) { const n = document.createElement("p"); n.className = "ia-ej-nota"; n.textContent = notaIt; fila.appendChild(n); }
+          if (!abierto) {
+            // Sin desplegar, solo se pide lo que hace falta decidir: vincular los que no están en el catálogo
+            sinCatalogo.forEach(e => vincularIA(fila, e));
+            caja.appendChild(fila); return;
+          }
           const mover = document.createElement("div"); mover.className = "ia-editor-acciones";
           [-1,1].forEach(paso => {
             const b = boton(paso < 0 ? "↑ Subir ejercicio" : "↓ Bajar ejercicio", () => {
@@ -11670,29 +11718,7 @@ function vistaRutina(r, cont) {
             repintar();
           });
           labMover.appendChild(destino); mover.appendChild(labMover); fila.appendChild(mover);
-          // La vinculación está disponible sin desplegar todos los campos de las series.
-          (it.bloque ? it.tramos : [it]).forEach(e => {
-            const lab = document.createElement("label"); lab.className="campo ia-catalogo";
-            lab.appendChild(document.createTextNode("Ejercicio guardado · " + e.ejercicio));
-            const sel = document.createElement("select"); sel.setAttribute("aria-label","Vincular " + e.ejercicio);
-            const lista = catalogoImportacionIA(e), exacto = lista.find(x=>compacto(x.nombre)===compacto(e.ejercicio));
-            sel.appendChild(new Option(puedeCrearEjercicios() ? "Crear si no existe: " + e.ejercicio : "Elegir del catálogo (no se crean ejercicios nuevos)…",""));
-            lista.forEach(x=>sel.appendChild(new Option(x.nombre+(afinidadEjercicioIA(e.ejercicio,x.nombre)>=90 ? " (posible coincidencia)" : ""),x.id)));
-            sel.value=catalogoElegidoIA.get(e)||exacto?.id||"";
-            sel.addEventListener("change",()=>{
-              if(!validarCamposBorradorIA())return;
-              const elegido=lista.find(x=>x.id===sel.value), anterior=e.ejercicio;
-              // La misma denominación importada se vincula también en sus calentamientos y partes.
-              r.bloques.flatMap(b=>b.sesiones).flatMap(s=>s.items).flatMap(it=>it.bloque?it.tramos:[it]).forEach(t=>{
-                if(t.tipo!==e.tipo || t.ejercicio!==anterior)return;
-                if(elegido){t.ejercicio=elegido.nombre;catalogoElegidoIA.set(t,elegido.id);} else catalogoElegidoIA.delete(t);
-              }); repintar();
-            });
-            lab.appendChild(sel); fila.appendChild(lab);
-            if(!exacto && lista.some(x=>afinidadEjercicioIA(e.ejercicio,x.nombre)>=90)) {
-              const n=document.createElement("p"); n.className="nota"; n.textContent="Hay una posible coincidencia. Elígela arriba si es el mismo ejercicio; las variantes no se unen automáticamente."; fila.appendChild(n);
-            }
-          });
+          tramos.forEach(e => vincularIA(fila, e));
           const editando = ejerciciosEditandoIA.has(it);
           fila.appendChild(boton(editando ? "Terminar edición" : "Editar ejercicio y series", () => {
             if (!validarCamposBorradorIA()) return;
@@ -12282,6 +12308,7 @@ function abrirIA(paso) {
   $("iaDestino").value = "calendario";
   rutinaIA = null;
   docIA = null; docArchivo = null; importMeso = false;   // v418
+  iaEsperandoRespuesta = false;   // v420
   $("iaDocumentoAyuda").hidden = true;
   if (iaCtrl) { iaCtrl.porUsuario = true; iaCtrl.abort(); }
   $("iaVistaTit").textContent = "";
@@ -12309,6 +12336,7 @@ $("iaPasos").addEventListener("click", ev => { const b = ev.target.closest("[dat
 ["iaObjetivo", "iaDias", "iaNivel", "iaSemanas", "iaMaterial", "iaMeta", "iaLimites", "iaModo", "iaSesTipo", "iaSesOtro", "iaDuracion", "iaIntensidad", "iaMarca", "iaFechaCarrera"].forEach(id => ["input", "change"].forEach(ev => $(id).addEventListener(ev, pintarCamposIA)));
 $("iaCopiar").addEventListener("click", () => {
   const t = $("iaTexto").value;
+  prepararRespuestaIA();   // v420: la respuesta nueva se pegará en un cuadro vacío
   const hecho = () => { $("iaCopiarAviso").textContent = "Prompt copiado. Pégalo en ChatGPT, Claude u otra IA y después pega su respuesta en el paso 2."; };
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(hecho, () => {
     $("iaTexto").focus(); $("iaTexto").select();
@@ -12547,6 +12575,23 @@ async function generarConIA() {
 $("iaGenerar").addEventListener("click", generarConIA);
 $("iaInterpretar").addEventListener("click", interpretarConIA);
 $("dlgIA").addEventListener("close", () => { if (iaCtrl) { iaCtrl.porUsuario = true; iaCtrl.abort(); } });
+// v420: al mandar el prompt a una IA (Copiar prompt, Enviar a mi IA, Abrir ChatGPT/Gemini) se vacía «Pegar respuesta» (ahí irá la respuesta nueva)
+// y, al volver a la app con la ventana aún abierta, se pasa solo al paso 2 listo para pegar
+let iaEsperandoRespuesta = false, iaSalioDeApp = false;
+function prepararRespuestaIA() {
+  $("iaRespuesta").value = ""; rutinaIA = null; $("iaError").textContent = ""; $("iaVistaTit").textContent = ""; pintarVistaIA();
+  iaEsperandoRespuesta = true; iaSalioDeApp = false;
+}
+// Solo si de verdad se salió de la app (a la app o la pestaña de la IA) y se vuelve; cerrar el menú Compartir sin más no cambia de paso
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "hidden") { if (iaEsperandoRespuesta) iaSalioDeApp = true; return; }
+  if (!iaEsperandoRespuesta || !iaSalioDeApp) return;
+  iaEsperandoRespuesta = iaSalioDeApp = false;
+  if (!$("dlgIA").open || !$("iaPegar").hidden || $("iaRespuesta").value.trim()) return;
+  pasoIA("pegar");
+  $("iaError").textContent = "";
+  $("iaRespuesta").focus({ preventScroll: true });
+});
 let iaCompartiendo = false;   // v419: el menú Compartir ya está abierto: un segundo toque no hace nada (Safari lo rechazaría y salía un aviso falso)
 function copiarPromptIA() {   // devuelve una promesa; se llama dentro del toque del usuario (requisito del portapapeles)
   const t = $("iaTexto").value;
@@ -12557,6 +12602,7 @@ $("iaCompartir").addEventListener("click", async () => {
   const datos = { title: "Fuerza y Ritmo", text: $("iaTexto").value };
   if (docArchivo && docIA && navigator.canShare && navigator.canShare({ files: [docArchivo] })) datos.files = [docArchivo];
   const copiado = copiarPromptIA();   // v419: el prompt también queda copiado, por si la app de IA solo recoge el archivo
+  prepararRespuestaIA();   // v420
   iaCompartiendo = true; $("iaCompartir").disabled = true;
   try {
     await navigator.share(datos);
@@ -12569,7 +12615,8 @@ $("iaCompartir").addEventListener("click", async () => {
   } finally { iaCompartiendo = false; $("iaCompartir").disabled = false; }
 });
 ["iaAbrirChatGPT", "iaAbrirGemini"].forEach(id => $(id).addEventListener("click", async () => {   // el enlace abre la pestaña; además se copia el prompt
-  const ok = await copiarPromptIA(), web = id === "iaAbrirChatGPT" ? "ChatGPT" : "Gemini";
+  const copia = copiarPromptIA(); prepararRespuestaIA();   // v420
+  const ok = await copia, web = id === "iaAbrirChatGPT" ? "ChatGPT" : "Gemini";
   $("iaCopiarAviso").textContent = (ok ? "Prompt copiado. En " + web + ", pégalo" : "Copia el prompt (botón «Copiar prompt») y pégalo en " + web) +
     (docArchivo && docIA ? ", adjunta «" + docArchivo.name + "»" : "") + " y, cuando conteste, copia su respuesta y pégala aquí en el paso 2.";
 }));
@@ -14710,7 +14757,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v419" + (BETA ? " beta" : "");
+const VERSION_APP = "v420" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

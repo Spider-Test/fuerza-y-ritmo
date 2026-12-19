@@ -3647,3 +3647,15 @@ summary:focus-visible, .ms-tit:focus-visible { outline: 2px solid var(--accent);
 /* v419: en el ordenador, «Abrir ChatGPT / Gemini» (copian el prompt y abren la web en otra pestaña) */
 .ia-web { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .ia-web[hidden] { display: none; }
+
+/* v420: vista previa de la importación compacta, como la tarjeta del día («✎ Editar» despliega las herramientas de cada ejercicio) */
+#iaVista .ia-ej-editor { border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 6px 8px 8px; margin: 6px 0; }
+#iaVista .ia-ej-editor.ia-ej-abierto { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.ia-ej-cab { display: flex; align-items: center; gap: 8px; }
+.ia-ej-tit { flex: 1; min-width: 0; margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.ia-ej-etq { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--gold-soft); color: var(--fg); vertical-align: middle; }
+.ia-ej-etq.posible { background: var(--accent-soft); color: var(--accent-txt); }
+.ia-ej-toggle { flex: none; min-height: 44px; padding: 6px 12px; font-size: 14px; }
+.ia-ej-nota { margin: 2px 0 0; font-size: 13px; color: var(--muted-txt); overflow-wrap: anywhere; }
+.ia-parte-opc { margin: 2px 0 4px; }
+.ia-parte-opc > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--accent-txt); }

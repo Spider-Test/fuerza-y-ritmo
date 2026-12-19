@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v418">
+<link rel="stylesheet" href="estilos.css?v=v419">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -185,7 +185,7 @@
       <h3>Importar entrenamiento</h3>
       <p class="vacio-lista">Trae un entrenamiento o un plan que ya tengas: un documento (PDF, Word, Excel, CSV o texto) o su texto pegado. La app lo lee y te enseña una vista previa para revisarlo; no guarda nada hasta que eliges dónde.</p>
       <div class="botonera"><label class="anadir doc-btn">Importar documento…<input type="file" id="iaDocArchivo" accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xls,.ods,image/*,application/pdf" hidden></label><button type="button" class="nav-btn" id="impTextoAbrir">Pegar texto</button></div>
-      <p class="menu-det nota" id="docNotaIA">Con tu clave de Gemini (Ajustes → IA con tu propia clave), la IA lee e interpreta el documento o la foto directamente y te enseña el resultado. Sin clave, la app reconoce su propio formato y planes sencillos (por ejemplo «Sentadilla: 3x10»); una foto o un PDF escaneado no tienen texto que leer: te prepara un prompt para tu IA (con «Enviar a mi IA» o copiándolo). Si el plan trae ejercicios que no tienes, la app te pregunta antes de crearlos.</p>
+      <p class="menu-det nota" id="docNotaIA">Con tu clave de Gemini (Ajustes → IA con tu propia clave), la IA lee e interpreta el documento o la foto directamente y te enseña el resultado. Sin clave, la app reconoce su propio formato y planes sencillos (por ejemplo «Sentadilla: 3x10»); una foto o un PDF escaneado no tienen texto que leer: te prepara un prompt para tu IA («Enviar a mi IA» en el móvil, «Abrir ChatGPT» o «Abrir Gemini» en el ordenador, o copiándolo). Si el plan trae ejercicios que no tienes, la app te pregunta antes de crearlos.</p>
     </section>
     <section class="plan-sec" data-sec="importar">
       <h3>Importar carreras y natación</h3>
@@ -765,7 +765,7 @@
       <label class="campo">Material <input id="iaMaterial" placeholder="Gimnasio completo, mancuernas en casa, pista…" autocomplete="off"></label>
       <label class="campo">Limitaciones <input id="iaLimites" placeholder="Molestias de rodilla, 45 min por sesión…" autocomplete="off"></label>
       <label class="campo">Prompt para la IA <textarea id="iaTexto" readonly rows="7"></textarea></label>
-      <div class="d-botones"><span class="menu-det nota" id="iaCopiarAviso" role="status"></span><button type="button" class="nav-btn" id="iaCompartir" hidden>Enviar a mi IA…</button><button type="button" class="anadir" id="iaCopiar">Copiar prompt</button><button type="button" class="anadir ia-generar" id="iaGenerar" hidden>✨ Crear con mi IA</button></div>
+      <div class="d-botones"><span class="menu-det nota" id="iaCopiarAviso" role="status"></span><button type="button" class="nav-btn" id="iaCompartir" hidden>Enviar a mi IA…</button><a class="nav-btn ia-web" id="iaAbrirChatGPT" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" hidden>Abrir ChatGPT</a><a class="nav-btn ia-web" id="iaAbrirGemini" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" hidden>Abrir Gemini</a><button type="button" class="anadir" id="iaCopiar">Copiar prompt</button><button type="button" class="anadir ia-generar" id="iaGenerar" hidden>✨ Crear con mi IA</button></div>
       <p class="menu-det nota" id="iaGenerarNota" hidden>«✨ Crear con mi IA» envía a Gemini, con tu clave, el texto del prompt de arriba.</p>
       <p class="aviso-estim">Las rutinas que propone una IA son sugerencias generales, no un plan médico ni personalizado. Revísalas y adáptalas a cómo te encuentres.</p>
     </div>
@@ -981,7 +981,7 @@
       <p>En <b>Entrenos → Crear o importar</b> eliges objetivo, días, nivel, material y limitaciones. Copia el prompt, pégalo en ChatGPT, Claude u otra IA y pega su respuesta en el paso 2.</p>
       <p>La app te muestra una vista previa y lo guarda como plantillas, en una <b>lista de entrenamientos</b> (si cambia cada semana, cada semana va en su bloque) o como mesociclo. Crea los ejercicios que falten. Si algo no encaja, te dice qué línea falla.</p>
       <p><b>Entrenamiento suelto:</b> en «¿Qué quieres?» elige «Entreno suelto», el tipo de sesión (pierna, torso, series, umbral, tirada larga, natación, «Otro»…), la duración y la intensidad. Tus molestias activas y tus ritmos van en el prompt. Al pegar la respuesta, elige el día y pulsa <b>Añadir al día</b> (y, si quieres, guárdala también como plantilla).</p>
-      <p><b>Importar un documento:</b> en Entrenos → Crear o importar → <b>Importar entrenamiento</b>, «Importar documento…» admite PDF, Word (.docx), Excel (.xlsx), CSV o texto, y «Pegar texto» lee un plan pegado. La app extrae el texto y lo abre para revisarlo y editarlo. Reconoce el formato de la app y estructuras sencillas con sesiones y ejercicios como «Sentadilla: 3x10». Si no reconoce alguna línea, la conserva para corregirla o preparar una conversión con tu IA. Después puedes editar las cantidades, elegir una sesión y fecha para el calendario, o asignar días y revisar un mesociclo antes de rellenarlo. Un PDF escaneado o una foto no tienen texto que leer: la app te lo dice y te prepara el prompt para que adjuntes el archivo a la IA («Enviar a mi IA» lo abre en tu app de IA con el archivo). <b>Con tu clave de Gemini</b> (Ajustes → <b>IA con tu propia clave</b>), la IA lee directamente el documento o la foto y lo convierte; en «Crear con IA», «✨ Crear con mi IA» genera el plan sin copiar ni pegar. En <b>Plantillas y mesociclos → Mesociclos</b>, «Importar…» hace lo mismo y lleva el plan al editor de mesociclo. Si el plan (o la respuesta de una IA) trae ejercicios que no tienes, la vista previa lo indica y, al guardar, la app te pregunta antes de crearlos; si alguno ya lo tienes con otro nombre, elígelo en su desplegable.</p>
+      <p><b>Importar un documento:</b> en Entrenos → Crear o importar → <b>Importar entrenamiento</b>, «Importar documento…» admite PDF, Word (.docx), Excel (.xlsx), CSV o texto, y «Pegar texto» lee un plan pegado. La app extrae el texto y lo abre para revisarlo y editarlo. Reconoce el formato de la app y estructuras sencillas con sesiones y ejercicios como «Sentadilla: 3x10». Si no reconoce alguna línea, la conserva para corregirla o preparar una conversión con tu IA. Después puedes editar las cantidades, elegir una sesión y fecha para el calendario, o asignar días y revisar un mesociclo antes de rellenarlo. Un PDF escaneado o una foto no tienen texto que leer: la app te lo dice y te prepara el prompt para que adjuntes el archivo a la IA (en el móvil, «Enviar a mi IA» lo abre en tu app de IA con el archivo; en el ordenador, «Abrir ChatGPT» o «Abrir Gemini» copian el prompt y abren la web, donde adjuntas el archivo). <b>Con tu clave de Gemini</b> (Ajustes → <b>IA con tu propia clave</b>), la IA lee directamente el documento o la foto y lo convierte; en «Crear con IA», «✨ Crear con mi IA» genera el plan sin copiar ni pegar. En <b>Plantillas y mesociclos → Mesociclos</b>, «Importar…» hace lo mismo y lleva el plan al editor de mesociclo. Si el plan (o la respuesta de una IA) trae ejercicios que no tienes, la vista previa lo indica y, al guardar, la app te pregunta antes de crearlos; si alguno ya lo tienes con otro nombre, elígelo en su desplegable.</p>
       <p><b>Media maratón y maratón:</b> además de 5 y 10 km. Puedes poner tu marca objetivo y la fecha de la carrera (las semanas se cuentan hasta ella). El prompt incluye tus marcas previstas de Marcas (VDOT y Riegel) y pide descarga y tapering antes de la carrera. Las tiradas largas pueden llevar ritmos distintos por tramos.</p>
       <p>En <b>Entrenos → Plantillas y mesociclos → Rutinas tipo</b> tienes algunos ejemplos listos. Todo se copia a tus plantillas y lo puedes editar como cualquier otra.</p>
       <p>Son sugerencias generales, no un plan médico ni personalizado.</p>
@@ -1317,6 +1317,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v418"></script>
+<script src="app.js?v=v419"></script>
 </body>
 </html>

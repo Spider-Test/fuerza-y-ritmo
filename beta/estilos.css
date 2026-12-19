@@ -3643,3 +3643,7 @@ summary:focus-visible, .ms-tit:focus-visible { outline: 2px solid var(--accent);
 .ia-clave-ayuda li { margin: 4px 0; }
 .ia-clave-ayuda p { margin: 6px 0; color: var(--muted-txt); }
 #iaClaveAviso.bien { color: var(--accent-txt); }
+
+/* v419: en el ordenador, «Abrir ChatGPT / Gemini» (copian el prompt y abren la web en otra pestaña) */
+.ia-web { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.ia-web[hidden] { display: none; }

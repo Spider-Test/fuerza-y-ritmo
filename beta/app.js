@@ -12167,7 +12167,7 @@ function pintarCamposIA() {
   $("iaPrompt").classList.toggle("con-doc", !!docIA);
   $("iaDocNota").hidden = !docIA;
   if (docIA) $("iaDocNota").textContent = docIA.sinTexto
-    ? "📄 «" + docIA.nombre + "» no tiene texto que la app pueda leer (foto o PDF escaneado). Copia el prompt y pégalo en ChatGPT, Claude u otra IA adjuntando el documento; después pega aquí su respuesta (paso 2)." + (navigator.share ? " También puedes usar «Enviar a mi IA»." : "") + " Con tu clave de Gemini (Ajustes → IA con tu propia clave), la app lo lee sola."
+    ? "📄 «" + docIA.nombre + "» no tiene texto que la app pueda leer (foto o PDF escaneado). Copia el prompt y pégalo en ChatGPT, Claude u otra IA adjuntando el documento; después pega aquí su respuesta (paso 2)." + (!$("iaCompartir").hidden || (navigator.share && window.matchMedia && matchMedia("(pointer: coarse)").matches) ? " También puedes usar «Enviar a mi IA»." : " También puedes usar «Abrir ChatGPT» o «Abrir Gemini».") + " Con tu clave de Gemini (Ajustes → IA con tu propia clave), la app lo lee sola."
     : "📄 Prompt preparado con el texto de «" + docIA.nombre + "»" + (docIA.cortado ? " (es largo: va la primera parte)" : "") + ". Cópialo, pégalo en tu IA y pega aquí su respuesta (paso 2).";
   const sesion = $("iaModo").value === "sesion", carrera = !sesion && !!CARRERA_IA[$("iaObjetivo").value];
   $("iaCamposPlan").hidden = sesion;
@@ -12478,7 +12478,11 @@ function pintarBotonesIA() {
   $("iaGenerar").hidden = !hay; $("iaGenerarNota").hidden = !hay || !!docIA;
   $("iaGenerar").textContent = docIA ? "✨ Leer con mi IA" : "✨ Crear con mi IA";
   $("iaInterpretar").hidden = !hay;
-  $("iaCompartir").hidden = !navigator.share;
+  // v419: «Enviar a mi IA» (menú Compartir) solo en pantallas táctiles, donde las apps de IA aparecen en el menú; en el ordenador,
+  // «Abrir ChatGPT / Gemini» copia el prompt y abre la web en una pestaña nueva (allí se adjunta el archivo)
+  const tactil = !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
+  $("iaCompartir").hidden = !navigator.share || !tactil;
+  $("iaAbrirChatGPT").hidden = $("iaAbrirGemini").hidden = tactil;
 }
 function iaOcupada(si, msg) {
   $("iaEstadoIA").hidden = !si; $("iaEstadoIA").textContent = si ? msg : "";
@@ -12543,12 +12547,32 @@ async function generarConIA() {
 $("iaGenerar").addEventListener("click", generarConIA);
 $("iaInterpretar").addEventListener("click", interpretarConIA);
 $("dlgIA").addEventListener("close", () => { if (iaCtrl) { iaCtrl.porUsuario = true; iaCtrl.abort(); } });
+let iaCompartiendo = false;   // v419: el menú Compartir ya está abierto: un segundo toque no hace nada (Safari lo rechazaría y salía un aviso falso)
+function copiarPromptIA() {   // devuelve una promesa; se llama dentro del toque del usuario (requisito del portapapeles)
+  const t = $("iaTexto").value;
+  try { return navigator.clipboard ? navigator.clipboard.writeText(t).then(() => true, () => false) : Promise.resolve(false); } catch { return Promise.resolve(false); }
+}
 $("iaCompartir").addEventListener("click", async () => {
+  if (iaCompartiendo) return;
   const datos = { title: "Fuerza y Ritmo", text: $("iaTexto").value };
   if (docArchivo && docIA && navigator.canShare && navigator.canShare({ files: [docArchivo] })) datos.files = [docArchivo];
-  try { await navigator.share(datos); $("iaCopiarAviso").textContent = "Cuando tu IA conteste, copia su respuesta y pégala en el paso 2."; }
-  catch (e) { if (e && e.name === "AbortError") return; $("iaCopiarAviso").textContent = "No se ha podido abrir el menú Compartir. Usa «Copiar prompt»."; }
+  const copiado = copiarPromptIA();   // v419: el prompt también queda copiado, por si la app de IA solo recoge el archivo
+  iaCompartiendo = true; $("iaCompartir").disabled = true;
+  try {
+    await navigator.share(datos);
+    $("iaCopiarAviso").textContent = (await copiado ? "Prompt copiado también. " : "") + "Cuando tu IA conteste, copia su respuesta y pégala en el paso 2." + (await copiado && datos.files ? " Si tu IA solo recibe el archivo, pega el prompt." : "");
+  } catch (e) {
+    const n = e && e.name;
+    if (n === "AbortError") $("iaCopiarAviso").textContent = await copiado ? "Prompt copiado: también puedes pegarlo en tu IA." : "";
+    else if (n === "InvalidStateError") { /* ya había un menú Compartir abierto: no es un fallo */ }
+    else $("iaCopiarAviso").textContent = await copiado ? "No se ha podido abrir el menú Compartir, pero el prompt está copiado: pégalo en tu IA." : "No se ha podido abrir el menú Compartir. Usa «Copiar prompt».";
+  } finally { iaCompartiendo = false; $("iaCompartir").disabled = false; }
 });
+["iaAbrirChatGPT", "iaAbrirGemini"].forEach(id => $(id).addEventListener("click", async () => {   // el enlace abre la pestaña; además se copia el prompt
+  const ok = await copiarPromptIA(), web = id === "iaAbrirChatGPT" ? "ChatGPT" : "Gemini";
+  $("iaCopiarAviso").textContent = (ok ? "Prompt copiado. En " + web + ", pégalo" : "Copia el prompt (botón «Copiar prompt») y pégalo en " + web) +
+    (docArchivo && docIA ? ", adjunta «" + docArchivo.name + "»" : "") + " y, cuando conteste, copia su respuesta y pégala aquí en el paso 2.";
+}));
 $("mesoDocArchivo").addEventListener("change", ev => { const f = ev.target.files[0]; ev.target.value = ""; if (f) importarDocumento(f, { meso: true }); });
 // Ajustes → IA con tu propia clave
 function pintarClaveIA() {
@@ -14686,7 +14710,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v418" + (BETA ? " beta" : "");
+const VERSION_APP = "v419" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

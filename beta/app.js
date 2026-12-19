@@ -11338,16 +11338,23 @@ function leerValor(txt, tipo) {
   // Une «400 m» → «400m» para leer cada valor como una sola palabra
   const t = txt.replace(/(\d)\s+(km|m|min|s|seg|reps?)\b/gi, "$1$2").replace(/(\d)\s*(minutos?|mins?)\b/gi, "$1min").trim();
   const v = { peso: 0, reps: 0, distancia: 0, tiempo: 0, descanso: 0, rec_dist: 0, pct: 0, bilbo: false, por_lado: false };
-  if (/(por|cada|\/)\s*lado|c\/l\b|\bxlado/i.test(t)) v.por_lado = true;
+  const extra = [];   // v421: lo que la IA escribe y la app no convierte en un número se conserva en la nota (nada se pierde sin avisar)
+  if (/(por|cada|\/)\s*(lado|pierna|brazo)|c\/l\b|\bxlado/i.test(t)) v.por_lado = true;   // v421: «por pierna» y «por brazo» = por lado
   const tok = (t.split(/\s+/)[0] || "").toLowerCase().replace(/,(?=\d)/, ".");
   let rpe = 0, m;
   if ((m = t.match(/@?\s*RPE\s*(\d+(?:[.,]\d)?)/i))) rpe = parseFloat(m[1].replace(",", "."));
-  if ((m = t.match(/@\s*(\d+(?:[.,]\d+)?)\s*%/))) v.pct = parseFloat(m[1].replace(",", "."));
+  if ((m = t.match(/@\s*(?:~|aprox(?:\.|imadamente)?\s*)?(\d+(?:[.,]\d+)?)\s*%/i))) v.pct = parseFloat(m[1].replace(",", "."));   // v421: también «@~60%» y «@aproximadamente 60%»
+  // v421: otras indicaciones tras «@» que no son % ni kg ni RPE ni ritmo (RIR 2, máxima altura…) pasan a la nota
+  for (const a of t.matchAll(/@\s*([^@]*?)(?=\s+(?:desc(?:anso)?|rec(?:uperaci[oó]n)?)\b|\s+(?:por|cada)\s+(?:lado|pierna|brazo)\b|$)/gi)) {
+    const x = a[1].trim();
+    if (x && !/^(?:~|aprox(?:\.|imadamente)?\s*)?\d+(?:[.,]\d+)?\s*(%|kg)$/i.test(x) && !/^RPE\s*\d/i.test(x) && !/^(?:ritmo\s*)?\d+[:'´’]\d{2}\s*\//i.test(x)) extra.push(x.replace(/^RIR\s*/i, "RIR "));
+  }
   if ((m = t.match(/@\s*(\d+(?:[.,]\d+)?)\s*kg/i))) v.peso = parseFloat(m[1].replace(",", "."));
   const ritmoM = t.match(/@?\s*(?:ritmo\s*)?(\d+[:'´’]\d{2})\s*\/\s*(km|100\s*m)/i);
-  const recM = t.match(/\b(?:desc(?:anso)?|rec(?:uperaci[oó]n)?)\.?\s*:?\s*(\d+(?:[.,:'´’]\d+)?)\s*(m\b|metros|min|s\b|seg)?/i);
+  const recM = t.match(/\b(?:desc(?:anso)?|rec(?:uperaci[oó]n)?)\.?\s*:?\s*(\d+(?:[.,:'´’]\d+)?)(?:\s*[-–]\s*(\d+(?:[.,:'´’]\d+)?))?\s*(m\b|metros|min|s\b|seg)?/i);
   if (recM) {
-    const n = recM[1], u = (recM[2] || "").toLowerCase();
+    const n = recM[2] || recM[1], u = (recM[3] || "").toLowerCase();   // v421: «desc 2:00-3:00» → se toma el valor alto y el intervalo queda en la nota
+    if (recM[2]) extra.push((u === "m" || u === "metros" ? "Recuperación " : "Descanso ") + recM[1] + "-" + recM[2] + (u ? " " + u : ""));
     if (u === "m" || u === "metros") v.rec_dist = parseFloat(n.replace(",", "."));
     else if (u === "min") v.descanso = leerTiempo(n);
     else if (u === "s" || u === "seg") v.descanso = Math.round(parseFloat(n.replace(",", ".")));
@@ -11355,12 +11362,16 @@ function leerValor(txt, tipo) {
     if (isNaN(v.descanso)) return { error: "no entiendo el descanso «" + recM[0] + "»" };
   }
   if ((m = tok.match(/^(\d+(?:\.\d+)?)(km|m)$/))) v.distancia = parseFloat(m[1]) * (m[2] === "km" ? 1000 : 1);
+  else if ((m = tok.match(/^(\d+(?:\.\d+)?)[-–](\d+(?:\.\d+)?)(min|'|s|seg|")$/))) {   // v421: intervalo de tiempo «3-5min», «30-45s»: el valor alto y el intervalo en la nota
+    const seg = /min|'/.test(m[3]) ? 60 : 1; v.tiempo = Math.round(parseFloat(m[2]) * seg); extra.push(m[1] + "-" + m[2] + (seg === 60 ? " min" : " s"));
+  }
   else if ((m = tok.match(/^(\d+(?:\.\d+)?)(min|')$/))) v.tiempo = Math.round(parseFloat(m[1]) * 60);
   else if ((m = tok.match(/^(\d+)(s|seg|")$/))) v.tiempo = +m[1];
   else if (/^\d+[:'´’]\d{2}([:'´’]\d{2})?$/.test(tok)) v.tiempo = leerTiempo(tok);
   else if ((m = tok.match(/^(\d+)(?:-(\d+))?(?:reps?)?$/))) { v.reps = +m[1]; if (m[2] && +m[2] > +m[1]) { v.rango_min = +m[1]; v.rango_max = +m[2]; } }
   else if (/^(m[aá]x|amrap|fallo)/.test(tok)) { v.reps = 0; if (/^\s*m[aá]x\s*(s\b|seg|tiempo)/i.test(t)) v.max_tiempo = true; else v.max_reps = true; }
   else return { error: "no entiendo «" + tok + "» (usa 8, máx, 400m, 40min o 3:30)" };
+  if (extra.length) v.notaExtra = extra.join(" · ");
   if (tipo === "movilidad") {
     if (v.distancia) return { error: "en movilidad las series van en repeticiones o tiempo (por ejemplo 2x10 por lado o 3x45s)" };
     return v;
@@ -11382,17 +11393,38 @@ function leerEjercicio(txt, conCuenta) {
   let resto = (conTipo ? m[3] : m[2]).trim(), nota = "";
   const mn = resto.match(/\s*\b(?:nota|descripci[oó]n)\s*:\s*(.+)$/i);
   if (mn) { nota = mn[1].trim().slice(0, 300); resto = resto.slice(0, mn.index).trim(); }
+  // v421: «desc 60» (o «rec 200m») escrito DESPUÉS de la nota es el descanso, no parte de la nota
+  const dn = nota.match(/[\s,;.]*\b((?:desc(?:anso)?|rec(?:uperaci[oó]n)?)\.?\s*:?\s*\d+(?:[.,:'´’]\d+)?(?:\s*[-–]\s*\d+(?:[.,:'´’]\d+)?)?\s*(?:m\b|metros|min|s\b|seg)?)\s*$/i);
+  if (dn) { nota = nota.slice(0, dn.index).trim(); resto = (resto + " " + dn[1]).trim(); }
   const tipo = conTipo ? TIPO_TEXTO[norm(m[2]).replace(/[^a-z]/g, "")] : adivinarTipo(nombre);
   if (!tipo) return { error: "tipo «" + m[2] + "» desconocido (usa fuerza, carrera, natacion o movilidad)" };
   if (!nombre) return { error: "falta el nombre del ejercicio" };
   const series = [];
-  for (const parte of resto.split(/\s+\+\s+/)) {
-    const c = conCuenta ? parte.match(/^(\d+)\s*[x×]\s*(.+)$/i) : [null, "1", parte];
+  // El descanso escrito al final vale para todas las partes («barra vacía x8 + 40% x5 desc 90»)
+  const partes = resto.split(/\s+\+\s+/), descFinal = (partes[partes.length - 1].match(/\s(?:desc(?:anso)?|rec(?:uperaci[oó]n)?)\b.*$/i) || [""])[0];
+  for (let parte of partes) {
+    let notaParte = "";
+    if (conCuenta && !/^\d+\s*[x×]/i.test(parte)) {
+      let a;
+      // v421: «3 intentos desc 90» = 3 series de 1
+      if ((a = parte.match(/^(\d+)\s*(?:intentos?|saltos?|veces)\b\s*(.*)$/i))) parte = a[1] + "x1 " + a[2];
+      // v421: series de aproximación «barra vacía x8», «40% x5», «60 kg x3» = una serie de esas repeticiones con esa carga
+      else if ((a = parte.match(/^(.+?)\s*[x×]\s*(\d+)\s*(?:reps?)?(\s.*)?$/i))) {
+        const carga = a[1].trim(), cola = (a[3] || "").trim() || (parte === partes[partes.length - 1] ? "" : descFinal.trim());
+        let pm;
+        if ((pm = carga.match(/^(\d+(?:[.,]\d+)?)\s*%$/))) parte = "1x" + a[2] + " @" + pm[1] + "% " + cola;
+        else if ((pm = carga.match(/^(\d+(?:[.,]\d+)?)\s*kg$/i))) parte = "1x" + a[2] + " @" + pm[1] + "kg " + cola;
+        else { parte = "1x" + a[2] + " " + cola; notaParte = carga.slice(0, 60); }
+      }
+    }
+    const c = conCuenta ? parte.trim().match(/^(\d+)\s*[x×]\s*(.+)$/i) : [null, "1", parte];
     if (!c) return { error: "las series van como 4x8, 5x1000m o 1x40min" };
     if (!(+c[1] >= 1 && +c[1] <= 50)) return { error: "entre 1 y 50 series" };
     const v = leerValor(c[2], tipo);
     if (v.error) return v;
-    for (let k = 0; k < +c[1]; k++) series.push({ ...v, nota });
+    const notaSerie = [notaParte, v.notaExtra, nota].filter(Boolean).join(" · ").slice(0, 300);
+    delete v.notaExtra;
+    for (let k = 0; k < +c[1]; k++) series.push({ ...v, nota: notaSerie });
   }
   return { ejercicio: nombre.slice(0, 80), tipo, series };
 }
@@ -12038,6 +12070,7 @@ function formatoIA(sesion, carrera) {
     "- Movilidad y estiramientos en repeticiones o tiempo, y «por lado» si se hace a cada lado: «- Movilidad de cadera 90/90 [movilidad]: 2x8 por lado», «- Estiramiento de isquios [movilidad]: 2x30s por lado».",
     "- Descanso: «desc 2:00» o «desc 90»; en carrera y natación también «rec 200m».",
     "- Indicaciones (tempo, banda, EEP/RIR, pausas…): al final de la línea del ejercicio, «nota: …». Ejemplo: «- Remo con banda [fuerza]: 3x12 nota: Banda roja, tempo 2-0-1-1».",
+    "- «desc» va antes de «nota:». Usa un solo valor en el tiempo y en el descanso (1x5min, desc 2:00), no intervalos. Tests o intentos como series de 1: «3x1». Series de aproximación como «1x8 + 1x5 @40% + 1x3 @60%».",
     "- Divide la sesión en partes con una línea «### Calentamiento», «### Parte principal» y «### Vuelta a la calma» antes de sus ejercicios.",
     "- El calentamiento incluye movilidad [movilidad] de las articulaciones que se van a trabajar (cadera y tobillo para pierna, hombro y columna torácica para torso, movilidad dinámica antes de correr) y, si encaja, otros ejercicios: bici o trote suave, activación, técnica o series de aproximación [fuerza]. La vuelta a la calma puede llevar estiramientos [movilidad].",
     "- Tramos que se repiten: «- SUPERSERIE x4: Ejercicio [tipo] 400m rec 200m | Ejercicio [tipo] 200m». Tirada por tramos: «- Tirada larga [carrera]: 1x8km @5:20/km + 1x6km @4:50/km»."];
@@ -12053,6 +12086,7 @@ function formatoIA(sesion, carrera) {
     "- Intensidad: @RPE8 o @75% (del 1RM) en fuerza, @4:30/km en carrera, @1:50/100m en natación. No pongas kilos fijos.",
     "- Descanso: «desc 2:00» o «desc 90» (segundos). En carrera y natación la recuperación también puede ir en metros: «rec 200m».",
     "- Indicaciones de un ejercicio (tempo, tipo de banda o resistencia, EEP/RIR, pausas…): al final de su línea, «nota: …». Ejemplo: «- Sentadilla [fuerza]: 4x6 @RPE8 nota: Tempo 3-1-1-0».",
+    "- «desc» va antes de «nota:». Usa un solo valor en el tiempo y en el descanso (1x5min, desc 2:00), no intervalos. Tests o intentos como series de 1: «3x1». Series de aproximación como «1x8 + 1x5 @40% + 1x3 @60%».",
     "- Tramos que se repiten seguidos: «- SUPERSERIE x4: Ejercicio [tipo] 400m rec 200m | Ejercicio [tipo] 200m».",
     "- Divide cada sesión en partes con una línea «### Calentamiento», «### Parte principal» y, si encaja, «### Vuelta a la calma» antes de sus ejercicios.",
     "- El calentamiento incluye movilidad [movilidad] de las articulaciones que se van a trabajar ese día (por ejemplo cadera y tobillo para pierna, hombro y columna torácica para torso, o movilidad dinámica antes de correr) y, si encaja, otros ejercicios: bici o trote suave, activación, técnica o series de aproximación [fuerza]. La vuelta a la calma puede llevar estiramientos [movilidad].",
@@ -12359,8 +12393,9 @@ $("iaRevisar").addEventListener("click", () => {
   const r = numerado || formato;
   if (!r.error && !numerado) $("iaRespuesta").value = preparado;
   rutinaIA = r.error ? null : r;
+  const detalleError = /^\s*RUTINA\s*:/im.test(preparado) && formato.error ? formato.error : r.error;   // v421: si es el formato de la app, se dice qué línea falla
   $("iaError").textContent = r.error ? (docIA
-    ? "El documento se ha leído, pero su estructura no se puede convertir completa automáticamente. No se ha guardado ningún entreno. Puedes preparar la conversión con tu IA o adaptar el texto; añadir solo RUTINA no basta si las series tienen otro formato."
+    ? "El documento se ha leído, pero no se puede convertir completo. " + detalleError + ". Corrige esa línea aquí y pulsa «Revisar entreno», o prepara la conversión con tu IA. No se ha guardado ningún entreno."
     : r.error + " Puedes editar el texto aquí. Usa ## para cada sesión y - Ejercicio [fuerza]: 3x10 para sus ejercicios.") : "";
   $("iaVistaTit").textContent = r.error ? "" : r.nombre;
   pintarVistaIA();
@@ -14757,7 +14792,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v420" + (BETA ? " beta" : "");
+const VERSION_APP = "v421" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

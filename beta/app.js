@@ -1672,7 +1672,7 @@ function validarEdicionIA() {
     let faltante = null;
     sesionesImportadas().forEach(({s}) => s.items.forEach(it => (it.bloque ? it.tramos : [it]).forEach(e => {
       if (faltante || catalogoElegidoIA.get(e)) return;
-      if (!vivos("ejercicios").some(x => x.tipo === e.tipo && compacto(x.nombre) === compacto(e.ejercicio))) faltante = e.ejercicio;
+      if (!vivos("ejercicios").some(x => x.tipo === e.tipo && (compacto(x.nombre) === compacto(e.ejercicio) || mismoNombreEj(x.nombre, e.ejercicio)))) faltante = e.ejercicio;
     })));
     if (faltante) { avisoImportacionIA("«" + faltante + "» no está en el catálogo y tu cuenta no puede crear ejercicios. Elige uno de la lista en «Ejercicio guardado» o quita el ejercicio. No se ha guardado nada."); return false; }
   }
@@ -2781,7 +2781,13 @@ function pintarCalentamientoDlg() {
         const tipoT = tipoDe(t.ejercicio_id), camposT = CAL_CAMPOS[tipoT] || ["reps", "tiempo"], nomT = nombreEj(t.ejercicio_id) || "Ejercicio eliminado";
         const porDistT = tipoT === "carrera" || tipoT === "natacion";
         const tiempoTxtT = x => n0(x) > 0 ? (porDistT ? fmtTiempo(x) : (n0(x) < 60 ? String(n0(x)) : fmtTiempo(x))) : "";
-        const sub = el("div", "cal-tramo"); sub.appendChild(el("p", "cal-tramo-n", nomT));
+        const sub = el("div", "cal-tramo"), cabT = el("div", "cal-tramo-cab"); cabT.appendChild(el("p", "cal-tramo-n", nomT));
+        cabT.appendChild(boton("⇄", "nav-btn eb-paso cal-cambiar", () => { leerCalentamientoCampos(); elegirEjercicioCambio(tipoT, t.ejercicio_id, nuevo => {   // v425: también en una superserie (todas sus rondas)
+          if (!ce || !ce.items.includes(it)) return;
+          t.ejercicio_id = nuevo; if (sinCarga(nuevo)) t.series.forEach(v => { v.peso = 0; v.pct = 0; });
+          pintarCalentamientoDlg(); setEstado("Cambiado por " + nombreEj(nuevo) + ". Pulsa «Guardar cambios» para conservarlo.");
+        }); }, "Cambiar " + nomT + " por otro ejercicio"));
+        sub.appendChild(cabT);
         t.series.forEach((v, j) => {
           const fila = el("div", "cal-fila"), cabF = el("div", "cal-fila-cab"), grid = el("div", "cal-campos");
           cabF.appendChild(el("span", "cal-n", "Ronda " + (j + 1)));
@@ -2811,7 +2817,13 @@ function pintarCalentamientoDlg() {
     const subir = boton("↑", "nav-btn eb-paso", () => { leerCalentamientoCampos(); [ce.items[i - 1], ce.items[i]] = [ce.items[i], ce.items[i - 1]]; pintarCalentamientoDlg(); }, "Subir " + nombreEj(it.ejercicio_id)); subir.disabled = i === 0;
     const bajar = boton("↓", "nav-btn eb-paso", () => { leerCalentamientoCampos(); [ce.items[i + 1], ce.items[i]] = [ce.items[i], ce.items[i + 1]]; pintarCalentamientoDlg(); }, "Bajar " + nombreEj(it.ejercicio_id)); bajar.disabled = i === ce.items.length - 1;
     const quitar = boton("Quitar", "nav-btn", () => { leerCalentamientoCampos(); ce.items.splice(i, 1); pintarCalentamientoDlg(); }, "Quitar " + nombreEj(it.ejercicio_id) + " del calentamiento"); quitar.disabled = ce.items.length <= 1;
-    bs.append(subir, bajar, quitar); cab.appendChild(bs); caja.appendChild(cab);
+    // v425 (MEJ-ENT-018): «⇄» cambia el ejercicio por otro del mismo tipo (se guarda con «Guardar cambios»)
+    const cambiarE = boton("⇄", "nav-btn eb-paso cal-cambiar", () => { leerCalentamientoCampos(); elegirEjercicioCambio(tipo, it.ejercicio_id, nuevo => {
+      if (!ce || !ce.items.includes(it)) return;
+      it.ejercicio_id = nuevo; if (sinCarga(nuevo)) it.series.forEach(v => { v.peso = 0; v.pct = 0; });
+      pintarCalentamientoDlg(); setEstado("Cambiado por " + nombreEj(nuevo) + ". Pulsa «Guardar cambios» para conservarlo.");
+    }); }, "Cambiar " + nombreEj(it.ejercicio_id) + " por otro ejercicio");
+    bs.append(cambiarE, subir, bajar, quitar); cab.appendChild(bs); caja.appendChild(cab);
     if (modoE) caja.appendChild(campoParte(it, i, nombreEj(it.ejercicio_id)));
     it.series.forEach((v, j) => {
       // v275: cada valor lleva su etiqueta visible (no solo un placeholder) y los campos van en una cuadrícula adaptable dentro de la tarjeta
@@ -4786,6 +4798,7 @@ function pintarDiaSinAncla(dia) {
         !espera && otrasSesiones.length && { texto: "Mover a otro entreno del día…", accion: () => abrirMenu("¿A qué entreno?", "", otrasSesiones.map(x => ({
           texto: x || "Sin sesión", accion: () => moverASesion(seriesDeItem(dia.id, g.nombre, clave), x) }))) },
         { texto: "Ver ficha del ejercicio", accion: () => abrirDetalle(ej, contextoCarga(dia.id, g.nombre, espera ? [] : seriesDeItem(dia.id, g.nombre, clave))) },
+        !espera && seriesDeItem(dia.id, g.nombre, clave).length > 0 && { texto: "Cambiar por otro ejercicio…", accion: () => cambiarEjercicioDia(dia, seriesDeItem(dia.id, g.nombre, clave), ej) },   // v425 (MEJ-ENT-018)
         !espera && seriesDeItem(dia.id, g.nombre, clave).length > 0 && { texto: "Copiar ejercicio", accion: () => copiar(nombre, "", seriesDeItem(dia.id, g.nombre, clave), "ejercicio") },   // v377 (MEJ-SEM-007)
         sinCarga(ej) && pendientesCarga(ej, contextoCarga(dia.id, g.nombre, espera ? [] : seriesDeItem(dia.id, g.nombre, clave))).length && { texto: "Quitar peso previsto en este entreno y día…", accion: () => ofrecerRetiradaCarga(ej, contextoCarga(dia.id, g.nombre, seriesDeItem(dia.id, g.nombre, clave))) },
         !espera && tipoDe(ej) === "carrera" && { texto: "Marcar como carrera (competición)…", accion: () => marcarComoCarrera(dia, seriesDeItem(dia.id, g.nombre, clave), g.nombre || nombre) },
@@ -6321,6 +6334,7 @@ function tarjetaBloque(dia, bloqueId, series) {
           const delEj = series.filter(x => x.ejercicio_id === s.ejercicio_id);
           abrirMenu(ejV.nombre || "Ejercicio", "En esta superserie · " + delEj.length + (delEj.length === 1 ? " serie" : " series"), [
             { texto: "Ver ficha del ejercicio", accion: () => abrirDetalle(s.ejercicio_id, contextoCarga(dia.id, s.grupo, delEj)) },
+            { texto: "Cambiar por otro ejercicio…", accion: () => cambiarEjercicioDia(dia, delEj, s.ejercicio_id) },   // v425 (MEJ-ENT-018): en todas las rondas
             sinCarga(s.ejercicio_id) && pendientesCarga(s.ejercicio_id, contextoCarga(dia.id, s.grupo, delEj)).length && { texto: "Quitar peso previsto en este entreno y día…", accion: () => ofrecerRetiradaCarga(s.ejercicio_id, contextoCarga(dia.id, s.grupo, delEj)) },
             { texto: notaDe(delEj) ? "Editar la descripción…" : "+ Descripción (tempo, banda, EEP…)", accion: () => editarNota(dia, delEj, "Descripción de " + (ejV.nombre || "el ejercicio")) },
             variosTramos && { texto: "Quitar de la superserie", peligro: true, confirmar: "Pulsa otra vez: se borran sus " + plural(delEj.length, "serie", "series") + " de todas las rondas", accion: () => {
@@ -6733,6 +6747,43 @@ function abrirSelector(dia, alElegir, grupoDestino, parteDestino) {
   pintarSelector();
   $("selector").showModal();
   $("buscarEj").focus();
+}
+// ---------- v425 (MEJ-ENT-018): cambiar un ejercicio por otro (Semana, durante el entreno, plantillas y listas) ----------
+// Se elige con el buscador de siempre, abierto en el mismo tipo; solo se acepta uno del MISMO tipo (las series pasan tal cual: series, reps, descansos y
+// notas; el peso se mantiene salvo que el nuevo no lleve carga, y entonces se quita de las pendientes). Lo hecho solo cambia si el usuario lo pide.
+function elegirEjercicioCambio(tipo, actual, alElegir) {
+  tipoSel = tipo;
+  abrirSelector(null, id => {
+    if (!id || id === actual) return;
+    if (tipoDe(id) !== tipo) { setEstado("Elige un ejercicio de " + TIPOS[tipo].nombre.toLowerCase() + ": las series no se pueden pasar a otro tipo.", true); return; }
+    alElegir(id);
+  });
+}
+function cambiarEjercicioSeries(lista, nuevo) {
+  const vivas = lista.map(x => db.series[x.id]).filter(f => f && !f.borrado);
+  if (!vivas.length) return null;
+  const deshacer = vivas.map(f => ["series", { ...f }]), sinPeso = sinCarga(nuevo), ids = new Set(vivas.map(f => f.id)), f0 = vivas[0];
+  // Si el nuevo ya está en esa parte del día, va como otra tarjeta («(2)») para no mezclar sus series
+  let copia = 0;
+  if (!f0.bloque_id) {
+    const otros = seriesVivas().filter(x => !ids.has(x.id) && !x.bloque_id && x.fecha === f0.fecha && (x.grupo || "") === (f0.grupo || "") && (x.seccion || "") === (f0.seccion || "") && x.ejercicio_id === nuevo);
+    if (otros.length) copia = Math.max(...otros.map(x => n0(x.copia) > 1 ? n0(x.copia) : 1)) + 1;
+  }
+  vivas.forEach(f => cambiar("series", { ...f, ejercicio_id: nuevo, copia: f.bloque_id ? f.copia : copia, ...(sinPeso && !hecha(f) ? { peso: 0, pct: 0 } : {}) }, true));
+  persistir();
+  return deshacer;
+}
+// Semana: todas las series de la tarjeta; si alguna está hecha, se pregunta si cambiar también las hechas (lo que ya hiciste suele ser con el ejercicio de antes)
+function cambiarEjercicioDia(dia, lista, actual) {
+  elegirEjercicioCambio(tipoDe(actual), actual, nuevo => {
+    const hechas = lista.filter(hecha), pend = lista.filter(x => !hecha(x));
+    const hacer = conj => { const d = cambiarEjercicioSeries(conj, nuevo); if (!d) return; pintarDia(dia); avisoDeshacer(nombreEj(actual) + " cambiado por " + nombreEj(nuevo) + (conj.length < lista.length ? " (solo las pendientes)" : ""), d); };
+    if (!hechas.length || !pend.length) { hacer(lista); return; }
+    abrirMenu("¿Cambiar también las hechas?", plural(hechas.length, "serie hecha", "series hechas") + " y " + plural(pend.length, "pendiente", "pendientes") + " de «" + nombreEj(actual) + "».", [
+      { texto: "Solo las pendientes (lo hecho sigue como " + nombreEj(actual) + ")", accion: () => hacer(pend) },
+      { texto: "Todas, también las hechas", accion: () => hacer(lista) }
+    ]);
+  });
 }
 function elegir(id) {
   vistaSelector.elegir();
@@ -11648,9 +11699,24 @@ const catalogoElegidoIA = new WeakMap();
 function claveEjercicioIA(nombre) {
   return norm(nombre).replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
 }
+// v424 (MEJ-IMP-004): «el mismo nombre» sin contar mayúsculas, tildes, signos, plurales ni palabras como «de», «con», «la»…
+// («Sentadillas» = «Sentadilla», «Elevaciones de talón» = «Elevación de talones»). Las VARIANTES (otro material, una palabra más) no se unen solas: se proponen.
+const PALABRAS_VACIAS_EJ = new Set(["de", "del", "la", "las", "el", "los", "con", "en", "a", "al", "y", "e", "o", "para", "por", "sobre", "sin"]);
+const MATERIAL_EJ = new Set(["barra", "mancuerna", "kettlebell", "pesa", "polea", "maquina", "banda", "goma", "disco", "smith", "multipower", "landmine", "trx", "cuerda", "lastre", "lastrado", "lastrada", "libre"]);
+function palabrasEj(t) {
+  return norm(t).replace(/[^a-z0-9ñ]+/g, " ").trim().split(" ").filter(p => p && !PALABRAS_VACIAS_EJ.has(p))
+    .map(p => { if (p.length > 3 && p.endsWith("s")) p = p.slice(0, -1); if (p.length > 4 && p.endsWith("e")) p = p.slice(0, -1); return p; });   // puente/puentes y talón/talones quedan iguales
+}
+const canonEj = t => palabrasEj(t).join(" ");
+const mismoNombreEj = (a, b) => { const x = canonEj(a); return !!x && x === canonEj(b); };
 function afinidadEjercicioIA(a, b) {
   const x = claveEjercicioIA(a), y = claveEjercicioIA(b);
-  if (x === y) return 100;
+  if (x === y || mismoNombreEj(a, b)) return 100;
+  // v424: igual salvo el material («Peso muerto rumano con barra» / «Peso muerto rumano»), o un nombre contiene al otro («Sentadilla trasera» / «Sentadilla»): se propone
+  const pa = palabrasEj(a).filter(p => !MATERIAL_EJ.has(p)), pb = palabrasEj(b).filter(p => !MATERIAL_EJ.has(p));
+  if (pa.length && pa.join(" ") === pb.join(" ")) return 95;
+  const [corto, largo] = pa.length <= pb.length ? [pa, pb] : [pb, pa];
+  if (corto.length && corto.every(p => largo.includes(p))) return 90;
   const alias = t => t.replace(/\bhorizontal\b/g, "").replace(/\s+/g," ").trim();
   if (x.includes("press banca") && y.includes("press banca") && alias(x) === alias(y)) return 90;
   const palabras = x.split(" ").filter(p => p.length > 2);
@@ -11667,7 +11733,7 @@ function itemsDesdeImportacion(items) {
       if (!lista.some(x => x.id === id && x.tipo === e.tipo)) throw new Error("El ejercicio elegido ya no está disponible. Vuelve a elegirlo.");
       return id;
     }
-    return lista.find(x => x.tipo === e.tipo && compacto(x.nombre) === compacto(e.ejercicio))?.id || crearEjercicio(e.ejercicio,e.tipo);
+    return (lista.find(x => x.tipo === e.tipo && compacto(x.nombre) === compacto(e.ejercicio)) || lista.find(x => x.tipo === e.tipo && mismoNombreEj(x.nombre, e.ejercicio)))?.id || crearEjercicio(e.ejercicio,e.tipo);   // v424: también plurales y tildes
   };
   const copias = new Map();
   return items.map(it => it.bloque
@@ -11737,7 +11803,7 @@ function vistaRutina(r, cont) {
             const lab = document.createElement("label"); lab.className="campo ia-catalogo";
             lab.appendChild(document.createTextNode("Ejercicio guardado · " + e.ejercicio));
             const sel = document.createElement("select"); sel.setAttribute("aria-label","Vincular " + e.ejercicio);
-            const lista = catalogoImportacionIA(e), exacto = lista.find(x=>compacto(x.nombre)===compacto(e.ejercicio));
+            const lista = catalogoImportacionIA(e), exacto = lista.find(x=>compacto(x.nombre)===compacto(e.ejercicio)||mismoNombreEj(x.nombre,e.ejercicio));
             sel.appendChild(new Option(puedeCrearEjercicios() ? "Crear si no existe: " + e.ejercicio : "Elegir del catálogo (no se crean ejercicios nuevos)…",""));
             lista.forEach(x=>sel.appendChild(new Option(x.nombre+(afinidadEjercicioIA(e.ejercicio,x.nombre)>=90 ? " (posible coincidencia)" : ""),x.id)));
             sel.value=catalogoElegidoIA.get(e)||exacto?.id||"";
@@ -11751,6 +11817,14 @@ function vistaRutina(r, cont) {
               }); repintar();
             });
             lab.appendChild(sel); fila.appendChild(lab);
+            // v424 (MEJ-IMP-004): la propuesta más parecida, con un toque («Sí, es «Sentadilla»»); nunca se une sin que lo confirmes
+            const mejor = !exacto && !catalogoElegidoIA.get(e) && lista.find(x=>afinidadEjercicioIA(e.ejercicio,x.nombre)>=90);
+            if (mejor) {
+              const si = document.createElement("button"); si.type = "button"; si.className = "nav-btn ia-es-este";
+              si.textContent = "Sí, es «" + mejor.nombre + "»"; si.setAttribute("aria-label", "Usar mi ejercicio «" + mejor.nombre + "» para «" + e.ejercicio + "»");
+              si.addEventListener("click", () => { sel.value = mejor.id; sel.dispatchEvent(new Event("change")); });
+              lab.before(si);
+            }
             if(!exacto && lista.some(x=>afinidadEjercicioIA(e.ejercicio,x.nombre)>=90)) {
               const n=document.createElement("p"); n.className="nota"; n.textContent="Hay una posible coincidencia. Elígela arriba si es el mismo ejercicio; las variantes no se unen automáticamente."; fila.appendChild(n);
             }
@@ -11801,7 +11875,7 @@ function vistaRutina(r, cont) {
           const fila = document.createElement("div"); fila.className = "ia-ej-editor";
           // v420: cabecera compacta (nombre y series, etiqueta si no está en el catálogo) y «✎ Editar» que despliega las herramientas
           const tramos = it.bloque ? it.tramos : [it];
-          const sinCatalogo = tramos.filter(e => { const l = catalogoImportacionIA(e); return !catalogoElegidoIA.get(e) && !l.find(x => compacto(x.nombre) === compacto(e.ejercicio)); });
+          const sinCatalogo = tramos.filter(e => { const l = catalogoImportacionIA(e); return !catalogoElegidoIA.get(e) && !l.find(x => compacto(x.nombre) === compacto(e.ejercicio) || mismoNombreEj(x.nombre, e.ejercicio)); });
           const posible = sinCatalogo.some(e => catalogoImportacionIA(e).some(x => afinidadEjercicioIA(e.ejercicio, x.nombre) >= 90));
           const abierto = ejerciciosAbiertosIA.has(it) || ejerciciosEditandoIA.has(it);
           fila.classList.toggle("ia-ej-abierto", abierto);
@@ -12151,7 +12225,17 @@ $("iaRef").addEventListener("change", () => {
 });
 $("iaRefModo").addEventListener("change", pintarCamposIA);
 // v390 (MEJ-001 fase A): reglas del formato de respuesta de la IA, las mismas de antes, compartidas con el asistente guiado «Añadir con IA»
-function formatoIA(sesion, carrera) {
+// v424 (MEJ-IMP-004): la IA recibe los nombres de tus ejercicios (los más usados primero) para que use exactamente esos y la app los reconozca al importar
+function lineaMisEjerciciosIA() {
+  const uso = {};
+  seriesVivas().forEach(s => { uso[s.ejercicio_id] = (uso[s.ejercicio_id] || 0) + 1; });
+  const nombres = vivos("ejercicios").filter(e => e.nombre).sort((a, b) => (uso[b.id] || 0) - (uso[a.id] || 0) || a.nombre.localeCompare(b.nombre)).map(e => e.nombre);
+  const elegidos = []; let largo = 0;
+  for (const n of nombres) { if (elegidos.length >= 150 || largo + n.length > 3000) break; elegidos.push(n); largo += n.length + 2; }
+  return elegidos.length ? "- Ejercicios que ya tengo en la app: si es el mismo ejercicio, usa EXACTAMENTE uno de estos nombres; si no está, usa un nombre común en español: " + elegidos.join("; ") + "." : "";
+}
+function formatoIA(sesion, carrera) { return [...formatoIABase(sesion, carrera), lineaMisEjerciciosIA()]; }
+function formatoIABase(sesion, carrera) {
   if (sesion) return [
     "Responde SOLO con la sesión dentro de un bloque de código, sin texto fuera, en este formato exacto (una app lo lee automáticamente):",
     "```", EJEMPLO_SESION_IA, "```",
@@ -12343,8 +12427,8 @@ function tipoRutinaImportada(r) {
 function ejerciciosNuevosIA(r) {
   const vistos = new Map(), lista = vivos("ejercicios");
   r.bloques.flatMap(b => b.sesiones).flatMap(s => s.items).flatMap(it => it.bloque ? it.tramos : [it]).forEach(e => {
-    if (catalogoElegidoIA.get(e) || lista.some(x => x.tipo === e.tipo && compacto(x.nombre) === compacto(e.ejercicio))) return;
-    const k = e.tipo + "|" + compacto(e.ejercicio);
+    if (catalogoElegidoIA.get(e) || lista.some(x => x.tipo === e.tipo && (compacto(x.nombre) === compacto(e.ejercicio) || mismoNombreEj(x.nombre, e.ejercicio)))) return;
+    const k = e.tipo + "|" + (canonEj(e.ejercicio) || compacto(e.ejercicio));   // v424: «Sentadillas» y «Sentadilla» nuevas cuentan como una
     if (!vistos.has(k)) vistos.set(k, e.ejercicio);
   });
   return [...vistos.values()];
@@ -14856,6 +14940,19 @@ function ecSincDescanso() {
 }
 new MutationObserver(ecSincDescanso).observe($("enDescanso"), { attributes: true, attributeFilter: ["hidden", "class"], childList: true, characterData: true, subtree: true });
 $("ecSaltarD").addEventListener("click", () => $("enSaltarD").click());
+// v425 (MEJ-ENT-018): «⇄ Cambiar ejercicio» durante el entreno (p. ej. máquina ocupada): solo las series PENDIENTES de este ejercicio; lo hecho se queda como estaba
+$("enCambiar").addEventListener("click", () => {
+  const s = ent && serieEnt(); if (!s) return;
+  const actual = s.ejercicio_id, pend = ocurrenciaNotaEntreno(s).filter(x => !x.borrado && !hecha(x));
+  if (!pend.length) { $("enAviso").textContent = "Todas las series de este ejercicio están hechas."; return; }
+  const contexto = ent;
+  elegirEjercicioCambio(tipoDe(actual), actual, nuevo => {
+    if (ent !== contexto || !$("dlgEntreno").open) return;
+    const d = cambiarEjercicioSeries(pend, nuevo); if (!d) return;
+    pintarEntreno();
+    avisoDeshacer(nombreEj(actual) + " cambiado por " + nombreEj(nuevo) + " (" + plural(pend.length, "serie pendiente", "series pendientes") + ")", d);
+  });
+});
 $("enCompleto").addEventListener("click", () => {
   if (!ent || !serieEnt()) return;
   pintarEntrenoCompleto();
@@ -14885,7 +14982,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v423" + (BETA ? " beta" : "");
+const VERSION_APP = "v425" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

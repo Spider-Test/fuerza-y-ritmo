@@ -3668,3 +3668,11 @@ summary:focus-visible, .ms-tit:focus-visible { outline: 2px solid var(--accent);
 #mesoDias .meso-dia.md-destino { background: var(--accent-soft); border-radius: 10px; box-shadow: 0 0 0 2px var(--accent); }
 .md-chips .md-chip { min-height: 36px; }
 @media (max-width: 760px) { .md-chips .md-chip { min-height: 44px; } }
+
+/* v424 (MEJ-IMP-004): propuesta de ejercicio parecido con un toque («Sí, es «X»») */
+.ia-es-este { display: block; width: 100%; margin: 4px 0; min-height: 44px; white-space: normal; text-align: left; color: var(--accent-txt); border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+
+/* v425 (MEJ-ENT-018): cambiar un ejercicio por otro (durante el entreno y en el editor de plantillas/listas) */
+.en-cambiar { align-self: flex-start; flex-shrink: 0; min-height: 44px; height: auto; padding: 8px 12px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--muted-txt); white-space: normal; text-align: left; }
+.cal-tramo-cab { display: flex; align-items: center; gap: 8px; }
+.cal-tramo-cab .cal-tramo-n { flex: 1; min-width: 0; }

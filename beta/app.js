@@ -2375,6 +2375,7 @@ function pintarSemana() {
   if (zonaReordenar?.startsWith("dia:") && !Array.from({ length: 7 }, (_, i) => "dia:" + iso(sumarDias(lunes, i))).includes(zonaReordenar)) terminarModoOrden();
   const hoyIso = iso(new Date());
   $("rango").textContent = fmt(lunes) + " – " + fmt(sumarDias(lunes, 6));
+  pintarNotaSemana();   // v426 (MEJ-NOTAS-001)
   const n = desplazamiento, rel = $("relativa");
   rel.textContent = n === 0 ? "Esta semana" : n === -1 ? "Semana pasada" : n === 1 ? "Próxima semana"
                   : n < 0 ? "Hace " + -n + " semanas" : "Dentro de " + n + " semanas";
@@ -3572,6 +3573,7 @@ function renombrarEntreno(dia, grupo, nombre) {
   Object.keys(usoPlant).forEach(k => { if (!k.startsWith(fecha + "|")) return; const [g, s] = JSON.parse(k.slice(11)); if (g === grupo) { usoPlant[fecha + "|" + JSON.stringify([nombre, s])] = usoPlant[k]; delete usoPlant[k]; } });   // v409
   escribir("uso-plant-v1", usoPlant);
   if (ordenGrupos[fecha]) ordenGrupos[fecha] = ordenGrupos[fecha].map(g => g === grupo ? nombre : g);
+  if (notaEntrenoDia(fecha, grupo)) guardarExtraNota(fecha, e => { const ng = e.ng || {}; ng[nombre] = ng[grupo || ""]; delete ng[grupo || ""]; e.ng = ng; });   // v426: la nota va con el entreno
   Object.entries(bloquesVacios).forEach(([k,b]) => { if (k.startsWith(fecha + "|") && (b.g || "") === grupo) b.g = nombre; });
   if (Object.hasOwn(gruposPlegados, viejo)) { gruposPlegados[nuevo] = gruposPlegados[viejo]; delete gruposPlegados[viejo]; }
   partes.forEach(p => {
@@ -3618,6 +3620,60 @@ function renombrarParte(dia, grupo, parte, nombre) {
   setEstado("Parte renombrada: " + nombre);
 }
 
+// ---------- v426 (MEJ-NOTAS-001): nota de la semana y nota de cada entreno ----------
+// Se guardan en el «extra» del día (tabla entrenos, columna que ya existe y se sincroniza): la de la semana en el lunes («ns») y las de los entrenos en su día («ng»:
+// { nombre del entreno: texto }). extraDe conserva las propiedades que no reconstruye, así que el guardado automático del día no las pisa (y versiones anteriores tampoco).
+const extraNotasDia = f => ((db.entrenos[f] || {}).extra) || {};
+const notaSemana = lunes => String(extraNotasDia(lunes).ns || "");
+const notaEntrenoDia = (f, g) => String((extraNotasDia(f).ng || {})[g || ""] || "");
+async function pedirNotaTexto(titulo, valor, ayuda, ejemplo) {   // la caja de texto de siempre, con un ejemplo propio mientras se escribe la nota
+  const inp = $("txtInput"), ph = inp.placeholder;
+  inp.placeholder = ejemplo;
+  try { return await pedirTexto(titulo, valor, ayuda); } finally { inp.placeholder = ph; }
+}
+function guardarExtraNota(f, cambiarExtra) {
+  const previo = db.entrenos[f] || { fecha: f, html: "", texto: "", rpe: 0, sensacion: "" };
+  const extra = { ...(previo.extra || {}) };
+  if (extra.ng) extra.ng = { ...extra.ng };
+  cambiarExtra(extra);
+  if (extra.ng && !Object.keys(extra.ng).length) delete extra.ng;
+  if (!extra.ns) delete extra.ns;
+  cambiar("entrenos", { ...previo, fecha: f, extra }, true);
+  persistir();
+}
+async function editarNotaSemana() {
+  const lunes = iso(lunesVista()), antes = notaSemana(lunes), ctx = contextoSesion();
+  const t = await pedirNotaTexto("Nota de la semana", antes, "Semana del " + fmt(deIso(lunes)) + " al " + fmt(sumarDias(deIso(lunes), 6)) + ". Objetivo, cómo vas, recordatorios… Se ve arriba de la semana. Para quitarla, pulsa «Quitar».", "Semana de descarga · viaje el jueves · objetivo: dormir 8 h");
+  try { comprobarSesion(ctx); } catch { return; }
+  if (t === null || t.trim() === antes) return;
+  guardarExtraNota(lunes, e => { e.ns = t.trim().slice(0, 300); });
+  pintarNotaSemana();
+  setEstado(t.trim() ? "Nota de la semana guardada" : "Nota de la semana quitada");
+}
+function pintarNotaSemana() {
+  const caja = $("notaSem"); if (!caja) return;
+  const lunes = iso(lunesVista()), t = notaSemana(lunes);
+  caja.textContent = "";
+  const b = document.createElement("button"); b.type = "button";
+  if (t) {
+    b.className = "nota-sem-txt";
+    const tit = document.createElement("span"); tit.className = "ns-tit"; tit.textContent = "📝 Nota de la semana";
+    const tx = document.createElement("span"); tx.className = "ns-cuerpo"; tx.textContent = t;
+    b.append(tit, tx); b.setAttribute("aria-label", "Nota de la semana: " + t + ". Tocar para editarla");
+  } else { b.className = "enlace nota-sem-mas"; b.textContent = "+ Nota de la semana"; }
+  b.addEventListener("click", editarNotaSemana);
+  caja.appendChild(b);
+}
+async function editarNotaEntrenoDia(dia, grupo) {
+  const f = dia.id, antes = notaEntrenoDia(f, grupo), ctx = contextoSesion();
+  const t = await pedirNotaTexto("Nota de «" + (grupo || "Entreno 1") + "»", antes, "Solo para este entreno del " + fmt(deIso(f)) + ": cómo plantearlo, molestias, material… Se ve bajo su nombre y al empezar el entreno. Para quitarla, pulsa «Quitar».", "Ir suave, hombro tocado · sin saltos");
+  try { comprobarSesion(ctx); } catch { return; }
+  if (t === null || t.trim() === antes) return;
+  guardarExtraNota(f, e => { const ng = e.ng || {}; if (t.trim()) ng[grupo || ""] = t.trim().slice(0, 300); else delete ng[grupo || ""]; e.ng = ng; });
+  pintarDia(dia);
+  setEstado(t.trim() ? "Nota del entreno guardada" : "Nota del entreno quitada");
+}
+
 function menuGrupo(dia, grupo) {
   const series = seriesDelDia(dia.id).filter(s => (s.grupo || "") === grupo);
   const nGrupos = gruposDelDia(dia.id).length;   // v249: cuentan también los entrenos vacíos
@@ -3625,6 +3681,7 @@ function menuGrupo(dia, grupo) {
     // v262: el nombre vuelve a cambiarse desde este menú, con una acción deliberada (antes, v258/v259, tocando su texto en la cabecera).
     // «Ejercicios sueltos» (sin nombre, con otros entrenos con nombre en el día) no es un entreno: no se renombra
     (grupo || !gruposDelDia(dia.id).some(Boolean)) && { texto: "Cambiar nombre", accion: () => cambiarNombreEntreno(dia, grupo) },
+    { texto: notaEntrenoDia(dia.id, grupo) ? "📝 Editar la nota del entreno…" : "📝 Añadir una nota al entreno…", accion: () => editarNotaEntrenoDia(dia, grupo) },   // v426 (MEJ-NOTAS-001)
     // v258: sin «▶ Iniciar solo este entrenamiento»: lo cubren la franja «▶ Empezar/Seguir este entrenamiento» (varios entrenos) y el
     // botón inferior del día (uno solo)
     { texto: "📅 Mover a otro día…", accion: () => elegirDiaDestino(lunesDe(deIso(dia.id)), "¿A qué día muevo «" + (grupo || "Entreno 1") + "»?", f => moverADia(dia, grupo, f)) },
@@ -4397,6 +4454,16 @@ function pintarDiaSinAncla(dia) {
       // al tocar el texto de v258, que provocaba renombrados accidentales)
       if (conAsa) cab.appendChild(asaArrastre(caja, () => [...cont.querySelectorAll(":scope > .grupo")], n => fijarOrden("g", dia.id, n.map(x => x.dataset.grupo || ""), n.map(x => seriesDeGrupo(dia.id, x.dataset.grupo || "")), "Sesión movida"), "el entreno " + (g.nombre || (hayNombrados ? "Ejercicios sueltos" : "Entreno 1"))));
       caja.appendChild(cab);
+      // v426 (MEJ-NOTAS-001): nota del entreno bajo su cabecera (se ve siempre si existe; «+ Nota del entreno» solo en modo Editar)
+      const notaG = notaEntrenoDia(dia.id, g.nombre);
+      if (notaG || modoEditar) {
+        const nb = document.createElement("button"); nb.type = "button";
+        nb.className = notaG ? "nota-entreno" : "enlace nota-entreno-mas";
+        nb.textContent = notaG ? "📝 " + notaG : "+ Nota del entreno";
+        nb.setAttribute("aria-label", notaG ? "Nota de " + (g.nombre || "Entreno 1") + ": " + notaG + ". Tocar para editarla" : "Añadir una nota al entreno " + (g.nombre || "1"));
+        nb.addEventListener("click", ev => { ev.stopPropagation(); editarNotaEntrenoDia(dia, g.nombre); });
+        caja.appendChild(nb);
+      }
     }
     const filasGrupo = delDia.filter(s => (s.grupo || "") === g.nombre);
     const iniciar = document.createElement("button");
@@ -13898,7 +13965,7 @@ const sinMovimiento = () => matchMedia("(prefers-reduced-motion: reduce)").match
 let animDia = null;   // { anim, saliendo }
 // v350: se mueve TODO lo que hay bajo la tira como un solo bloque: aviso del mesociclo (#mesoBanda, si se ve), resumen de semana (#resumenSem, si se ve), «Molestias y lesiones» (#molestiasSem, abierto o cerrado tal cual) y el día (#semana).
 // La tira y la cabecera de semana se quedan fijas. Mismo transform/opacity y mismas fases en todos.
-const IDS_BLOQUE_DIA = ["mesoBanda", "resumenSem", "molestiasSem", "semana"];
+const IDS_BLOQUE_DIA = ["mesoBanda", "notaSem", "resumenSem", "molestiasSem", "semana"];   // v426: + nota de la semana
 const bloqueDia = () => IDS_BLOQUE_DIA.map($).filter(e => e && !e.hidden);
 function estiloBloque(transform, opacity, willChange, soloVisibles) { IDS_BLOQUE_DIA.forEach(id => { const e = $(id); if (e && !(soloVisibles && e.hidden)) { e.style.transform = transform; e.style.opacity = opacity; e.style.willChange = willChange; } }); }
 function animarBloque(frames, opts) {
@@ -13987,7 +14054,7 @@ const alTerminarGestoDia = e => {
   a.onfinish = () => { if (animDia === mio) abrirDia(destino); };   // abrirDia limpia la salida y lanza la entrada desde el lado contrario
   a.oncancel = () => { if (animDia === mio) animDia = null; };
 };
-["semana", "molestiasSem", "mesoBanda", "resumenSem"].forEach(id => {
+["semana", "molestiasSem", "mesoBanda", "notaSem", "resumenSem"].forEach(id => {
   const el = $(id);
   el.addEventListener("touchstart", alIniciarGestoDia, { passive: true });
   el.addEventListener("touchmove", alMoverGestoDia, { passive: true });
@@ -14345,6 +14412,7 @@ function pintarEntreno() {
   $("enProg").textContent = hechas + " de " + lista.length + " hechas";   // v388 (MEJ-UI-020 L12, F-17): un solo contador «Serie N de M» (el del ejercicio, #enSerie); arriba, solo el progreso del entreno
   $("enBarra").style.width = (hechas / lista.length * 100).toFixed(1) + "%";
   $("enGrupo").textContent = (s.grupo || NOMBRES[ent.dia.i] + " " + fmt(deIso(ent.dia.id))) + (s.seccion ? " · " + s.seccion : "");
+  { const ne = notaEntrenoDia(ent.dia.id, ent.grupo); $("enNotaEnt").hidden = !ne; $("enNotaEnt").textContent = ne ? "📝 " + ne : ""; }   // v426 (MEJ-NOTAS-001): la nota del entreno, a la vista
   nombreConEtiqueta($("enEj"), s, nombreEj(s.ejercicio_id));   // v347: etiqueta de orden como en Semana
   $("enEj").appendChild(etiquetaTipo(tipo));
   const videoEj = ejercicioVivo(s.ejercicio_id);
@@ -14982,7 +15050,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v425" + (BETA ? " beta" : "");
+const VERSION_APP = "v426" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

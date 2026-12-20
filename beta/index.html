@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v425">
+<link rel="stylesheet" href="estilos.css?v=v426">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -99,6 +99,7 @@
       </div>
     </nav>
     <p class="meso-banda" id="mesoBanda" hidden></p>
+    <div class="nota-sem" id="notaSem"></div>
     <div class="sem-resumenes">
       <details class="resumen-sem" id="resumenSem" hidden>
         <summary><span class="rs-t">Resumen de la semana</span><span class="rs-l" id="resumenLinea"></span></summary>
@@ -1249,6 +1250,7 @@
   </div>
   <div class="en-cuerpo">
     <p class="en-grupo" id="enGrupo"></p>
+    <p class="en-nota-ent" id="enNotaEnt" hidden></p>
     <h2 class="en-ej" id="enEj"></h2>
     <div class="en-accesos"><button type="button" class="nav-btn en-video" id="enVideo" aria-haspopup="dialog" hidden>▶ Ver vídeo del ejercicio</button>
     <button type="button" class="nav-btn en-ficha" id="enFicha" aria-haspopup="dialog">ⓘ Ficha del ejercicio</button>
@@ -1318,6 +1320,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v425"></script>
+<script src="app.js?v=v426"></script>
 </body>
 </html>

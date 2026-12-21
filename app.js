@@ -1668,7 +1668,7 @@ function validarEdicionIA() {
     let faltante = null;
     sesionesImportadas().forEach(({s}) => s.items.forEach(it => (it.bloque ? it.tramos : [it]).forEach(e => {
       if (faltante || catalogoElegidoIA.get(e)) return;
-      if (!vivos("ejercicios").some(x => x.tipo === e.tipo && compacto(x.nombre) === compacto(e.ejercicio))) faltante = e.ejercicio;
+      if (!vivos("ejercicios").some(x => x.tipo === e.tipo && (compacto(x.nombre) === compacto(e.ejercicio) || mismoNombreEj(x.nombre, e.ejercicio)))) faltante = e.ejercicio;
     })));
     if (faltante) { avisoImportacionIA("«" + faltante + "» no está en el catálogo y tu cuenta no puede crear ejercicios. Elige uno de la lista en «Ejercicio guardado» o quita el ejercicio. No se ha guardado nada."); return false; }
   }
@@ -2371,6 +2371,7 @@ function pintarSemana() {
   if (zonaReordenar?.startsWith("dia:") && !Array.from({ length: 7 }, (_, i) => "dia:" + iso(sumarDias(lunes, i))).includes(zonaReordenar)) terminarModoOrden();
   const hoyIso = iso(new Date());
   $("rango").textContent = fmt(lunes) + " – " + fmt(sumarDias(lunes, 6));
+  pintarNotaSemana();   // v426 (MEJ-NOTAS-001)
   const n = desplazamiento, rel = $("relativa");
   rel.textContent = n === 0 ? "Esta semana" : n === -1 ? "Semana pasada" : n === 1 ? "Próxima semana"
                   : n < 0 ? "Hace " + -n + " semanas" : "Dentro de " + n + " semanas";
@@ -2770,7 +2771,13 @@ function pintarCalentamientoDlg() {
         const tipoT = tipoDe(t.ejercicio_id), camposT = CAL_CAMPOS[tipoT] || ["reps", "tiempo"], nomT = nombreEj(t.ejercicio_id) || "Ejercicio eliminado";
         const porDistT = tipoT === "carrera" || tipoT === "natacion";
         const tiempoTxtT = x => n0(x) > 0 ? (porDistT ? fmtTiempo(x) : (n0(x) < 60 ? String(n0(x)) : fmtTiempo(x))) : "";
-        const sub = el("div", "cal-tramo"); sub.appendChild(el("p", "cal-tramo-n", nomT));
+        const sub = el("div", "cal-tramo"), cabT = el("div", "cal-tramo-cab"); cabT.appendChild(el("p", "cal-tramo-n", nomT));
+        cabT.appendChild(boton("⇄", "nav-btn eb-paso cal-cambiar", () => { leerCalentamientoCampos(); elegirEjercicioCambio(tipoT, t.ejercicio_id, nuevo => {   // v425: también en una superserie (todas sus rondas)
+          if (!ce || !ce.items.includes(it)) return;
+          t.ejercicio_id = nuevo; if (sinCarga(nuevo)) t.series.forEach(v => { v.peso = 0; v.pct = 0; });
+          pintarCalentamientoDlg(); setEstado("Cambiado por " + nombreEj(nuevo) + ". Pulsa «Guardar cambios» para conservarlo.");
+        }); }, "Cambiar " + nomT + " por otro ejercicio"));
+        sub.appendChild(cabT);
         t.series.forEach((v, j) => {
           const fila = el("div", "cal-fila"), cabF = el("div", "cal-fila-cab"), grid = el("div", "cal-campos");
           cabF.appendChild(el("span", "cal-n", "Ronda " + (j + 1)));
@@ -2800,7 +2807,13 @@ function pintarCalentamientoDlg() {
     const subir = boton("↑", "nav-btn eb-paso", () => { leerCalentamientoCampos(); [ce.items[i - 1], ce.items[i]] = [ce.items[i], ce.items[i - 1]]; pintarCalentamientoDlg(); }, "Subir " + nombreEj(it.ejercicio_id)); subir.disabled = i === 0;
     const bajar = boton("↓", "nav-btn eb-paso", () => { leerCalentamientoCampos(); [ce.items[i + 1], ce.items[i]] = [ce.items[i], ce.items[i + 1]]; pintarCalentamientoDlg(); }, "Bajar " + nombreEj(it.ejercicio_id)); bajar.disabled = i === ce.items.length - 1;
     const quitar = boton("Quitar", "nav-btn", () => { leerCalentamientoCampos(); ce.items.splice(i, 1); pintarCalentamientoDlg(); }, "Quitar " + nombreEj(it.ejercicio_id) + " del calentamiento"); quitar.disabled = ce.items.length <= 1;
-    bs.append(subir, bajar, quitar); cab.appendChild(bs); caja.appendChild(cab);
+    // v425 (MEJ-ENT-018): «⇄» cambia el ejercicio por otro del mismo tipo (se guarda con «Guardar cambios»)
+    const cambiarE = boton("⇄", "nav-btn eb-paso cal-cambiar", () => { leerCalentamientoCampos(); elegirEjercicioCambio(tipo, it.ejercicio_id, nuevo => {
+      if (!ce || !ce.items.includes(it)) return;
+      it.ejercicio_id = nuevo; if (sinCarga(nuevo)) it.series.forEach(v => { v.peso = 0; v.pct = 0; });
+      pintarCalentamientoDlg(); setEstado("Cambiado por " + nombreEj(nuevo) + ". Pulsa «Guardar cambios» para conservarlo.");
+    }); }, "Cambiar " + nombreEj(it.ejercicio_id) + " por otro ejercicio");
+    bs.append(cambiarE, subir, bajar, quitar); cab.appendChild(bs); caja.appendChild(cab);
     if (modoE) caja.appendChild(campoParte(it, i, nombreEj(it.ejercicio_id)));
     it.series.forEach((v, j) => {
       // v275: cada valor lleva su etiqueta visible (no solo un placeholder) y los campos van en una cuadrícula adaptable dentro de la tarjeta
@@ -3486,6 +3499,7 @@ function renombrarEntreno(dia, grupo, nombre) {
   Object.keys(usoPlant).forEach(k => { if (!k.startsWith(fecha + "|")) return; const [g, s] = JSON.parse(k.slice(11)); if (g === grupo) { usoPlant[fecha + "|" + JSON.stringify([nombre, s])] = usoPlant[k]; delete usoPlant[k]; } });   // v409
   escribir("uso-plant-v1", usoPlant);
   if (ordenGrupos[fecha]) ordenGrupos[fecha] = ordenGrupos[fecha].map(g => g === grupo ? nombre : g);
+  if (notaEntrenoDia(fecha, grupo)) guardarExtraNota(fecha, e => { const ng = e.ng || {}; ng[nombre] = ng[grupo || ""]; delete ng[grupo || ""]; e.ng = ng; });   // v426: la nota va con el entreno
   Object.entries(bloquesVacios).forEach(([k,b]) => { if (k.startsWith(fecha + "|") && (b.g || "") === grupo) b.g = nombre; });
   if (Object.hasOwn(gruposPlegados, viejo)) { gruposPlegados[nuevo] = gruposPlegados[viejo]; delete gruposPlegados[viejo]; }
   partes.forEach(p => {
@@ -3532,6 +3546,60 @@ function renombrarParte(dia, grupo, parte, nombre) {
   setEstado("Parte renombrada: " + nombre);
 }
 
+// ---------- v426 (MEJ-NOTAS-001): nota de la semana y nota de cada entreno ----------
+// Se guardan en el «extra» del día (tabla entrenos, columna que ya existe y se sincroniza): la de la semana en el lunes («ns») y las de los entrenos en su día («ng»:
+// { nombre del entreno: texto }). extraDe conserva las propiedades que no reconstruye, así que el guardado automático del día no las pisa (y versiones anteriores tampoco).
+const extraNotasDia = f => ((db.entrenos[f] || {}).extra) || {};
+const notaSemana = lunes => String(extraNotasDia(lunes).ns || "");
+const notaEntrenoDia = (f, g) => String((extraNotasDia(f).ng || {})[g || ""] || "");
+async function pedirNotaTexto(titulo, valor, ayuda, ejemplo) {   // la caja de texto de siempre, con un ejemplo propio mientras se escribe la nota
+  const inp = $("txtInput"), ph = inp.placeholder;
+  inp.placeholder = ejemplo;
+  try { return await pedirTexto(titulo, valor, ayuda); } finally { inp.placeholder = ph; }
+}
+function guardarExtraNota(f, cambiarExtra) {
+  const previo = db.entrenos[f] || { fecha: f, html: "", texto: "", rpe: 0, sensacion: "" };
+  const extra = { ...(previo.extra || {}) };
+  if (extra.ng) extra.ng = { ...extra.ng };
+  cambiarExtra(extra);
+  if (extra.ng && !Object.keys(extra.ng).length) delete extra.ng;
+  if (!extra.ns) delete extra.ns;
+  cambiar("entrenos", { ...previo, fecha: f, extra }, true);
+  persistir();
+}
+async function editarNotaSemana() {
+  const lunes = iso(lunesVista()), antes = notaSemana(lunes), ctx = contextoSesion();
+  const t = await pedirNotaTexto("Nota de la semana", antes, "Semana del " + fmt(deIso(lunes)) + " al " + fmt(sumarDias(deIso(lunes), 6)) + ". Objetivo, cómo vas, recordatorios… Se ve arriba de la semana. Para quitarla, pulsa «Quitar».", "Semana de descarga · viaje el jueves · objetivo: dormir 8 h");
+  try { comprobarSesion(ctx); } catch { return; }
+  if (t === null || t.trim() === antes) return;
+  guardarExtraNota(lunes, e => { e.ns = t.trim().slice(0, 300); });
+  pintarNotaSemana();
+  setEstado(t.trim() ? "Nota de la semana guardada" : "Nota de la semana quitada");
+}
+function pintarNotaSemana() {
+  const caja = $("notaSem"); if (!caja) return;
+  const lunes = iso(lunesVista()), t = notaSemana(lunes);
+  caja.textContent = "";
+  const b = document.createElement("button"); b.type = "button";
+  if (t) {
+    b.className = "nota-sem-txt";
+    const tit = document.createElement("span"); tit.className = "ns-tit"; tit.textContent = "📝 Nota de la semana";
+    const tx = document.createElement("span"); tx.className = "ns-cuerpo"; tx.textContent = t;
+    b.append(tit, tx); b.setAttribute("aria-label", "Nota de la semana: " + t + ". Tocar para editarla");
+  } else { b.className = "enlace nota-sem-mas"; b.textContent = "+ Nota de la semana"; }
+  b.addEventListener("click", editarNotaSemana);
+  caja.appendChild(b);
+}
+async function editarNotaEntrenoDia(dia, grupo) {
+  const f = dia.id, antes = notaEntrenoDia(f, grupo), ctx = contextoSesion();
+  const t = await pedirNotaTexto("Nota de «" + (grupo || "Entreno 1") + "»", antes, "Solo para este entreno del " + fmt(deIso(f)) + ": cómo plantearlo, molestias, material… Se ve bajo su nombre y al empezar el entreno. Para quitarla, pulsa «Quitar».", "Ir suave, hombro tocado · sin saltos");
+  try { comprobarSesion(ctx); } catch { return; }
+  if (t === null || t.trim() === antes) return;
+  guardarExtraNota(f, e => { const ng = e.ng || {}; if (t.trim()) ng[grupo || ""] = t.trim().slice(0, 300); else delete ng[grupo || ""]; e.ng = ng; });
+  pintarDia(dia);
+  setEstado(t.trim() ? "Nota del entreno guardada" : "Nota del entreno quitada");
+}
+
 function menuGrupo(dia, grupo) {
   const series = seriesDelDia(dia.id).filter(s => (s.grupo || "") === grupo);
   const nGrupos = gruposDelDia(dia.id).length;   // v249: cuentan también los entrenos vacíos
@@ -3539,6 +3607,7 @@ function menuGrupo(dia, grupo) {
     // v262: el nombre vuelve a cambiarse desde este menú, con una acción deliberada (antes, v258/v259, tocando su texto en la cabecera).
     // «Ejercicios sueltos» (sin nombre, con otros entrenos con nombre en el día) no es un entreno: no se renombra
     (grupo || !gruposDelDia(dia.id).some(Boolean)) && { texto: "Cambiar nombre", accion: () => cambiarNombreEntreno(dia, grupo) },
+    { texto: notaEntrenoDia(dia.id, grupo) ? "📝 Editar la nota del entreno…" : "📝 Añadir una nota al entreno…", accion: () => editarNotaEntrenoDia(dia, grupo) },   // v426 (MEJ-NOTAS-001)
     // v258: sin «▶ Iniciar solo este entrenamiento»: lo cubren la franja «▶ Empezar/Seguir este entrenamiento» (varios entrenos) y el
     // botón inferior del día (uno solo)
     { texto: "📅 Mover a otro día…", accion: () => elegirDiaDestino(lunesDe(deIso(dia.id)), "¿A qué día muevo «" + (grupo || "Entreno 1") + "»?", f => moverADia(dia, grupo, f)) },
@@ -4311,6 +4380,17 @@ function pintarDiaSinAncla(dia) {
       // al tocar el texto de v258, que provocaba renombrados accidentales)
       if (conAsa) cab.appendChild(asaArrastre(caja, () => [...cont.querySelectorAll(":scope > .grupo")], n => fijarOrden("g", dia.id, n.map(x => x.dataset.grupo || ""), n.map(x => seriesDeGrupo(dia.id, x.dataset.grupo || "")), "Sesión movida"), "el entreno " + (g.nombre || (hayNombrados ? "Ejercicios sueltos" : "Entreno 1"))));
       caja.appendChild(cab);
+      // v426 (MEJ-NOTAS-001): nota del entreno bajo su cabecera (se ve siempre si existe; «+ Nota del entreno» solo en modo Editar)
+      // v427: el «+» se crea SIEMPRE y el CSS lo oculta en modo Ver (#vistaSemana.semana-ver): pasar a Editar no repinta el día y antes no aparecía
+      const notaG = notaEntrenoDia(dia.id, g.nombre);
+      {
+        const nb = document.createElement("button"); nb.type = "button";
+        nb.className = notaG ? "nota-entreno" : "enlace nota-entreno-mas";
+        nb.textContent = notaG ? "📝 " + notaG : "+ Nota del entreno";
+        nb.setAttribute("aria-label", notaG ? "Nota de " + (g.nombre || "Entreno 1") + ": " + notaG + ". Tocar para editarla" : "Añadir una nota al entreno " + (g.nombre || "1"));
+        nb.addEventListener("click", ev => { ev.stopPropagation(); editarNotaEntrenoDia(dia, g.nombre); });
+        caja.appendChild(nb);
+      }
     }
     const filasGrupo = delDia.filter(s => (s.grupo || "") === g.nombre);
     const iniciar = document.createElement("button");
@@ -4712,6 +4792,7 @@ function pintarDiaSinAncla(dia) {
         !espera && otrasSesiones.length && { texto: "Mover a otro entreno del día…", accion: () => abrirMenu("¿A qué entreno?", "", otrasSesiones.map(x => ({
           texto: x || "Sin sesión", accion: () => moverASesion(seriesDeItem(dia.id, g.nombre, clave), x) }))) },
         { texto: "Ver ficha del ejercicio", accion: () => abrirDetalle(ej, contextoCarga(dia.id, g.nombre, espera ? [] : seriesDeItem(dia.id, g.nombre, clave))) },
+        !espera && seriesDeItem(dia.id, g.nombre, clave).length > 0 && { texto: "Cambiar por otro ejercicio…", accion: () => cambiarEjercicioDia(dia, seriesDeItem(dia.id, g.nombre, clave), ej) },   // v425 (MEJ-ENT-018)
         !espera && seriesDeItem(dia.id, g.nombre, clave).length > 0 && { texto: "Copiar ejercicio", accion: () => copiar(nombre, "", seriesDeItem(dia.id, g.nombre, clave), "ejercicio") },   // v377 (MEJ-SEM-007)
         sinCarga(ej) && pendientesCarga(ej, contextoCarga(dia.id, g.nombre, espera ? [] : seriesDeItem(dia.id, g.nombre, clave))).length && { texto: "Quitar peso previsto en este entreno y día…", accion: () => ofrecerRetiradaCarga(ej, contextoCarga(dia.id, g.nombre, seriesDeItem(dia.id, g.nombre, clave))) },
         !espera && tipoDe(ej) === "carrera" && { texto: "Marcar como carrera (competición)…", accion: () => marcarComoCarrera(dia, seriesDeItem(dia.id, g.nombre, clave), g.nombre || nombre) },
@@ -6270,6 +6351,7 @@ function tarjetaBloque(dia, bloqueId, series) {
           const delEj = series.filter(x => x.ejercicio_id === s.ejercicio_id);
           abrirMenu(ejV.nombre || "Ejercicio", "En esta superserie · " + delEj.length + (delEj.length === 1 ? " serie" : " series"), [
             { texto: "Ver ficha del ejercicio", accion: () => abrirDetalle(s.ejercicio_id, contextoCarga(dia.id, s.grupo, delEj)) },
+            { texto: "Cambiar por otro ejercicio…", accion: () => cambiarEjercicioDia(dia, delEj, s.ejercicio_id) },   // v425 (MEJ-ENT-018): en todas las rondas
             sinCarga(s.ejercicio_id) && pendientesCarga(s.ejercicio_id, contextoCarga(dia.id, s.grupo, delEj)).length && { texto: "Quitar peso previsto en este entreno y día…", accion: () => ofrecerRetiradaCarga(s.ejercicio_id, contextoCarga(dia.id, s.grupo, delEj)) },
             { texto: notaDe(delEj) ? "Editar la descripción…" : "+ Descripción (tempo, banda, EEP…)", accion: () => editarNota(dia, delEj, "Descripción de " + (ejV.nombre || "el ejercicio")) },
             variosTramos && { texto: "Quitar de la superserie", peligro: true, confirmar: "Pulsa otra vez: se borran sus " + plural(delEj.length, "serie", "series") + " de todas las rondas", accion: () => {
@@ -6682,6 +6764,43 @@ function abrirSelector(dia, alElegir, grupoDestino, parteDestino) {
   pintarSelector();
   $("selector").showModal();
   $("buscarEj").focus();
+}
+// ---------- v425 (MEJ-ENT-018): cambiar un ejercicio por otro (Semana, durante el entreno, plantillas y listas) ----------
+// Se elige con el buscador de siempre, abierto en el mismo tipo; solo se acepta uno del MISMO tipo (las series pasan tal cual: series, reps, descansos y
+// notas; el peso se mantiene salvo que el nuevo no lleve carga, y entonces se quita de las pendientes). Lo hecho solo cambia si el usuario lo pide.
+function elegirEjercicioCambio(tipo, actual, alElegir) {
+  tipoSel = tipo;
+  abrirSelector(null, id => {
+    if (!id || id === actual) return;
+    if (tipoDe(id) !== tipo) { setEstado("Elige un ejercicio de " + TIPOS[tipo].nombre.toLowerCase() + ": las series no se pueden pasar a otro tipo.", true); return; }
+    alElegir(id);
+  });
+}
+function cambiarEjercicioSeries(lista, nuevo) {
+  const vivas = lista.map(x => db.series[x.id]).filter(f => f && !f.borrado);
+  if (!vivas.length) return null;
+  const deshacer = vivas.map(f => ["series", { ...f }]), sinPeso = sinCarga(nuevo), ids = new Set(vivas.map(f => f.id)), f0 = vivas[0];
+  // Si el nuevo ya está en esa parte del día, va como otra tarjeta («(2)») para no mezclar sus series
+  let copia = 0;
+  if (!f0.bloque_id) {
+    const otros = seriesVivas().filter(x => !ids.has(x.id) && !x.bloque_id && x.fecha === f0.fecha && (x.grupo || "") === (f0.grupo || "") && (x.seccion || "") === (f0.seccion || "") && x.ejercicio_id === nuevo);
+    if (otros.length) copia = Math.max(...otros.map(x => n0(x.copia) > 1 ? n0(x.copia) : 1)) + 1;
+  }
+  vivas.forEach(f => cambiar("series", { ...f, ejercicio_id: nuevo, copia: f.bloque_id ? f.copia : copia, ...(sinPeso && !hecha(f) ? { peso: 0, pct: 0 } : {}) }, true));
+  persistir();
+  return deshacer;
+}
+// Semana: todas las series de la tarjeta; si alguna está hecha, se pregunta si cambiar también las hechas (lo que ya hiciste suele ser con el ejercicio de antes)
+function cambiarEjercicioDia(dia, lista, actual) {
+  elegirEjercicioCambio(tipoDe(actual), actual, nuevo => {
+    const hechas = lista.filter(hecha), pend = lista.filter(x => !hecha(x));
+    const hacer = conj => { const d = cambiarEjercicioSeries(conj, nuevo); if (!d) return; pintarDia(dia); avisoDeshacer(nombreEj(actual) + " cambiado por " + nombreEj(nuevo) + (conj.length < lista.length ? " (solo las pendientes)" : ""), d); };
+    if (!hechas.length || !pend.length) { hacer(lista); return; }
+    abrirMenu("¿Cambiar también las hechas?", plural(hechas.length, "serie hecha", "series hechas") + " y " + plural(pend.length, "pendiente", "pendientes") + " de «" + nombreEj(actual) + "».", [
+      { texto: "Solo las pendientes (lo hecho sigue como " + nombreEj(actual) + ")", accion: () => hacer(pend) },
+      { texto: "Todas, también las hechas", accion: () => hacer(lista) }
+    ]);
+  });
 }
 function elegir(id) {
   vistaSelector.elegir();
@@ -11595,9 +11714,24 @@ const catalogoElegidoIA = new WeakMap();
 function claveEjercicioIA(nombre) {
   return norm(nombre).replace(/[()]/g, " ").replace(/\s+/g, " ").trim();
 }
+// v424 (MEJ-IMP-004): «el mismo nombre» sin contar mayúsculas, tildes, signos, plurales ni palabras como «de», «con», «la»…
+// («Sentadillas» = «Sentadilla», «Elevaciones de talón» = «Elevación de talones»). Las VARIANTES (otro material, una palabra más) no se unen solas: se proponen.
+const PALABRAS_VACIAS_EJ = new Set(["de", "del", "la", "las", "el", "los", "con", "en", "a", "al", "y", "e", "o", "para", "por", "sobre", "sin"]);
+const MATERIAL_EJ = new Set(["barra", "mancuerna", "kettlebell", "pesa", "polea", "maquina", "banda", "goma", "disco", "smith", "multipower", "landmine", "trx", "cuerda", "lastre", "lastrado", "lastrada", "libre"]);
+function palabrasEj(t) {
+  return norm(t).replace(/[^a-z0-9ñ]+/g, " ").trim().split(" ").filter(p => p && !PALABRAS_VACIAS_EJ.has(p))
+    .map(p => { if (p.length > 3 && p.endsWith("s")) p = p.slice(0, -1); if (p.length > 4 && p.endsWith("e")) p = p.slice(0, -1); return p; });   // puente/puentes y talón/talones quedan iguales
+}
+const canonEj = t => palabrasEj(t).join(" ");
+const mismoNombreEj = (a, b) => { const x = canonEj(a); return !!x && x === canonEj(b); };
 function afinidadEjercicioIA(a, b) {
   const x = claveEjercicioIA(a), y = claveEjercicioIA(b);
-  if (x === y) return 100;
+  if (x === y || mismoNombreEj(a, b)) return 100;
+  // v424: igual salvo el material («Peso muerto rumano con barra» / «Peso muerto rumano»), o un nombre contiene al otro («Sentadilla trasera» / «Sentadilla»): se propone
+  const pa = palabrasEj(a).filter(p => !MATERIAL_EJ.has(p)), pb = palabrasEj(b).filter(p => !MATERIAL_EJ.has(p));
+  if (pa.length && pa.join(" ") === pb.join(" ")) return 95;
+  const [corto, largo] = pa.length <= pb.length ? [pa, pb] : [pb, pa];
+  if (corto.length && corto.every(p => largo.includes(p))) return 90;
   const alias = t => t.replace(/\bhorizontal\b/g, "").replace(/\s+/g," ").trim();
   if (x.includes("press banca") && y.includes("press banca") && alias(x) === alias(y)) return 90;
   const palabras = x.split(" ").filter(p => p.length > 2);
@@ -11614,7 +11748,7 @@ function itemsDesdeImportacion(items) {
       if (!lista.some(x => x.id === id && x.tipo === e.tipo)) throw new Error("El ejercicio elegido ya no está disponible. Vuelve a elegirlo.");
       return id;
     }
-    return lista.find(x => x.tipo === e.tipo && compacto(x.nombre) === compacto(e.ejercicio))?.id || crearEjercicio(e.ejercicio,e.tipo);
+    return (lista.find(x => x.tipo === e.tipo && compacto(x.nombre) === compacto(e.ejercicio)) || lista.find(x => x.tipo === e.tipo && mismoNombreEj(x.nombre, e.ejercicio)))?.id || crearEjercicio(e.ejercicio,e.tipo);   // v424: también plurales y tildes
   };
   const copias = new Map();
   return items.map(it => it.bloque
@@ -11684,7 +11818,7 @@ function vistaRutina(r, cont) {
             const lab = document.createElement("label"); lab.className="campo ia-catalogo";
             lab.appendChild(document.createTextNode("Ejercicio guardado · " + e.ejercicio));
             const sel = document.createElement("select"); sel.setAttribute("aria-label","Vincular " + e.ejercicio);
-            const lista = catalogoImportacionIA(e), exacto = lista.find(x=>compacto(x.nombre)===compacto(e.ejercicio));
+            const lista = catalogoImportacionIA(e), exacto = lista.find(x=>compacto(x.nombre)===compacto(e.ejercicio)||mismoNombreEj(x.nombre,e.ejercicio));
             sel.appendChild(new Option(puedeCrearEjercicios() ? "Crear si no existe: " + e.ejercicio : "Elegir del catálogo (no se crean ejercicios nuevos)…",""));
             lista.forEach(x=>sel.appendChild(new Option(x.nombre+(afinidadEjercicioIA(e.ejercicio,x.nombre)>=90 ? " (posible coincidencia)" : ""),x.id)));
             sel.value=catalogoElegidoIA.get(e)||exacto?.id||"";
@@ -11698,6 +11832,14 @@ function vistaRutina(r, cont) {
               }); repintar();
             });
             lab.appendChild(sel); fila.appendChild(lab);
+            // v424 (MEJ-IMP-004): la propuesta más parecida, con un toque («Sí, es «Sentadilla»»); nunca se une sin que lo confirmes
+            const mejor = !exacto && !catalogoElegidoIA.get(e) && lista.find(x=>afinidadEjercicioIA(e.ejercicio,x.nombre)>=90);
+            if (mejor) {
+              const si = document.createElement("button"); si.type = "button"; si.className = "nav-btn ia-es-este";
+              si.textContent = "Sí, es «" + mejor.nombre + "»"; si.setAttribute("aria-label", "Usar mi ejercicio «" + mejor.nombre + "» para «" + e.ejercicio + "»");
+              si.addEventListener("click", () => { sel.value = mejor.id; sel.dispatchEvent(new Event("change")); });
+              lab.before(si);
+            }
             if(!exacto && lista.some(x=>afinidadEjercicioIA(e.ejercicio,x.nombre)>=90)) {
               const n=document.createElement("p"); n.className="nota"; n.textContent="Hay una posible coincidencia. Elígela arriba si es el mismo ejercicio; las variantes no se unen automáticamente."; fila.appendChild(n);
             }
@@ -11748,7 +11890,7 @@ function vistaRutina(r, cont) {
           const fila = document.createElement("div"); fila.className = "ia-ej-editor";
           // v420: cabecera compacta (nombre y series, etiqueta si no está en el catálogo) y «✎ Editar» que despliega las herramientas
           const tramos = it.bloque ? it.tramos : [it];
-          const sinCatalogo = tramos.filter(e => { const l = catalogoImportacionIA(e); return !catalogoElegidoIA.get(e) && !l.find(x => compacto(x.nombre) === compacto(e.ejercicio)); });
+          const sinCatalogo = tramos.filter(e => { const l = catalogoImportacionIA(e); return !catalogoElegidoIA.get(e) && !l.find(x => compacto(x.nombre) === compacto(e.ejercicio) || mismoNombreEj(x.nombre, e.ejercicio)); });
           const posible = sinCatalogo.some(e => catalogoImportacionIA(e).some(x => afinidadEjercicioIA(e.ejercicio, x.nombre) >= 90));
           const abierto = ejerciciosAbiertosIA.has(it) || ejerciciosEditandoIA.has(it);
           fila.classList.toggle("ia-ej-abierto", abierto);
@@ -12098,7 +12240,17 @@ $("iaRef").addEventListener("change", () => {
 });
 $("iaRefModo").addEventListener("change", pintarCamposIA);
 // v390 (MEJ-001 fase A): reglas del formato de respuesta de la IA, las mismas de antes, compartidas con el asistente guiado «Añadir con IA»
-function formatoIA(sesion, carrera) {
+// v424 (MEJ-IMP-004): la IA recibe los nombres de tus ejercicios (los más usados primero) para que use exactamente esos y la app los reconozca al importar
+function lineaMisEjerciciosIA() {
+  const uso = {};
+  seriesVivas().forEach(s => { uso[s.ejercicio_id] = (uso[s.ejercicio_id] || 0) + 1; });
+  const nombres = vivos("ejercicios").filter(e => e.nombre).sort((a, b) => (uso[b.id] || 0) - (uso[a.id] || 0) || a.nombre.localeCompare(b.nombre)).map(e => e.nombre);
+  const elegidos = []; let largo = 0;
+  for (const n of nombres) { if (elegidos.length >= 150 || largo + n.length > 3000) break; elegidos.push(n); largo += n.length + 2; }
+  return elegidos.length ? "- Ejercicios que ya tengo en la app: si es el mismo ejercicio, usa EXACTAMENTE uno de estos nombres; si no está, usa un nombre común en español: " + elegidos.join("; ") + "." : "";
+}
+function formatoIA(sesion, carrera) { return [...formatoIABase(sesion, carrera), lineaMisEjerciciosIA()]; }
+function formatoIABase(sesion, carrera) {
   if (sesion) return [
     "Responde SOLO con la sesión dentro de un bloque de código, sin texto fuera, en este formato exacto (una app lo lee automáticamente):",
     "```", EJEMPLO_SESION_IA, "```",
@@ -12290,8 +12442,8 @@ function tipoRutinaImportada(r) {
 function ejerciciosNuevosIA(r) {
   const vistos = new Map(), lista = vivos("ejercicios");
   r.bloques.flatMap(b => b.sesiones).flatMap(s => s.items).flatMap(it => it.bloque ? it.tramos : [it]).forEach(e => {
-    if (catalogoElegidoIA.get(e) || lista.some(x => x.tipo === e.tipo && compacto(x.nombre) === compacto(e.ejercicio))) return;
-    const k = e.tipo + "|" + compacto(e.ejercicio);
+    if (catalogoElegidoIA.get(e) || lista.some(x => x.tipo === e.tipo && (compacto(x.nombre) === compacto(e.ejercicio) || mismoNombreEj(x.nombre, e.ejercicio)))) return;
+    const k = e.tipo + "|" + (canonEj(e.ejercicio) || compacto(e.ejercicio));   // v424: «Sentadillas» y «Sentadilla» nuevas cuentan como una
     if (!vistos.has(k)) vistos.set(k, e.ejercicio);
   });
   return [...vistos.values()];
@@ -13759,7 +13911,7 @@ const sinMovimiento = () => matchMedia("(prefers-reduced-motion: reduce)").match
 let animDia = null;   // { anim, saliendo }
 // v350: se mueve TODO lo que hay bajo la tira como un solo bloque: aviso del mesociclo (#mesoBanda, si se ve), resumen de semana (#resumenSem, si se ve), «Molestias y lesiones» (#molestiasSem, abierto o cerrado tal cual) y el día (#semana).
 // La tira y la cabecera de semana se quedan fijas. Mismo transform/opacity y mismas fases en todos.
-const IDS_BLOQUE_DIA = ["mesoBanda", "resumenSem", "molestiasSem", "semana"];
+const IDS_BLOQUE_DIA = ["mesoBanda", "notaSem", "resumenSem", "molestiasSem", "semana"];   // v426: + nota de la semana
 const bloqueDia = () => IDS_BLOQUE_DIA.map($).filter(e => e && !e.hidden);
 function estiloBloque(transform, opacity, willChange, soloVisibles) { IDS_BLOQUE_DIA.forEach(id => { const e = $(id); if (e && !(soloVisibles && e.hidden)) { e.style.transform = transform; e.style.opacity = opacity; e.style.willChange = willChange; } }); }
 function animarBloque(frames, opts) {
@@ -13848,7 +14000,7 @@ const alTerminarGestoDia = e => {
   a.onfinish = () => { if (animDia === mio) abrirDia(destino); };   // abrirDia limpia la salida y lanza la entrada desde el lado contrario
   a.oncancel = () => { if (animDia === mio) animDia = null; };
 };
-["semana", "molestiasSem", "mesoBanda", "resumenSem"].forEach(id => {
+["semana", "molestiasSem", "mesoBanda", "notaSem", "resumenSem"].forEach(id => {
   const el = $(id);
   el.addEventListener("touchstart", alIniciarGestoDia, { passive: true });
   el.addEventListener("touchmove", alMoverGestoDia, { passive: true });
@@ -14206,6 +14358,7 @@ function pintarEntreno() {
   $("enProg").textContent = hechas + " de " + lista.length + " hechas";   // v388 (MEJ-UI-020 L12, F-17): un solo contador «Serie N de M» (el del ejercicio, #enSerie); arriba, solo el progreso del entreno
   $("enBarra").style.width = (hechas / lista.length * 100).toFixed(1) + "%";
   $("enGrupo").textContent = (s.grupo || NOMBRES[ent.dia.i] + " " + fmt(deIso(ent.dia.id))) + (s.seccion ? " · " + s.seccion : "");
+  { const ne = notaEntrenoDia(ent.dia.id, ent.grupo); $("enNotaEnt").hidden = !ne; $("enNotaEnt").textContent = ne ? "📝 " + ne : ""; }   // v426 (MEJ-NOTAS-001): la nota del entreno, a la vista
   nombreConEtiqueta($("enEj"), s, nombreEj(s.ejercicio_id));   // v347: etiqueta de orden como en Semana
   $("enEj").appendChild(etiquetaTipo(tipo));
   const videoEj = ejercicioVivo(s.ejercicio_id);
@@ -14800,6 +14953,19 @@ function ecSincDescanso() {
 }
 new MutationObserver(ecSincDescanso).observe($("enDescanso"), { attributes: true, attributeFilter: ["hidden", "class"], childList: true, characterData: true, subtree: true });
 $("ecSaltarD").addEventListener("click", () => $("enSaltarD").click());
+// v425 (MEJ-ENT-018): «⇄ Cambiar ejercicio» durante el entreno (p. ej. máquina ocupada): solo las series PENDIENTES de este ejercicio; lo hecho se queda como estaba
+$("enCambiar").addEventListener("click", () => {
+  const s = ent && serieEnt(); if (!s) return;
+  const actual = s.ejercicio_id, pend = ocurrenciaNotaEntreno(s).filter(x => !x.borrado && !hecha(x));
+  if (!pend.length) { $("enAviso").textContent = "Todas las series de este ejercicio están hechas."; return; }
+  const contexto = ent;
+  elegirEjercicioCambio(tipoDe(actual), actual, nuevo => {
+    if (ent !== contexto || !$("dlgEntreno").open) return;
+    const d = cambiarEjercicioSeries(pend, nuevo); if (!d) return;
+    pintarEntreno();
+    avisoDeshacer(nombreEj(actual) + " cambiado por " + nombreEj(nuevo) + " (" + plural(pend.length, "serie pendiente", "series pendientes") + ")", d);
+  });
+});
 $("enCompleto").addEventListener("click", () => {
   if (!ent || !serieEnt()) return;
   pintarEntrenoCompleto();
@@ -14829,7 +14995,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v357" + (BETA ? " beta" : "");
+const VERSION_APP = "v358" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

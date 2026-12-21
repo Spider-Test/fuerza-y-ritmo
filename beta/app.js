@@ -4455,8 +4455,9 @@ function pintarDiaSinAncla(dia) {
       if (conAsa) cab.appendChild(asaArrastre(caja, () => [...cont.querySelectorAll(":scope > .grupo")], n => fijarOrden("g", dia.id, n.map(x => x.dataset.grupo || ""), n.map(x => seriesDeGrupo(dia.id, x.dataset.grupo || "")), "Sesión movida"), "el entreno " + (g.nombre || (hayNombrados ? "Ejercicios sueltos" : "Entreno 1"))));
       caja.appendChild(cab);
       // v426 (MEJ-NOTAS-001): nota del entreno bajo su cabecera (se ve siempre si existe; «+ Nota del entreno» solo en modo Editar)
+      // v427: el «+» se crea SIEMPRE y el CSS lo oculta en modo Ver (#vistaSemana.semana-ver): pasar a Editar no repinta el día y antes no aparecía
       const notaG = notaEntrenoDia(dia.id, g.nombre);
-      if (notaG || modoEditar) {
+      {
         const nb = document.createElement("button"); nb.type = "button";
         nb.className = notaG ? "nota-entreno" : "enlace nota-entreno-mas";
         nb.textContent = notaG ? "📝 " + notaG : "+ Nota del entreno";
@@ -15050,7 +15051,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v426" + (BETA ? " beta" : "");
+const VERSION_APP = "v427" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

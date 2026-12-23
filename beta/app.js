@@ -5539,6 +5539,9 @@ function bloque(dia, id, series, grupo, parte, copia) {
   const pendiente = series.find(s => !hecha(s)), ultDelDia = series[series.length - 1];
   const ult = pendiente || ultDelDia || historia[historia.length - 1];
   if (ult) rellenarCon(ult, ult === pendiente || ult === ultDelDia);
+  // v437 (petición del usuario 23/12/2026): al añadir un ejercicio que hoy no tiene series, el PESO no se copia de la última sesión: sale en blanco
+  // (las repeticiones o el tiempo se siguen proponiendo). Dentro del mismo día no cambia: «+ Serie» copia la serie anterior de hoy.
+  if (ult && ult !== pendiente && ult !== ultDelDia && tipo === "fuerza" && !(n0(ult.pct) > 0 && !ult.ciclo_id)) { fa.value = ""; pintarCalc(); }
   else if (dist && distDeNombre(ej.nombre)) { fa.value = distCampo(distDeNombre(ej.nombre)); sincRitmo(); }   // v336: con la distancia por defecto la fila «Ritmo/km» ya se muestra (vacía)
   if (chkBilbo && pendiente && pendiente.ciclo_id) { chkBilbo.checked = true; fb.value = ""; fb.placeholder = "reps máx"; }
   // Borrador: lo escrito sin pulsar OK no se pierde aunque el día se vuelva a pintar (al añadir o mover otro ejercicio)
@@ -13237,7 +13240,12 @@ $("impTextoAbrir").addEventListener("click", () => { abrirIA("pegar"); $("iaResp
 // no se sincroniza ni va en las copias), se borra al cerrar sesión y solo viaja a Google en la cabecera x-goog-api-key (nunca en la URL ni en registros).
 // Lo que devuelve la IA pasa por el mismo lector y la misma vista previa que el copiar/pegar: nada se guarda sin que el usuario elija dónde.
 const IA_K = "ia-gemini-v1", GEMINI_API = "https://generativelanguage.googleapis.com/v1beta";
-const claveIA = () => { const v = leer(IA_K); return v && typeof v.clave === "string" && v.clave.length >= 20 ? v : null; };
+const claveIAGuardada = () => { const v = leer(IA_K); return v && typeof v.clave === "string" && v.clave.length >= 20 ? v : null; };
+// v438 (MEJ-IA-FLOTANTE, decisión del usuario): la IA se puede desactivar en Ajustes (solo en este dispositivo y cuenta); desactivada oculta TODO lo de IA
+// (botón 💬, «✨ Con IA», chat, «Crear con IA», leer documentos con IA) y la app funciona sin IA (importar sigue con su lector propio)
+const iaActiva = () => leer("ia-activa-v1") !== false;
+const claveIA = () => iaActiva() ? claveIAGuardada() : null;
+function aplicarIAActiva() { document.documentElement.classList.toggle("sin-ia", !iaActiva()); if ($("iaActiva")) $("iaActiva").checked = iaActiva(); }
 function borrarClaveIA() { try { if (cuentaLocal) localStorage.removeItem(claveCuenta(IA_K)); } catch { /* sin almacenamiento: no había nada guardado */ } }
 let docArchivo = null, importMeso = false, iaCtrl = null;
 const esImagenDoc = f => /^image\//.test(f.type || "") || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name);
@@ -13487,8 +13495,9 @@ $("mesoImportar").addEventListener("click", () => abrirMenu("Importar un mesocic
 $("mesoDocArchivo").addEventListener("change", ev => { const f = ev.target.files[0]; ev.target.value = ""; if (f) importarDocumento(f, { meso: true }); });
 // Ajustes → IA con tu propia clave
 function pintarClaveIA() {
+  aplicarIAActiva();   // v438
   if ($("iaChatAbrir")) $("iaChatAbrir").hidden = !claveIA();   // v433
-  const ia = claveIA();
+  const ia = claveIAGuardada();   // v438: la guardada, aunque la IA esté desactivada
   $("iaClaveEstado").textContent = ia ? "✓ Clave guardada en este dispositivo (termina en …" + ia.clave.slice(-4) + ")" + (ia.modelo ? " · " + ia.modelo.replace(/^models\//, "") : "")
     : "Sin clave: importar y «Crear con IA» funcionan copiando y pegando, o con «Enviar a mi IA».";
   $("iaClaveEstado").classList.toggle("ok", !!ia);
@@ -13575,7 +13584,28 @@ function pintarRefAsistente() {
   sel.value = [...sel.options].some(o => o.value === antes) ? antes : "u4";
   sel.dataset.listo = "1";
 }
+function pantallaActualIA() {   // v438: dónde está el usuario, para que la IA conteste en contexto
+  const n = { semana: "Semana", ejercicios: "Ejercicios", listas: "Entrenos", plan: "Ajustes", marcas: "Marcas" }[pestanaActiva] || "Semana";
+  const sub = pestanaActiva === "listas" ? { listas: "Listas", crear: "Crear o importar", entrenos: "Plantillas y mesociclos", metodos: "Métodos" }[subVistaOrganizar] : "";
+  return "la pestaña «" + n + "»" + (sub ? " › «" + sub + "»" : "");
+}
+function promptIALibre() {
+  const propios = datosPropiosIA(), catalogo = catalogoParaIA();
+  return ["Eres el asistente de la app de entrenamiento «Fuerza y Ritmo» y hablas conmigo DENTRO de la app. Contesta corto, claro y en español. Puedes hacer tres cosas:",
+    "1) Resolver dudas sobre cómo usar la app basándote SOLO en sus instrucciones (las tienes al final): di la pestaña, el botón o el menú exactos. Si no lo explican, dilo y no te lo inventes.",
+    "2) Preparar un entrenamiento o un mesociclo: hazme antes las preguntas que necesites UNA A UNA (como mucho unas 6), resume y, cuando lo confirme, dame el bloque completo en el formato de la app (instrucciones abajo). La app lo enseñará en una vista previa para revisarlo y guardarlo.",
+    "3) Si quiero contar una sugerencia o un fallo a quien hace la app, ayúdame a escribirlo en un párrafo corto y dime que pulse «📨 Mandar como sugerencia».",
+    "Ahora estoy en " + pantallaActualIA() + ". Empieza con una frase corta preguntándome qué necesito.",
+    "",
+    propios.length && "Datos que ya tengo en la app (no me los preguntes):", ...propios.map(d => "- " + d),
+    catalogo.length && "Ejercicios que ya tengo en la app. Cuando el ejercicio exista, usa EXACTAMENTE ese nombre y su tipo:", ...catalogo,
+    "",
+    "Formato de la app para entrenos y planes:", ...formatoIA(false, 0),
+    "Si después te pido cambios, vuelve a darme el bloque completo en el mismo formato.",
+    "", "INSTRUCCIONES DE LA APP:", "<<<", guiaAyudaIA(), ">>>"].filter(x => typeof x === "string").join("\n");
+}
 function promptAsistente(modo) {
+  if (modo === "libre") return promptIALibre();   // v438
   if (modo === "duda") {
     const videos = [...$("dlgAyuda").querySelectorAll(".ayuda-videos .ayuda-video")].map(b => b.firstChild.textContent.replace("▶", "").trim());
     return ["Eres el asistente de ayuda de la app de entrenamiento «Fuerza y Ritmo». Respóndeme dudas sobre cómo usar la app basándote SOLO en sus instrucciones, que te pego debajo.",
@@ -13610,8 +13640,9 @@ function promptAsistente(modo) {
     "Empieza ya con tu primera pregunta."
   ].filter(x => typeof x === "string").join("\n");
 }
-const TIT_ASISTENTE = { entreno: "Un entrenamiento con IA", meso: "Un mesociclo con IA", duda: "Una duda sobre la app" };
+const TIT_ASISTENTE = { entreno: "Un entrenamiento con IA", meso: "Un mesociclo con IA", duda: "Una duda sobre la app", libre: "💬 Hablar con la IA" };   // v438: «libre» (botón 💬)
 const PASOS_ASISTENTE = {
+  libre: ["Con tu clave de Gemini (Ajustes → IA con tu propia clave) hablas aquí mismo, sin copiar ni pegar.", "Sin clave: copia el prompt y pégalo en ChatGPT, Claude u otra IA.", "Pregúntale dudas de la app, pídele un entreno o un mesociclo (pega aquí su respuesta) o pídele ayuda para escribir una sugerencia."],
   entreno: ["Copia el prompt.", "Pégalo en ChatGPT, Claude u otra IA y contesta a sus preguntas.", "Cuando te dé el entrenamiento, copia su respuesta y pulsa «Pegar la respuesta»: lo revisas y eliges si va a un día, a una plantilla o a una lista."],
   meso: ["Copia el prompt.", "Pégalo en ChatGPT, Claude u otra IA y contesta a sus preguntas.", "Cuando te dé el plan, copia su respuesta y pulsa «Pegar la respuesta»: lo revisas y la app crea el mesociclo (o lo guarda en una lista)."],
   duda: ["Copia el prompt.", "Pégalo en ChatGPT, Claude u otra IA.", "Escríbele tu duda: te contestará con lo que explican las instrucciones de la app."]
@@ -13626,8 +13657,8 @@ function verAsistente(m) {
   $("asiAviso").textContent = "";
   if (!modo) return;
   $("asiPasos").replaceChildren(...PASOS_ASISTENTE[modo].map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
-  $("asiRefL").hidden = modo === "duda";
-  if (modo !== "duda") pintarRefAsistente();
+  $("asiRefL").hidden = modo === "duda" || modo === "libre";   // v438
+  if (modo !== "duda" && modo !== "libre") pintarRefAsistente();
   $("asiTexto").value = promptAsistente(modo);
   $("asiPegar").hidden = modo === "duda";
   $("asiChat").hidden = !claveIA(); $("asiChatNota").hidden = !!claveIA();   // v431: chat dentro solo con clave de Gemini
@@ -13729,7 +13760,7 @@ function empezarChatIA() {
   const modo = $("dlgAsistente").dataset.modo, prompt = $("asiTexto").value.trim();
   if (!modo || !prompt || !claveIA()) return;
   chatIA = { modo, contents: [{ role: "user", parts: [{ text: prompt }] }], vista: false };
-  $("asiEntrada").placeholder = modo === "duda" ? "Escribe tu duda…" : "Contesta a la IA o escribe lo que quieras…";
+  $("asiEntrada").placeholder = modo === "duda" ? "Escribe tu duda…" : modo === "libre" ? "Pregunta lo que quieras, pide un entreno o cuenta una sugerencia…" : "Contesta a la IA o escribe lo que quieras…";
   verChatIA(true);
   responderChatIA();
 }
@@ -15790,7 +15821,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v436" + (BETA ? " beta" : "");
+const VERSION_APP = "v438" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";
@@ -17183,6 +17214,22 @@ pintarAvisoNovedades();
 $("ayudaBtn").addEventListener("click", abrirAyuda);
 // v372 (MEJ-UI-020 L7): acceso «?» a la misma Ayuda desde cualquier pestaña (en PC, en la cabecera; en móvil, flotando sobre la barra inferior).
 ["ayudaCab", "ayudaFlota"].forEach(id => $(id).addEventListener("click", abrirAyuda));
+// v438 (MEJ-IA-FLOTANTE): 💬 en cualquier pantalla. Con clave empieza el chat solo; sin clave enseña el asistente con el prompt para copiar y cómo poner la clave
+function abrirIAFlotante() { chatDirectoIA = !!claveIA(); abrirAsistenteIA("libre"); }
+["iaCab", "iaFlota"].forEach(id => $(id).addEventListener("click", abrirIAFlotante));
+$("asiSugerencia").addEventListener("click", () => {   // lo escrito o, si no hay, la última respuesta de la IA (sin un plan), como sugerencia
+  let t = $("asiEntrada").value.trim();
+  if (!t && chatIA) { const ult = chatIA.contents.slice(1).reverse().find(c => c.role === "model"); if (ult) { const x = ult.parts.map(p => p.text || "").join(""); t = (planEnTexto(x) ? x.slice(0, x.search(/^\s*RUTINA\s*:/m)) : x).trim(); } }
+  abrirSug();
+  $("sugTexto").value = t.slice(0, 2000);
+});
+$("iaActiva").addEventListener("change", () => {
+  escribir("ia-activa-v1", $("iaActiva").checked);
+  aplicarIAActiva(); pintarClaveIA(); pintarPlan();
+  if (!iaActiva() && $("dlgAsistente").open) $("dlgAsistente").close();
+  avisoDeshacer($("iaActiva").checked ? "IA activada en este dispositivo" : "IA desactivada: se ocultan sus botones (puedes volver a activarla aquí)", null);
+});
+aplicarIAActiva();
 // v389 (MEJ-VIDEO-001): vídeos cortos de la Ayuda. Están en tutorial/, fuera de la caché del service worker (sw.js no los intercepta),
 // y solo se descargan al pulsar uno. Al cerrar la ventana se para el vídeo y se suelta la descarga.
 (() => {

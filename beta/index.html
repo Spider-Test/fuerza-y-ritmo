@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v436">
+<link rel="stylesheet" href="estilos.css?v=v438">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -67,6 +67,7 @@
 <section id="app" hidden>
   <header class="cabecera">
     <h1>Fuerza y Ritmo</h1>
+    <button type="button" class="ia-global ia-cab" id="iaCab" aria-label="Hablar con la IA" title="Hablar con la IA">💬</button>
     <button type="button" class="ayuda-global ayuda-cab" id="ayudaCab" aria-label="Ayuda" title="Ayuda">?</button>
   </header>
   <nav class="tabbar" role="tablist" aria-label="Secciones">
@@ -77,6 +78,7 @@
     <button type="button" role="tab" id="tabPlan" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3h6v1.5M8.5 10h7M8.5 14h7M8.5 18h4"/></svg><span>Ajustes</span></button>
   </nav>
   <button type="button" class="ayuda-global ayuda-flota" id="ayudaFlota" aria-label="Ayuda" title="Ayuda">?</button>
+  <button type="button" class="ia-global ia-flota" id="iaFlota" aria-label="Hablar con la IA" title="Hablar con la IA">💬</button>
 
   <div id="vistaSemana">
     <nav class="nav" id="navSemana" aria-label="Cambiar de semana">
@@ -240,6 +242,7 @@
     <section class="plan-sec" data-sec="iaclave">
       <h3>IA con tu propia clave</h3>
       <p class="vacio-lista">Con tu clave de Gemini (Google), la IA lee e interpreta los documentos y las fotos que importas y crea planes desde «Crear con IA», sin copiar ni pegar. Siempre ves el resultado antes de guardarlo.</p>
+      <label class="permiso ia-activa"><input type="checkbox" id="iaActiva" checked> Usar la IA en la app (si lo quitas, se ocultan todos sus botones en este dispositivo)</label>
       <p class="ia-clave-estado" id="iaClaveEstado" role="status"></p>
       <label class="campo">Clave de Gemini <input id="iaClaveInput" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Pega aquí tu clave"></label>
       <div class="botonera"><button type="button" class="anadir" id="iaClaveGuardar">Guardar y comprobar</button><button type="button" class="nav-btn" id="iaClaveBorrar" hidden>Borrar clave</button></div>
@@ -847,6 +850,7 @@
       <p class="menu-det nota" id="asiChatEstado" role="status"></p>
       <button type="button" class="nav-btn" id="asiReintentar" hidden>Reintentar</button>
       <label class="campo">Tu mensaje <textarea id="asiEntrada" rows="2"></textarea></label>
+      <button type="button" class="enlace" id="asiSugerencia">📨 Mandar como sugerencia o fallo…</button>
       <p class="menu-det nota">La conversación va a Google con tu clave de Gemini y se borra al cerrar esta ventana.</p>
       <div class="d-botones"><button type="button" class="nav-btn" id="asiChatVolver">‹ Volver al prompt</button><button type="button" class="nav-btn" id="asiReiniciar">Empezar de nuevo</button><button type="button" class="anadir" id="asiEnviar">Enviar</button></div>
     </div>
@@ -1331,6 +1335,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v436"></script>
+<script src="app.js?v=v438"></script>
 </body>
 </html>

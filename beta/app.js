@@ -12692,6 +12692,14 @@ NOTA: Para nivel intermedio. Sube 2,5 kg cuando completes todas las series.
 - Rodaje [carrera]: 1x45min`;
 // ---------- Prompt basado en un mesociclo, una lista o tus últimas semanas ----------
 // Resume lo anterior como texto corto para la otra IA: estructura (días, partes, ejercicios y series) y cómo progresaste
+function lineasPlanIA(P) {   // v431: el plan de un mesociclo (entrenos propios) para la IA
+  const out = [];
+  P.sem.forEach((S, w) => {
+    if (P.sem.length > 1) out.push("SEMANA " + (w + 1) + (S.t ? " (" + S.t + ")" : ""));
+    S.en.filter(x => !x.imp).forEach(x => out.push("## " + x.nombre + (diaPlan(x) !== null ? " @ " + NOMBRES[diaPlan(x)] : ""), ...lineasItemsIA(x.items || [])));
+  });
+  return out.slice(0, 140);
+}
 function lineasItemsIA(items) {
   const out = []; let parte = null;
   items.forEach(it => {
@@ -12726,13 +12734,19 @@ function progresionDeSeries(series) {
 }
 function referenciaIA(val) {
   if (!val) return null;
+  if (val.startsWith("p:")) {   // v431 (MEJ-IA-CHAT): partir de una plantilla
+    const p = db.plantillas[val.slice(2)];
+    if (!p || p.borrado) return null;
+    const ids = new Set((p.items || []).flatMap(it => it.bloque ? (it.tramos || []).map(t => t.ejercicio_id) : [it.ejercicio_id])), hace = iso(sumarDias(new Date(), -84));
+    return { titulo: "Mi plantilla «" + p.nombre + "»", estructura: ["## " + p.nombre, ...lineasItemsIA(p.items || [])], progreso: progresionDeSeries(seriesVivas().filter(s => ids.has(s.ejercicio_id) && s.fecha >= hace)), notas: "" };
+  }
   if (val.startsWith("m:")) {
     const m = db.mesociclos[val.slice(2)];
     if (!m || m.borrado) return null;
     const ss = seriesVivas().filter(s => s.meso_id === m.id);
     const sem1 = m.inicio ? ss.filter(s => s.fecha < iso(sumarDias(lunesDe(deIso(m.inicio)), 7))) : [];
     return { titulo: "Mi mesociclo anterior «" + m.nombre + "» (" + n0(m.semanas) + " semanas" + (m.inicio ? " desde el " + fechaCorta(m.inicio) : "") + (n0(m.progresion) ? ", +" + num(m.progresion) + " kg por semana" : "") + ")",
-      estructura: sesionesDeSeries(sem1.length ? sem1 : ss.slice(0, 60)), progreso: progresionDeSeries(ss), notas: m.notas || "" };
+      estructura: ss.length || !planMeso(m) ? sesionesDeSeries(sem1.length ? sem1 : ss.slice(0, 60)) : lineasPlanIA(planMeso(m)), progreso: progresionDeSeries(ss), notas: m.notas || "" };   // v431: un mesociclo aún sin aplicar, por su plan
   }
   if (val.startsWith("l:")) {
     const l = db.listas[val.slice(2)];
@@ -12775,6 +12789,7 @@ function pintarRefIA() {
   const op = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); };
   op("", "Nada: desde cero");
   mesosNormales().sort((a, b) => (b.inicio || "").localeCompare(a.inicio || "")).forEach(m => op("m:" + m.id, "Mesociclo · " + m.nombre + (m.inicio ? " (" + fechaCorta(m.inicio) + ")" : "")));
+  usoDePlantillas().ordenar(vivos("plantillas").filter(p => !esPlantillaCalentamiento(p))).forEach(p => op("p:" + p.id, "Plantilla · " + p.nombre));   // v431
   listasOrdenadas().forEach(l => op("l:" + l.id, "Lista · " + l.nombre));
   op("u4", "Mis últimas 4 semanas");
   op("u8", "Mis últimas 8 semanas");
@@ -13095,6 +13110,7 @@ function abrirIA(paso) {
   if (!$("dlgIA").open) $("dlgIA").showModal();
 }
 function pintarVistaIA() {
+  $("iaPedirCambios").hidden = !(chatIA && chatIA.vista);   // v431: viene del chat
   $("iaLista").hidden = !listasOrdenadas().length;   // v429: las listas ya son mesociclos
   const r = rutinaIA;
   $("iaVistaCaja").hidden = !r;
@@ -13480,6 +13496,7 @@ function pintarRefAsistente() {
   op("u4", "Mis últimas 4 semanas");
   op("u8", "Mis últimas 8 semanas");
   mesosNormales().sort((a, b) => (b.inicio || "").localeCompare(a.inicio || "")).forEach(m => op("m:" + m.id, "Mesociclo · " + m.nombre + (m.inicio ? " (" + fechaCorta(m.inicio) + ")" : "")));
+  usoDePlantillas().ordenar(vivos("plantillas").filter(p => !esPlantillaCalentamiento(p))).forEach(p => op("p:" + p.id, "Plantilla · " + p.nombre));   // v431
   listasOrdenadas().forEach(l => op("l:" + l.id, "Lista · " + l.nombre));
   sel.value = [...sel.options].some(o => o.value === antes) ? antes : "u4";
   sel.dataset.listo = "1";
@@ -13538,8 +13555,128 @@ function verAsistente(m) {
   if (modo !== "duda") pintarRefAsistente();
   $("asiTexto").value = promptAsistente(modo);
   $("asiPegar").hidden = modo === "duda";
+  $("asiChat").hidden = !claveIA(); $("asiChatNota").hidden = !!claveIA();   // v431: chat dentro solo con clave de Gemini
+  verChatIA(false);
 }
+// ---------- v431 (MEJ-IA-CHAT): chat de IA dentro de «✨ Añadir con IA» con la clave propia de Gemini ----------
+// Decisiones del usuario (23/12/2026): el chat va en «✨ Añadir con IA» (entreno, mesociclo y duda); la conversación se borra al cerrar (solo en memoria,
+// nunca en localStorage ni en el servidor); «Tener en cuenta» añade plantillas. El chat empieza con el prompt del asistente (editable = «mi propio
+// prompt»), que se manda oculto como primer mensaje; la IA pregunta lo que le falte. Cuando una respuesta trae el plan («RUTINA:…») se muestra plegado
+// con «Revisar y guardar» → la vista previa de siempre; desde ella «Pedir cambios a la IA» vuelve al chat con la conversación intacta. La clave solo
+// viaja en la cabecera x-goog-api-key (geminiPedir). Sin clave, sigue el copiar y pegar. Sin Supabase.
+let chatIA = null;   // { modo, contents: [{ role, parts }], vista: bool }
+async function geminiConversar(contents) {   // como geminiGenerar, con varios turnos (user/model)
+  const ia = claveIA();
+  if (!ia) throw new Error("Pon tu clave de Gemini en Ajustes → IA con tu propia clave.");
+  let modelo = ia.modelo;
+  if (!modelo) { modelo = await comprobarClaveIA(ia.clave); escribir(IA_K, { ...ia, modelo }); }
+  const pedir = m => geminiPedir(GEMINI_API + "/" + m + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ contents, generationConfig: { temperature: 0.4 } }) }, ia.clave);
+  let c;
+  try { c = await pedir(modelo); }
+  catch (e) {
+    if (e.status !== 404) throw e;
+    modelo = await comprobarClaveIA(ia.clave); escribir(IA_K, { ...ia, modelo }); c = await pedir(modelo);
+  }
+  const cand = c && c.candidates && c.candidates[0];
+  const texto = ((cand && cand.content && cand.content.parts) || []).map(p => p.text || "").join("").trim();
+  if (!texto) throw new Error((c && c.promptFeedback && c.promptFeedback.blockReason) || (cand && cand.finishReason === "SAFETY") ? "Gemini no ha querido responder a esto." : "Gemini no ha devuelto texto. Prueba de nuevo.");
+  return texto;
+}
+function planEnTexto(t) {   // el bloque «RUTINA:…» de una respuesta (sin el texto de antes ni las marcas ```)
+  const s = String(t || "").replace(/```[a-zA-Z]*\n?/g, ""), i = s.search(/^\s*RUTINA\s*:/m);
+  return i < 0 ? "" : s.slice(i).trim();
+}
+function resumenPlanChat(plan) {
+  const r = leerRutina(prepararTextoImportado(plan, "Plan"));
+  if (r.error) return null;
+  const ses = r.bloques.reduce((a, b) => a + b.sesiones.length, 0);
+  return "«" + r.nombre.replace(/_/g, " ") + "»" + (r.multi ? " · " + r.bloques.length + " semanas" : "") + " · " + plural(ses, "sesión", "sesiones");
+}
+function pintarChatIA() {
+  const caja = $("asiMsgs"); caja.textContent = "";
+  if (!chatIA) return;
+  chatIA.contents.forEach((c, i) => {
+    const texto = c.parts.map(p => p.text || "").join("");
+    if (i === 0) {   // el prompt de partida va plegado
+      const d = document.createElement("details"); d.className = "chat-prompt";
+      const s = document.createElement("summary"); s.textContent = "Prompt enviado a la IA (ver)";
+      const pre = document.createElement("pre"); pre.textContent = texto; d.append(s, pre); caja.appendChild(d); return;
+    }
+    const b = document.createElement("div"); b.className = "chat-msg " + (c.role === "user" ? "chat-yo" : "chat-ia");
+    const plan = c.role === "model" ? planEnTexto(texto) : "";
+    const antes = plan ? texto.slice(0, texto.search(/^\s*RUTINA\s*:/m)).replace(/```[a-zA-Z]*\s*$/, "").trim() : texto;
+    if (antes) { const p = document.createElement("p"); p.className = "chat-txt"; p.textContent = antes; b.appendChild(p); }
+    if (plan) {
+      const res = resumenPlanChat(plan);
+      const box = document.createElement("div"); box.className = "chat-plan";
+      const t = document.createElement("b"); t.textContent = res ? "📋 Plan listo: " + res : "📋 Plan (la app no lo puede leer entero; revísalo o pide que lo corrija)";
+      const d = document.createElement("details"); const s = document.createElement("summary"); s.textContent = "Ver texto"; const pre = document.createElement("pre"); pre.textContent = plan; d.append(s, pre);
+      const ir = document.createElement("button"); ir.type = "button"; ir.className = "anadir chat-revisar"; ir.textContent = "Revisar y guardar";
+      ir.addEventListener("click", () => revisarPlanChat(plan));
+      box.append(t, d, ir); b.appendChild(box);
+    }
+    caja.appendChild(b);
+  });
+  caja.scrollTop = caja.scrollHeight;
+  const ult = caja.lastElementChild; if (ult && ult.scrollIntoView) ult.scrollIntoView({ block: "nearest" });
+}
+function verChatIA(si) {
+  $("asiPaso").hidden = si; $("asiChatCaja").hidden = !si;
+  if (si) { pintarChatIA(); $("asiEntrada").focus({ preventScroll: true }); }
+}
+async function enviarChatIA(texto) {
+  if (!chatIA || iaCtrl) return;
+  const t = String(texto || "").trim(); if (!t) return;
+  chatIA.contents.push({ role: "user", parts: [{ text: t }] });
+  $("asiEntrada").value = ""; pintarChatIA();
+  await responderChatIA();
+}
+async function responderChatIA() {
+  const yo = chatIA;
+  $("asiChatEstado").textContent = "La IA está escribiendo…"; $("asiEnviar").disabled = true; $("asiReintentar").hidden = true;
+  try {
+    const r = await geminiConversar(yo.contents.map(c => ({ role: c.role, parts: c.parts.map(p => ({ text: p.text })) })));
+    if (chatIA !== yo) return;   // se cerró o se empezó otra mientras tanto
+    yo.contents.push({ role: "model", parts: [{ text: r }] });
+    $("asiChatEstado").textContent = "";
+  } catch (e) {
+    if (chatIA !== yo) return;
+    $("asiChatEstado").textContent = (e && e.message) || "No se ha podido hablar con Gemini.";
+    $("asiReintentar").hidden = false;
+  } finally {
+    if (chatIA === yo) { $("asiEnviar").disabled = false; pintarChatIA(); }
+  }
+}
+function empezarChatIA() {
+  const modo = $("dlgAsistente").dataset.modo, prompt = $("asiTexto").value.trim();
+  if (!modo || !prompt || !claveIA()) return;
+  chatIA = { modo, contents: [{ role: "user", parts: [{ text: prompt }] }], vista: false };
+  $("asiEntrada").placeholder = modo === "duda" ? "Escribe tu duda…" : "Contesta a la IA o escribe lo que quieras…";
+  verChatIA(true);
+  responderChatIA();
+}
+function revisarPlanChat(plan) {
+  if (!chatIA) return;
+  chatIA.vista = true;
+  $("dlgAsistente").close();
+  abrirIA("pegar");
+  $("iaRespuesta").value = plan;
+  $("iaRevisar").click();
+  if ($("dlgIA").open) $("iaRespuesta").blur();
+}
+function pedirCambiosChat() {
+  if (!chatIA) return;
+  chatIA.vista = false;
+  $("dlgIA").close();
+  $("asiTit").textContent = TIT_ASISTENTE[chatIA.modo] || "✨ Añadir con IA";
+  if (!$("dlgAsistente").open) $("dlgAsistente").showModal();
+  verChatIA(true);
+  $("asiEntrada").placeholder = "¿Qué quieres cambiar? Por ejemplo «quita las zancadas» o «hazlo de 3 días»";
+}
+function olvidarChatIA() { chatIA = null; $("asiMsgs").textContent = ""; $("asiChatEstado").textContent = ""; $("asiReintentar").hidden = true; $("asiEntrada").value = ""; }
 function abrirAsistenteIA(m) {
+  olvidarChatIA();   // v431: cada vez que se abre, conversación nueva
   verAsistente(m);
   if (!$("dlgAsistente").open) $("dlgAsistente").showModal();
 }
@@ -13556,6 +13693,21 @@ $("asiCopiar").addEventListener("click", () => {
   });
 });
 $("asiPegar").addEventListener("click", () => { $("dlgAsistente").close(); abrirIA("pegar"); $("iaRespuesta").focus(); });
+// v431 (MEJ-IA-CHAT)
+$("asiChat").addEventListener("click", empezarChatIA);
+$("asiEnviar").addEventListener("click", () => enviarChatIA($("asiEntrada").value));
+$("asiEntrada").addEventListener("keydown", ev => { if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); enviarChatIA($("asiEntrada").value); } });
+$("asiReintentar").addEventListener("click", () => { if (chatIA && !iaCtrl && chatIA.contents[chatIA.contents.length - 1].role === "user") responderChatIA(); });
+$("asiChatVolver").addEventListener("click", () => verChatIA(false));
+$("asiReiniciar").addEventListener("click", () => { if (iaCtrl) { iaCtrl.porUsuario = true; iaCtrl.abort(); } empezarChatIA(); });
+$("dlgAsistente").addEventListener("close", () => {   // se borra al cerrar (decisión del usuario), salvo si se fue a revisar el plan
+  if (chatIA && chatIA.vista) return;
+  if (iaCtrl) { iaCtrl.porUsuario = true; iaCtrl.abort(); }
+  olvidarChatIA();
+});
+$("dlgIA").addEventListener("close", () => { if (chatIA && chatIA.vista && !mesoImportacion) olvidarChatIA(); });
+$("dlgMeso").addEventListener("close", () => setTimeout(() => { if (chatIA && chatIA.vista && !$("dlgIA").open && !$("dlgAsistente").open) olvidarChatIA(); }, 0));
+$("iaPedirCambios").addEventListener("click", pedirCambiosChat);
 pintarRutinas();
 
 // ---------- Ajustes de este dispositivo: barra y salto de los botones − y + ----------
@@ -15559,7 +15711,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v430" + (BETA ? " beta" : "");
+const VERSION_APP = "v431" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

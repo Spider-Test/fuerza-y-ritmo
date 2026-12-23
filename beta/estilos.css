@@ -3705,3 +3705,15 @@ summary:focus-visible, .ms-tit:focus-visible { outline: 2px solid var(--accent);
 .opcion-ver > summary::-webkit-details-marker { display: none; }
 .opcion-ver > summary::before { content: "▸"; margin-right: 8px; }
 .opcion-ver[open] > summary::before { content: "▾"; }
+/* v431 (MEJ-IA-CHAT): chat de IA dentro de «✨ Añadir con IA» */
+.asi-chat .chat-msgs { display: flex; flex-direction: column; gap: 8px; max-height: 52vh; overflow-y: auto; padding: 4px 0 8px; }
+.chat-msg { max-width: 88%; padding: 10px 12px; border-radius: 14px; line-height: 1.45; font-size: 15px; word-wrap: break-word; }
+.chat-msg .chat-txt { margin: 0; white-space: pre-wrap; }
+.chat-yo { align-self: flex-end; background: var(--accent-btn); color: var(--card); border-bottom-right-radius: 4px; }
+.chat-ia { align-self: flex-start; background: var(--bg); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.chat-plan { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.chat-plan pre, .chat-prompt pre { white-space: pre-wrap; font-size: 13px; max-height: 40vh; overflow: auto; margin: 6px 0 0; }
+.chat-plan summary, .chat-prompt summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--muted-txt); font-size: 14px; }
+.chat-plan .chat-revisar { min-height: 44px; }
+.chat-prompt { font-size: 14px; color: var(--muted-txt); }
+#asiReintentar { min-height: 44px; }

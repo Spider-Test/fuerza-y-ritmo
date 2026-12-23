@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v430">
+<link rel="stylesheet" href="estilos.css?v=v431">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -806,6 +806,7 @@
   </div>
   <div id="iaGuardarBarra" hidden>
     <p id="iaMensaje" class="aviso" role="alert"></p>
+    <button type="button" class="nav-btn" id="iaPedirCambios" hidden>💬 Pedir cambios a la IA</button>
     <button type="button" class="anadir" id="iaContinuar">Elegir destino y guardar…</button>
   </div>
 </dialog>
@@ -835,9 +836,19 @@
     <div id="asiPaso" hidden>
       <ol class="asi-pasos" id="asiPasos"></ol>
       <label class="campo" id="asiRefL">Tener en cuenta <select id="asiRef"></select></label>
-      <label class="campo">Prompt para la IA <textarea id="asiTexto" readonly rows="7"></textarea></label>
+      <label class="campo">Prompt para la IA (puedes cambiarlo) <textarea id="asiTexto" rows="7"></textarea></label>
+      <p class="menu-det nota" id="asiChatNota" hidden>Con tu clave de Gemini (Ajustes → IA con tu propia clave) puedes chatear aquí mismo, sin copiar y pegar.</p>
       <p class="menu-det nota" id="asiAviso" role="status"></p>
       <div class="d-botones"><button type="button" class="nav-btn" id="asiVolver">‹ Otra opción</button><button type="button" class="nav-btn" id="asiPegar">Pegar la respuesta</button><button type="button" class="anadir" id="asiCopiar">Copiar prompt</button></div>
+      <div class="d-botones"><button type="button" class="anadir" id="asiChat" hidden>💬 Chatear aquí con mi IA</button></div>
+    </div>
+    <div id="asiChatCaja" class="asi-chat" hidden>
+      <div class="chat-msgs" id="asiMsgs" aria-live="polite"></div>
+      <p class="menu-det nota" id="asiChatEstado" role="status"></p>
+      <button type="button" class="nav-btn" id="asiReintentar" hidden>Reintentar</button>
+      <label class="campo">Tu mensaje <textarea id="asiEntrada" rows="2"></textarea></label>
+      <p class="menu-det nota">La conversación va a Google con tu clave de Gemini y se borra al cerrar esta ventana.</p>
+      <div class="d-botones"><button type="button" class="nav-btn" id="asiChatVolver">‹ Volver al prompt</button><button type="button" class="nav-btn" id="asiReiniciar">Empezar de nuevo</button><button type="button" class="anadir" id="asiEnviar">Enviar</button></div>
     </div>
   </div>
 </dialog>
@@ -1320,6 +1331,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v430"></script>
+<script src="app.js?v=v431"></script>
 </body>
 </html>

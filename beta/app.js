@@ -13246,6 +13246,7 @@ function errorGemini(status, cuerpo) {
   if (/API_KEY_INVALID|API key not valid|API key expired/i.test(m + det)) return "Google no acepta la clave. Revísala en Ajustes → IA con tu propia clave.";
   if (/location|region|country/i.test(m) || st === "FAILED_PRECONDITION") return "Google no permite usar el nivel gratuito de esta clave desde aquí: activa la facturación en tu cuenta de Google o usa «Enviar a mi IA».";
   if (status === 429 || st === "RESOURCE_EXHAUSTED") return "Tu clave ha llegado a su límite por ahora (nivel gratuito). Prueba más tarde o usa «Enviar a mi IA».";
+  if (/ACCESS_TOKEN_TYPE_UNSUPPORTED/i.test(m + det)) return "Google no acepta este tipo de clave para Gemini desde la app. Crea otra clave en Google AI Studio o usa «Enviar a mi IA».";   // v432 (claves «AQ.»)
   if (status === 401 || status === 403) return "La clave no tiene permiso para usar Gemini. Revísala en Google AI Studio.";
   if (status >= 500) return "Gemini no responde ahora mismo (error " + status + "). Prueba en unos minutos.";
   return "Gemini ha devuelto un error (" + status + ")" + (m ? ": " + m.slice(0, 160) : "") + ".";
@@ -13427,7 +13428,9 @@ $("iaClaveGuardar").addEventListener("click", async () => {
   const b = $("iaClaveGuardar"), clave = $("iaClaveInput").value.replace(/\s+/g, ""), av = $("iaClaveAviso");
   av.classList.remove("bien");
   if (!clave) { av.textContent = "Pega primero tu clave."; return; }
-  if (!/^[A-Za-z0-9_-]{20,200}$/.test(clave)) { av.textContent = "Eso no parece una clave de Gemini: cópiala entera desde Google AI Studio."; return; }
+  // v432: Google da ahora claves nuevas «AQ.…» (con punto) además de las «AIza…»; se aceptan las dos y la comprobación real la hace Google
+  if (/…|\.\.\./.test(clave)) { av.textContent = "Parece la clave abreviada (con «…»): en Google AI Studio pulsa el botón de copiar de la clave para copiarla entera."; return; }
+  if (!/^[A-Za-z0-9._-]{20,300}$/.test(clave)) { av.textContent = "Eso no parece una clave de Gemini (empiezan por «AIza» o «AQ.»): cópiala entera desde Google AI Studio."; return; }
   const ctx = contextoSesion();
   b.disabled = true; av.textContent = "Comprobando la clave con Google…";
   try {
@@ -15711,7 +15714,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v431" + (BETA ? " beta" : "");
+const VERSION_APP = "v432" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

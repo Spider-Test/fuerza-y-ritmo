@@ -2,7 +2,7 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://qqyedigitphvitejquxo.supabase.co https://generativelanguage.googleapis.com blob: data:">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://qtdvehlewuuljolistlw.supabase.co https://generativelanguage.googleapis.com blob: data:">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Fuerza y Ritmo</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v434">
+<link rel="stylesheet" href="estilos.css?v=v359">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -196,7 +196,7 @@
     <section class="plan-sec" data-sec="ia">
       <h3>Crear con IA</h3>
       <p class="vacio-lista">«✨ Asistente IA»: la IA te hace las preguntas una a una y te da el entreno o el mesociclo. «Crear con IA»: eliges tú el objetivo en un formulario. En los dos, copias el prompt, lo pegas en ChatGPT, Claude u otra IA y pegas aquí su respuesta: la app crea las plantillas (o el mesociclo) y los ejercicios que falten.</p>
-      <div class="botonera"><button type="button" class="anadir" id="iaChatAbrir" hidden>💬 Chatear con mi IA</button><button type="button" class="anadir" data-asistente="">✨ Asistente IA</button><button type="button" class="nav-btn" id="iaAbrir">Crear con IA</button><button type="button" class="nav-btn" id="iaPegarAbrir">Pegar entreno de IA</button></div>
+      <div class="botonera"><button type="button" class="anadir" data-asistente="">✨ Asistente IA</button><button type="button" class="nav-btn" id="iaAbrir">Crear con IA</button><button type="button" class="nav-btn" id="iaPegarAbrir">Pegar entreno de IA</button></div>
     </section>
     <section class="plan-sec" data-sec="rutinas">
       <h3>Rutinas tipo</h3>
@@ -248,7 +248,7 @@
         <ol>
           <li>Abre <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> y entra con tu cuenta de Google.</li>
           <li>Pulsa «Create API key» (crear clave de API).</li>
-          <li>Copia la clave (empieza por «AIza» o «AQ.»), pégala aquí arriba y pulsa «Guardar y comprobar».</li>
+          <li>Copia la clave, pégala aquí arriba y pulsa «Guardar y comprobar».</li>
         </ol>
         <p>El nivel gratuito tiene un límite de peticiones al día, de sobra para importar planes de vez en cuando. Si lo superas, espera o activa la facturación en tu cuenta de Google (pagas tú, por uso). Una suscripción de ChatGPT Plus o Gemini Advanced no sirve como clave.</p>
       </details>
@@ -369,8 +369,8 @@
     <button class="cerrar" aria-label="Cerrar" autofocus>✕</button>
   </form>
   <div class="d-cuerpo">
-    <p id="detAvisoLectura" class="aviso-estim" hidden>Ficha en modo consulta: se abre desde el entreno y aquí no se edita. Al cerrarla vuelves a la misma serie.</p>
     <p id="detAvisoComun" class="aviso-estim" hidden>Ejercicio del catálogo común: solo lo editan el administrador y quien él autorice. Tus series y tu 1RM son solo tuyos.</p>
+    <p id="detAvisoLectura" class="aviso-estim" hidden>Ficha en modo consulta: se abre desde el entrenamiento y aquí no se edita. Al cerrarla vuelves a la misma serie.</p>
     <label id="detCompSec" class="permiso" hidden><input type="checkbox" id="detComp"> En el catálogo común (lo ven todos los usuarios aprobados)</label>
     <section id="detMedidaSec" hidden>
       <h3>Cómo se hace y cómo mides tu progreso</h3>
@@ -487,6 +487,23 @@
     </div>
   </form>
 </dialog>
+<dialog id="dlgFechaPlant" aria-label="Elegir fecha">
+  <form method="dialog" class="d-cab">
+    <h3 class="d-tit">Añadir a una fecha</h3>
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+  </form>
+  <div class="d-cuerpo">
+    <p class="menu-det" id="fpResumen" style="padding:0"></p>
+    <label class="campo">Fecha <input id="fpFecha" type="date" min="1000-01-01" max="9999-12-31" aria-describedby="fpElegida"></label>
+    <p class="eb-nota" id="fpElegida" role="status"></p>
+    <p class="aviso" id="fpAviso" role="status"></p>
+    <div class="d-botones">
+      <button type="button" class="nav-btn" id="fpCancelar">Cancelar</button>
+      <button type="button" class="anadir" id="fpAnadir" disabled>Añadir</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="dlgRitmos" aria-labelledby="crTitulo">
   <form method="dialog" class="d-cab">
     <h3 id="crTitulo" class="d-tit">Calculadora de ritmos</h3>
@@ -529,6 +546,21 @@
   </form>
 </dialog>
 
+<dialog id="dlgPlantilla" aria-label="Plantilla">
+  <form method="dialog" class="d-cab">
+    <h3 class="d-tit" id="plTit">Plantilla</h3>
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+  </form>
+  <div class="d-cuerpo" id="plCuerpo"></div>
+</dialog>
+<dialog id="dlgCalent" aria-label="Calentamiento guardado">
+  <form method="dialog" class="d-cab">
+    <h3 class="d-tit" id="calTit">Calentamiento</h3>
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+  </form>
+  <div class="d-cuerpo" id="calCuerpo"></div>
+</dialog>
+
 <dialog id="dlgBloque" aria-label="Nueva superserie">
   <form method="dialog" class="d-cab">
     <h3 class="d-tit">Nueva superserie</h3>
@@ -546,38 +578,6 @@
     <div class="d-botones">
       <button type="button" class="nav-btn" id="blqVacio" title="Una superserie sin ejercicios: luego arrastras ejercicios del entreno dentro con ≡">Crear vacío</button>
       <button type="button" class="anadir" id="blqCrear">Crear superserie</button>
-    </div>
-  </div>
-</dialog>
-
-<dialog id="dlgPlantilla" aria-label="Plantilla">
-  <form method="dialog" class="d-cab">
-    <h3 class="d-tit" id="plTit">Plantilla</h3>
-    <button class="cerrar" aria-label="Cerrar">✕</button>
-  </form>
-  <div class="d-cuerpo" id="plCuerpo"></div>
-</dialog>
-<dialog id="dlgCalent" aria-label="Calentamiento guardado">
-  <form method="dialog" class="d-cab">
-    <h3 class="d-tit" id="calTit">Calentamiento</h3>
-    <button class="cerrar" aria-label="Cerrar">✕</button>
-  </form>
-  <div class="d-cuerpo" id="calCuerpo"></div>
-</dialog>
-
-<dialog id="dlgFechaPlant" aria-label="Elegir fecha">
-  <form method="dialog" class="d-cab">
-    <h3 class="d-tit">Añadir a una fecha</h3>
-    <button class="cerrar" aria-label="Cerrar">✕</button>
-  </form>
-  <div class="d-cuerpo">
-    <p class="menu-det" id="fpResumen" style="padding:0"></p>
-    <label class="campo">Fecha <input id="fpFecha" type="date" min="1000-01-01" max="9999-12-31" aria-describedby="fpElegida"></label>
-    <p class="eb-nota" id="fpElegida" role="status"></p>
-    <p class="aviso" id="fpAviso" role="status"></p>
-    <div class="d-botones">
-      <button type="button" class="nav-btn" id="fpCancelar">Cancelar</button>
-      <button type="button" class="anadir" id="fpAnadir" disabled>Añadir</button>
     </div>
   </div>
 </dialog>
@@ -806,7 +806,6 @@
   </div>
   <div id="iaGuardarBarra" hidden>
     <p id="iaMensaje" class="aviso" role="alert"></p>
-    <button type="button" class="nav-btn" id="iaPedirCambios" hidden>💬 Pedir cambios a la IA</button>
     <button type="button" class="anadir" id="iaContinuar">Elegir destino y guardar…</button>
   </div>
 </dialog>
@@ -836,19 +835,9 @@
     <div id="asiPaso" hidden>
       <ol class="asi-pasos" id="asiPasos"></ol>
       <label class="campo" id="asiRefL">Tener en cuenta <select id="asiRef"></select></label>
-      <label class="campo">Prompt para la IA (puedes cambiarlo) <textarea id="asiTexto" rows="7"></textarea></label>
-      <p class="menu-det nota" id="asiChatNota" hidden>Con tu clave de Gemini (Ajustes → IA con tu propia clave) puedes chatear aquí mismo, sin copiar y pegar.</p>
+      <label class="campo">Prompt para la IA <textarea id="asiTexto" readonly rows="7"></textarea></label>
       <p class="menu-det nota" id="asiAviso" role="status"></p>
       <div class="d-botones"><button type="button" class="nav-btn" id="asiVolver">‹ Otra opción</button><button type="button" class="nav-btn" id="asiPegar">Pegar la respuesta</button><button type="button" class="anadir" id="asiCopiar">Copiar prompt</button></div>
-      <div class="d-botones"><button type="button" class="anadir" id="asiChat" hidden>💬 Chatear aquí con mi IA</button></div>
-    </div>
-    <div id="asiChatCaja" class="asi-chat" hidden>
-      <div class="chat-msgs" id="asiMsgs" aria-live="polite"></div>
-      <p class="menu-det nota" id="asiChatEstado" role="status"></p>
-      <button type="button" class="nav-btn" id="asiReintentar" hidden>Reintentar</button>
-      <label class="campo">Tu mensaje <textarea id="asiEntrada" rows="2"></textarea></label>
-      <p class="menu-det nota">La conversación va a Google con tu clave de Gemini y se borra al cerrar esta ventana.</p>
-      <div class="d-botones"><button type="button" class="nav-btn" id="asiChatVolver">‹ Volver al prompt</button><button type="button" class="nav-btn" id="asiReiniciar">Empezar de nuevo</button><button type="button" class="anadir" id="asiEnviar">Enviar</button></div>
     </div>
   </div>
 </dialog>
@@ -1331,6 +1320,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v434"></script>
+<script src="app.js?v=v359"></script>
 </body>
 </html>

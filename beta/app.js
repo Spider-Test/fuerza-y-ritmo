@@ -9432,6 +9432,7 @@ function resumenDiasMeso(m) {
   return NOMBRES.map((n, i) => (d[i] || []).length ? n.slice(0, 3) + ": " + d[i].map(pid => (db.plantillas[pid] || {}).nombre || "?").join(" + ") : "").filter(Boolean).join(" · ") || "Sin plantillas asignadas";
 }
 function pintarPlan() {
+  if ($("iaChatAbrir")) $("iaChatAbrir").hidden = !claveIA();   // v433: chat directo solo con clave de Gemini
   pintarInfoFc();   // la FC máxima cambia al importar o sincronizar: se recalcula cada vez que se abre Plan
   const lp = $("listaPlantillas");
   lp.textContent = "";
@@ -10196,7 +10197,7 @@ function mostrarListaOtraVez(id) {
 function listasRespaldo() { return vivos("listas").filter(listaOculta); }
 function actualizarNavListas() {
   const b = document.querySelector('.plan-nav-btn[data-organizar="listas"]');
-  if (b) b.hidden = !listasOrdenadas().length;
+  if (b) { b.hidden = !listasOrdenadas().length; $("organizarNav").classList.toggle("sin-listas", b.hidden); }   // v433: 3 columnas sin «Listas»
 }
 function abrirMeso(id, importacion = null) {
   terminarModoOrden();
@@ -13248,6 +13249,7 @@ function errorGemini(status, cuerpo) {
   if (status === 429 || st === "RESOURCE_EXHAUSTED") return "Tu clave ha llegado a su límite por ahora (nivel gratuito). Prueba más tarde o usa «Enviar a mi IA».";
   if (/ACCESS_TOKEN_TYPE_UNSUPPORTED/i.test(m + det)) return "Google no acepta este tipo de clave para Gemini desde la app. Crea otra clave en Google AI Studio o usa «Enviar a mi IA».";   // v432 (claves «AQ.»)
   if (status === 401 || status === 403) return "La clave no tiene permiso para usar Gemini. Revísala en Google AI Studio.";
+  if (status === 503 || st === "UNAVAILABLE") return "Gemini tiene mucha demanda ahora mismo (lo dice Google; no es tu clave ni la app). Prueba en unos minutos.";   // v433
   if (status >= 500) return "Gemini no responde ahora mismo (error " + status + "). Prueba en unos minutos.";
   return "Gemini ha devuelto un error (" + status + ")" + (m ? ": " + m.slice(0, 160) : "") + ".";
 }
@@ -13257,7 +13259,11 @@ async function geminiPedir(url, opciones, clave, ms = 90000) {
   try {
     let r;
     try { r = await fetch(url, { ...opciones, signal: ctrl.signal, cache: "no-store", headers: { ...(opciones.headers || {}), "x-goog-api-key": clave } }); }
-    catch { throw new Error(ctrl.porUsuario ? "Cancelado." : ctrl.signal.aborted ? "Gemini tarda demasiado. Prueba de nuevo o con un archivo más pequeño." : "No se ha podido conectar con Gemini. Comprueba la conexión."); }
+    catch {
+      const e = new Error(ctrl.porUsuario ? "Cancelado." : ctrl.signal.aborted ? "Gemini tarda demasiado. Prueba de nuevo o con un archivo más pequeño." : "No se ha podido conectar con Gemini. Comprueba la conexión.");
+      if (ctrl.signal.aborted && !ctrl.porUsuario) e.tiempo = true;   // v433: tarda tanto que cuenta como saturado (se prueba otro modelo)
+      throw e;
+    }
     const cuerpo = await r.json().catch(() => null);
     if (!r.ok) { const e = new Error(errorGemini(r.status, cuerpo)); e.status = r.status; throw e; }
     return cuerpo;
@@ -13277,6 +13283,35 @@ async function comprobarClaveIA(clave) {
   if (!modelo) throw new Error("La clave funciona, pero no tiene ningún modelo Gemini «flash» disponible.");
   return modelo;
 }
+// v433: Google a veces responde «This model is currently experiencing high demand» (503) o tarda muchísimo con el modelo más nuevo. Entonces:
+// un reintento corto con el mismo modelo y, si sigue igual, hasta 3 modelos «flash» más de la clave (del más nuevo al más antiguo; sin lite, imagen,
+// voz ni preview). El modelo guardado no cambia (la saturación suele ser pasajera). ultimoModeloIA dice cuál respondió.
+let ultimoModeloIA = "";
+function modelosReservaGemini(lista, actual) {
+  const ok = (lista || []).filter(m => m && /^models\/gemini-/.test(m.name || "") && /flash/.test(m.name) && m.name !== actual && (m.supportedGenerationMethods || []).includes("generateContent")
+    && !/(lite|image|tts|audio|live|embedding|thinking|learnlm|robotics|computer|native|preview|exp)/.test(m.name));
+  const ver = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
+  return ok.sort((a, b) => ver(b.name) - ver(a.name) || a.name.length - b.name.length).map(m => m.name);
+}
+async function geminiConReserva(ia, modelo, pedir, avisar) {
+  const saturado = e => e && (e.status === 503 || e.tiempo);
+  const corto = n => String(n || "").replace(/^models\//, "");
+  try { const c = await pedir(modelo); ultimoModeloIA = modelo; return c; }
+  catch (e) {
+    if (!saturado(e)) throw e;
+    if (avisar) avisar("Gemini tiene mucha demanda; lo intento otra vez…");
+    await new Promise(r => setTimeout(r, 2500));
+    try { const c = await pedir(modelo); ultimoModeloIA = modelo; return c; } catch (e2) { if (!saturado(e2)) throw e2; }
+    let otros = [];
+    try { const l = await geminiPedir(GEMINI_API + "/models?pageSize=200", { method: "GET" }, ia.clave, 20000); otros = modelosReservaGemini(l && l.models, modelo).slice(0, 3); } catch { /* sin lista: se queda con el aviso */ }
+    for (const m of otros) {
+      if (avisar) avisar("Gemini tiene mucha demanda; pruebo con " + corto(m) + "…");
+      try { const c = await pedir(m); ultimoModeloIA = m; return c; } catch (e3) { if (!saturado(e3) && e3.status !== 404) throw e3; }
+    }
+    const err = new Error("Gemini tiene mucha demanda ahora mismo (lo dice Google; no es tu clave ni la app)" + (otros.length ? " y tampoco han respondido otros modelos" : "") + ". Prueba de nuevo en unos minutos.");
+    err.status = 503; throw err;
+  }
+}
 async function geminiGenerar(partes) {
   const ia = claveIA();
   if (!ia) throw new Error("Pon tu clave de Gemini en Ajustes → IA con tu propia clave.");
@@ -13285,7 +13320,7 @@ async function geminiGenerar(partes) {
   const pedir = m => geminiPedir(GEMINI_API + "/" + m + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ contents: [{ role: "user", parts: partes }], generationConfig: { temperature: 0.2 } }) }, ia.clave);
   let c;
-  try { c = await pedir(modelo); }
+  try { c = await geminiConReserva(ia, modelo, pedir, t => { const e = $("iaEstadoIA"); if (e && !e.hidden) e.textContent = t; }); }   // v433
   catch (e) {
     if (e.status !== 404) throw e;
     modelo = await comprobarClaveIA(ia.clave); escribir(IA_K, { ...ia, modelo }); c = await pedir(modelo);   // el modelo guardado ya no existe: se elige otro
@@ -13417,6 +13452,7 @@ $("iaCompartir").addEventListener("click", async () => {
 $("mesoDocArchivo").addEventListener("change", ev => { const f = ev.target.files[0]; ev.target.value = ""; if (f) importarDocumento(f, { meso: true }); });
 // Ajustes → IA con tu propia clave
 function pintarClaveIA() {
+  if ($("iaChatAbrir")) $("iaChatAbrir").hidden = !claveIA();   // v433
   const ia = claveIA();
   $("iaClaveEstado").textContent = ia ? "✓ Clave guardada en este dispositivo (termina en …" + ia.clave.slice(-4) + ")" + (ia.modelo ? " · " + ia.modelo.replace(/^models\//, "") : "")
     : "Sin clave: importar y «Crear con IA» funcionan copiando y pegando, o con «Enviar a mi IA».";
@@ -13547,6 +13583,7 @@ const PASOS_ASISTENTE = {
 };
 function verAsistente(m) {
   const modo = TIT_ASISTENTE[m] ? m : "";
+  { const p = $("asiElegir").querySelector("p"); if (p) { if (!p.dataset.base) p.dataset.base = p.textContent; p.textContent = claveIA() ? "Elige qué quieres y chatea aquí mismo con tu IA (Gemini). También puedes copiar el mensaje para ChatGPT, Claude u otra IA." : p.dataset.base; } }   // v433
   $("dlgAsistente").dataset.modo = modo;
   $("asiElegir").hidden = !!modo;
   $("asiPaso").hidden = !modo;
@@ -13560,6 +13597,7 @@ function verAsistente(m) {
   $("asiPegar").hidden = modo === "duda";
   $("asiChat").hidden = !claveIA(); $("asiChatNota").hidden = !!claveIA();   // v431: chat dentro solo con clave de Gemini
   verChatIA(false);
+  if (chatDirectoIA && claveIA()) { chatDirectoIA = false; empezarChatIA(); }   // v433
 }
 // ---------- v431 (MEJ-IA-CHAT): chat de IA dentro de «✨ Añadir con IA» con la clave propia de Gemini ----------
 // Decisiones del usuario (23/12/2026): el chat va en «✨ Añadir con IA» (entreno, mesociclo y duda); la conversación se borra al cerrar (solo en memoria,
@@ -13574,9 +13612,9 @@ async function geminiConversar(contents) {   // como geminiGenerar, con varios t
   let modelo = ia.modelo;
   if (!modelo) { modelo = await comprobarClaveIA(ia.clave); escribir(IA_K, { ...ia, modelo }); }
   const pedir = m => geminiPedir(GEMINI_API + "/" + m + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contents, generationConfig: { temperature: 0.4 } }) }, ia.clave);
+    body: JSON.stringify({ contents, generationConfig: { temperature: 0.4 } }) }, ia.clave, 60000);
   let c;
-  try { c = await pedir(modelo); }
+  try { c = await geminiConReserva(ia, modelo, pedir, t => { if (chatIA) $("asiChatEstado").textContent = t; }); }   // v433
   catch (e) {
     if (e.status !== 404) throw e;
     modelo = await comprobarClaveIA(ia.clave); escribir(IA_K, { ...ia, modelo }); c = await pedir(modelo);
@@ -13642,7 +13680,8 @@ async function responderChatIA() {
     const r = await geminiConversar(yo.contents.map(c => ({ role: c.role, parts: c.parts.map(p => ({ text: p.text })) })));
     if (chatIA !== yo) return;   // se cerró o se empezó otra mientras tanto
     yo.contents.push({ role: "model", parts: [{ text: r }] });
-    $("asiChatEstado").textContent = "";
+    const guardado = (claveIA() || {}).modelo;
+    $("asiChatEstado").textContent = ultimoModeloIA && guardado && ultimoModeloIA !== guardado ? "Ha respondido " + ultimoModeloIA.replace(/^models\//, "") + " porque " + guardado.replace(/^models\//, "") + " tenía mucha demanda." : "";   // v433
   } catch (e) {
     if (chatIA !== yo) return;
     $("asiChatEstado").textContent = (e && e.message) || "No se ha podido hablar con Gemini.";
@@ -13678,6 +13717,7 @@ function pedirCambiosChat() {
   $("asiEntrada").placeholder = "¿Qué quieres cambiar? Por ejemplo «quita las zancadas» o «hazlo de 3 días»";
 }
 function olvidarChatIA() { chatIA = null; $("asiMsgs").textContent = ""; $("asiChatEstado").textContent = ""; $("asiReintentar").hidden = true; $("asiEntrada").value = ""; }
+let chatDirectoIA = false;   // v433: «💬 Chatear con mi IA» abre el asistente y, al elegir, empieza el chat
 function abrirAsistenteIA(m) {
   olvidarChatIA();   // v431: cada vez que se abre, conversación nueva
   verAsistente(m);
@@ -13698,6 +13738,7 @@ $("asiCopiar").addEventListener("click", () => {
 $("asiPegar").addEventListener("click", () => { $("dlgAsistente").close(); abrirIA("pegar"); $("iaRespuesta").focus(); });
 // v431 (MEJ-IA-CHAT)
 $("asiChat").addEventListener("click", empezarChatIA);
+$("iaChatAbrir").addEventListener("click", () => { chatDirectoIA = !!claveIA(); abrirAsistenteIA(""); });   // v433
 $("asiEnviar").addEventListener("click", () => enviarChatIA($("asiEntrada").value));
 $("asiEntrada").addEventListener("keydown", ev => { if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); enviarChatIA($("asiEntrada").value); } });
 $("asiReintentar").addEventListener("click", () => { if (chatIA && !iaCtrl && chatIA.contents[chatIA.contents.length - 1].role === "user") responderChatIA(); });
@@ -15714,7 +15755,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v432" + (BETA ? " beta" : "");
+const VERSION_APP = "v433" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

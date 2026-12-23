@@ -3717,3 +3717,5 @@ summary:focus-visible, .ms-tit:focus-visible { outline: 2px solid var(--accent);
 .chat-plan .chat-revisar { min-height: 44px; }
 .chat-prompt { font-size: 14px; color: var(--muted-txt); }
 #asiReintentar { min-height: 44px; }
+/* v433: sin «Listas» (ya son mesociclos) la barra de Entrenos reparte sus 3 botones en todo el ancho, también en móviles estrechos */
+#organizarNav.organizar-nav.plan-nav.sin-listas { grid-template-columns: repeat(3, minmax(0, 1fr)); }

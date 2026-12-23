@@ -3703,3 +3703,33 @@ summary:focus-visible, .ms-tit:focus-visible { outline: 2px solid var(--accent);
 .opcion-ver > summary::-webkit-details-marker { display: none; }
 .opcion-ver > summary::before { content: "▸"; margin-right: 8px; }
 .opcion-ver[open] > summary::before { content: "▾"; }
+/* v431 (MEJ-IA-CHAT): chat de IA dentro de «✨ Añadir con IA» */
+.asi-chat .chat-msgs { display: flex; flex-direction: column; gap: 8px; max-height: 52vh; overflow-y: auto; padding: 4px 0 8px; }
+.chat-msg { max-width: 88%; padding: 10px 12px; border-radius: 14px; line-height: 1.45; font-size: 15px; word-wrap: break-word; }
+.chat-msg .chat-txt { margin: 0; white-space: pre-wrap; }
+.chat-yo { align-self: flex-end; background: var(--accent-btn); color: var(--card); border-bottom-right-radius: 4px; }
+.chat-ia { align-self: flex-start; background: var(--bg); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.chat-plan { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.chat-plan pre, .chat-prompt pre { white-space: pre-wrap; font-size: 13px; max-height: 40vh; overflow: auto; margin: 6px 0 0; }
+.chat-plan summary, .chat-prompt summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--muted-txt); font-size: 14px; }
+.chat-plan .chat-revisar { min-height: 44px; }
+.chat-prompt { font-size: 14px; color: var(--muted-txt); }
+#asiReintentar { min-height: 44px; }
+/* v433: sin «Listas» (ya son mesociclos) la barra de Entrenos reparte sus 3 botones en todo el ancho, también en móviles estrechos */
+#organizarNav.organizar-nav.plan-nav.sin-listas { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+/* v438 (MEJ-IA-FLOTANTE): 💬 discreto en cualquier pantalla (PC: en la cabecera; móvil: flotante a la izquierda del «?»), con las mismas reglas de ocultarse */
+.ia-global { width: 44px; height: 44px; min-width: 44px; padding: 0; border-radius: 50%; border: 2px solid var(--accent-txt); background: var(--card); color: var(--accent-txt); font-size: 20px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.ia-global:focus-visible { outline: 3px solid var(--verde); outline-offset: 2px; }
+.cabecera .ia-global { border-color: #fff; margin-left: auto; margin-right: 8px; }
+.ia-flota { display: none; }
+@media (max-width: 760px) {
+  .ia-cab { display: none; }
+  .ia-flota { display: inline-flex; position: fixed; z-index: 60; right: 70px; bottom: calc(env(safe-area-inset-bottom, 0px) + 82px); box-shadow: 0 2px 10px rgba(15, 28, 38, 0.25); }
+  html.ampliado .ia-flota, html:has(input:focus, textarea:focus, select:focus) .ia-flota, html:has(dialog[open]) .ia-flota { display: none; }
+}
+html:has(#toast:not([hidden])) .ia-flota { display: none !important; }
+#asiSugerencia { min-height: 44px; }
+/* IA desactivada en Ajustes: se oculta todo lo de IA (la app funciona sin ella) */
+html.sin-ia .ia-global, html.sin-ia [data-asistente], html.sin-ia #iaChatAbrir, html.sin-ia .plan-sec[data-sec="ia"], html.sin-ia #iaGenerar, html.sin-ia #iaGenerarNota,
+html.sin-ia #iaInterpretar, html.sin-ia #iaPedirCambios, html.sin-ia #asiChat, html.sin-ia #docNotaIA, html.sin-ia #iaPasos [data-paso="prompt"] { display: none !important; }
+.cabecera .ia-cab + .ayuda-cab { margin-left: 0; }   /* v438: el 💬 y el «?» juntos a la derecha */

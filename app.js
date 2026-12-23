@@ -5465,6 +5465,9 @@ function bloque(dia, id, series, grupo, parte, copia) {
   const pendiente = series.find(s => !hecha(s)), ultDelDia = series[series.length - 1];
   const ult = pendiente || ultDelDia || historia[historia.length - 1];
   if (ult) rellenarCon(ult, ult === pendiente || ult === ultDelDia);
+  // v437 (petición del usuario 23/12/2026): al añadir un ejercicio que hoy no tiene series, el PESO no se copia de la última sesión: sale en blanco
+  // (las repeticiones o el tiempo se siguen proponiendo). Dentro del mismo día no cambia: «+ Serie» copia la serie anterior de hoy.
+  if (ult && ult !== pendiente && ult !== ultDelDia && tipo === "fuerza" && !(n0(ult.pct) > 0 && !ult.ciclo_id)) { fa.value = ""; pintarCalc(); }
   else if (dist && distDeNombre(ej.nombre)) { fa.value = distCampo(distDeNombre(ej.nombre)); sincRitmo(); }   // v336: con la distancia por defecto la fila «Ritmo/km» ya se muestra (vacía)
   if (chkBilbo && pendiente && pendiente.ciclo_id) { chkBilbo.checked = true; fb.value = ""; fb.placeholder = "reps máx"; }
   // Borrador: lo escrito sin pulsar OK no se pierde aunque el día se vuelva a pintar (al añadir o mover otro ejercicio)
@@ -9381,6 +9384,7 @@ function resumenDiasMeso(m) {
   return NOMBRES.map((n, i) => (d[i] || []).length ? n.slice(0, 3) + ": " + d[i].map(pid => (db.plantillas[pid] || {}).nombre || "?").join(" + ") : "").filter(Boolean).join(" · ") || "Sin plantillas asignadas";
 }
 function pintarPlan() {
+  if ($("iaChatAbrir")) $("iaChatAbrir").hidden = !claveIA();   // v433: chat directo solo con clave de Gemini
   pintarInfoFc();   // la FC máxima cambia al importar o sincronizar: se recalcula cada vez que se abre Plan
   const lp = $("listaPlantillas");
   lp.textContent = "";
@@ -10145,7 +10149,7 @@ function mostrarListaOtraVez(id) {
 function listasRespaldo() { return vivos("listas").filter(listaOculta); }
 function actualizarNavListas() {
   const b = document.querySelector('.plan-nav-btn[data-organizar="listas"]');
-  if (b) b.hidden = !listasOrdenadas().length;
+  if (b) { b.hidden = !listasOrdenadas().length; $("organizarNav").classList.toggle("sin-listas", b.hidden); }   // v433: 3 columnas sin «Listas»
 }
 function abrirMeso(id, importacion = null) {
   terminarModoOrden();
@@ -12641,6 +12645,14 @@ NOTA: Para nivel intermedio. Sube 2,5 kg cuando completes todas las series.
 - Rodaje [carrera]: 1x45min`;
 // ---------- Prompt basado en un mesociclo, una lista o tus últimas semanas ----------
 // Resume lo anterior como texto corto para la otra IA: estructura (días, partes, ejercicios y series) y cómo progresaste
+function lineasPlanIA(P) {   // v431: el plan de un mesociclo (entrenos propios) para la IA
+  const out = [];
+  P.sem.forEach((S, w) => {
+    if (P.sem.length > 1) out.push("SEMANA " + (w + 1) + (S.t ? " (" + S.t + ")" : ""));
+    S.en.filter(x => !x.imp).forEach(x => out.push("## " + x.nombre + (diaPlan(x) !== null ? " @ " + NOMBRES[diaPlan(x)] : ""), ...lineasItemsIA(x.items || [])));
+  });
+  return out.slice(0, 140);
+}
 function lineasItemsIA(items) {
   const out = []; let parte = null;
   items.forEach(it => {
@@ -12675,13 +12687,19 @@ function progresionDeSeries(series) {
 }
 function referenciaIA(val) {
   if (!val) return null;
+  if (val.startsWith("p:")) {   // v431 (MEJ-IA-CHAT): partir de una plantilla
+    const p = db.plantillas[val.slice(2)];
+    if (!p || p.borrado) return null;
+    const ids = new Set((p.items || []).flatMap(it => it.bloque ? (it.tramos || []).map(t => t.ejercicio_id) : [it.ejercicio_id])), hace = iso(sumarDias(new Date(), -84));
+    return { titulo: "Mi plantilla «" + p.nombre + "»", estructura: ["## " + p.nombre, ...lineasItemsIA(p.items || [])], progreso: progresionDeSeries(seriesVivas().filter(s => ids.has(s.ejercicio_id) && s.fecha >= hace)), notas: "" };
+  }
   if (val.startsWith("m:")) {
     const m = db.mesociclos[val.slice(2)];
     if (!m || m.borrado) return null;
     const ss = seriesVivas().filter(s => s.meso_id === m.id);
     const sem1 = m.inicio ? ss.filter(s => s.fecha < iso(sumarDias(lunesDe(deIso(m.inicio)), 7))) : [];
     return { titulo: "Mi mesociclo anterior «" + m.nombre + "» (" + n0(m.semanas) + " semanas" + (m.inicio ? " desde el " + fechaCorta(m.inicio) : "") + (n0(m.progresion) ? ", +" + num(m.progresion) + " kg por semana" : "") + ")",
-      estructura: sesionesDeSeries(sem1.length ? sem1 : ss.slice(0, 60)), progreso: progresionDeSeries(ss), notas: m.notas || "" };
+      estructura: ss.length || !planMeso(m) ? sesionesDeSeries(sem1.length ? sem1 : ss.slice(0, 60)) : lineasPlanIA(planMeso(m)), progreso: progresionDeSeries(ss), notas: m.notas || "" };   // v431: un mesociclo aún sin aplicar, por su plan
   }
   if (val.startsWith("l:")) {
     const l = db.listas[val.slice(2)];
@@ -12724,6 +12742,7 @@ function pintarRefIA() {
   const op = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); };
   op("", "Nada: desde cero");
   mesosNormales().sort((a, b) => (b.inicio || "").localeCompare(a.inicio || "")).forEach(m => op("m:" + m.id, "Mesociclo · " + m.nombre + (m.inicio ? " (" + fechaCorta(m.inicio) + ")" : "")));
+  usoDePlantillas().ordenar(vivos("plantillas").filter(p => !esPlantillaCalentamiento(p))).forEach(p => op("p:" + p.id, "Plantilla · " + p.nombre));   // v431
   listasOrdenadas().forEach(l => op("l:" + l.id, "Lista · " + l.nombre));
   op("u4", "Mis últimas 4 semanas");
   op("u8", "Mis últimas 8 semanas");
@@ -12973,6 +12992,16 @@ async function abrirMesoConfirmado() {
   if (!(await confirmarNuevosIA(r)) || rutinaIA !== r) return;
   abrirMesoImportado();
 }
+// v436 (MEJ-IMP-UNICO, decisión del usuario 23/12/2026): un solo importador («Crear o importar › Importar entrenamiento o mesociclo») que detecta:
+// un entreno → vista previa; plan por semanas → editor de mesociclo; varias sesiones sin semanas → pregunta. Mesociclos tiene un acceso pequeño al mismo.
+function preguntarVariasSesionesIA() {
+  const r = rutinaIA; if (!r) return;
+  const n = r.bloques.reduce((a, b) => a + b.sesiones.length, 0);
+  abrirMenu("Varias sesiones", n + " sesiones sin semanas. ¿Cómo lo guardo?", [
+    { texto: "Como mesociclo (un plan de semanas)", accion: () => { if (rutinaIA === r) abrirMesoConfirmado(); } },
+    { texto: "Como entrenos sueltos (cada uno en un día o como plantilla)", accion: () => {} }
+  ]);
+}
 function orientarImportacionIA() {
   const tipo = tipoRutinaImportada(rutinaIA);
   // v391: con ejercicios nuevos, el mesociclo pasa por la vista previa y se pregunta antes de crearlos (si se cancela, se quedan aquí para vincularlos)
@@ -12983,8 +13012,9 @@ function orientarImportacionIA() {
   $("iaAvisoDias").textContent = tipo === "entrenamiento"
     ? "Edita las partes y los ejercicios aquí. Los cambios no se guardan hasta que elijas dónde añadir el entreno."
     : tipo === "mesociclo" ? "Es un plan de varias semanas. Revisa los ejercicios que no tienes y pulsa «Abrir editor de mesociclo»."
-    : "Hay varias sesiones, pero no se indica una duración en semanas. Elige una sesión para el calendario o abre el editor de mesociclo para organizar el plan.";
+    : "Hay varias sesiones sin semanas: guárdalas como mesociclo (plan de semanas) o como entrenos sueltos (cada una en un día o como plantilla).";
   $("iaVistaCaja").scrollIntoView({ block: "start" });
+  if (tipo === "elegir" && !aMeso) preguntarVariasSesionesIA();   // v436 (MEJ-IMP-UNICO): el importador único pregunta qué es
   if (aMeso) abrirMesoConfirmado();
 }
 function abrirMesoImportado() {
@@ -13044,6 +13074,7 @@ function abrirIA(paso) {
   if (!$("dlgIA").open) $("dlgIA").showModal();
 }
 function pintarVistaIA() {
+  $("iaPedirCambios").hidden = !(chatIA && chatIA.vista);   // v431: viene del chat
   $("iaLista").hidden = !listasOrdenadas().length;   // v429: las listas ya son mesociclos
   const r = rutinaIA;
   $("iaVistaCaja").hidden = !r;
@@ -13161,7 +13192,12 @@ $("impTextoAbrir").addEventListener("click", () => { abrirIA("pegar"); $("iaResp
 // no se sincroniza ni va en las copias), se borra al cerrar sesión y solo viaja a Google en la cabecera x-goog-api-key (nunca en la URL ni en registros).
 // Lo que devuelve la IA pasa por el mismo lector y la misma vista previa que el copiar/pegar: nada se guarda sin que el usuario elija dónde.
 const IA_K = "ia-gemini-v1", GEMINI_API = "https://generativelanguage.googleapis.com/v1beta";
-const claveIA = () => { const v = leer(IA_K); return v && typeof v.clave === "string" && v.clave.length >= 20 ? v : null; };
+const claveIAGuardada = () => { const v = leer(IA_K); return v && typeof v.clave === "string" && v.clave.length >= 20 ? v : null; };
+// v438 (MEJ-IA-FLOTANTE, decisión del usuario): la IA se puede desactivar en Ajustes (solo en este dispositivo y cuenta); desactivada oculta TODO lo de IA
+// (botón 💬, «✨ Con IA», chat, «Crear con IA», leer documentos con IA) y la app funciona sin IA (importar sigue con su lector propio)
+const iaActiva = () => leer("ia-activa-v1") !== false;
+const claveIA = () => iaActiva() ? claveIAGuardada() : null;
+function aplicarIAActiva() { document.documentElement.classList.toggle("sin-ia", !iaActiva()); if ($("iaActiva")) $("iaActiva").checked = iaActiva(); }
 function borrarClaveIA() { try { if (cuentaLocal) localStorage.removeItem(claveCuenta(IA_K)); } catch { /* sin almacenamiento: no había nada guardado */ } }
 let docArchivo = null, importMeso = false, iaCtrl = null;
 const esImagenDoc = f => /^image\//.test(f.type || "") || /\.(jpe?g|png|heic|heif|webp)$/i.test(f.name);
@@ -13181,8 +13217,15 @@ function errorGemini(status, cuerpo) {
   const e = (cuerpo && cuerpo.error) || {}, m = String(e.message || ""), st = String(e.status || ""), det = JSON.stringify(e.details || "");
   if (/API_KEY_INVALID|API key not valid|API key expired/i.test(m + det)) return "Google no acepta la clave. Revísala en Ajustes → IA con tu propia clave.";
   if (/location|region|country/i.test(m) || st === "FAILED_PRECONDITION") return "Google no permite usar el nivel gratuito de esta clave desde aquí: activa la facturación en tu cuenta de Google o usa «Enviar a mi IA».";
-  if (status === 429 || st === "RESOURCE_EXHAUSTED") return "Tu clave ha llegado a su límite por ahora (nivel gratuito). Prueba más tarde o usa «Enviar a mi IA».";
+  if (status === 429 || st === "RESOURCE_EXHAUSTED") {   // v435: por minuto o por día (Google lo dice en «details»), con la hora a la que se renueva el diario
+    if (/PerMinute|per minute/i.test(m + det)) return "Tu clave ha hecho demasiadas peticiones en un minuto (límite gratuito de Google). Espera un minuto y pulsa «Reintentar».";
+    const h = horaRenuevaCupoGemini(), cuando = h ? " Se renueva cada día hacia las " + h + "." : " Se renueva cada día.";
+    if (/PerDay|per day|daily/i.test(m + det)) return "Tu clave gratuita ha gastado su cupo de Gemini de hoy (lo dice Google; no es la app)." + cuando + " Mientras, puedes usar «Enviar a mi IA» o copiar el prompt.";
+    return "Tu clave ha llegado al límite gratuito de Google por ahora. Si es el de un minuto, espera un poco; el de cada día se renueva hacia las " + (h || "9:00") + ". Mientras, puedes usar «Enviar a mi IA».";
+  }
+  if (/ACCESS_TOKEN_TYPE_UNSUPPORTED/i.test(m + det)) return "Google no acepta este tipo de clave para Gemini desde la app. Crea otra clave en Google AI Studio o usa «Enviar a mi IA».";   // v432 (claves «AQ.»)
   if (status === 401 || status === 403) return "La clave no tiene permiso para usar Gemini. Revísala en Google AI Studio.";
+  if (status === 503 || st === "UNAVAILABLE") return "Gemini tiene mucha demanda ahora mismo (lo dice Google; no es tu clave ni la app). Prueba en unos minutos.";   // v433
   if (status >= 500) return "Gemini no responde ahora mismo (error " + status + "). Prueba en unos minutos.";
   return "Gemini ha devuelto un error (" + status + ")" + (m ? ": " + m.slice(0, 160) : "") + ".";
 }
@@ -13192,9 +13235,13 @@ async function geminiPedir(url, opciones, clave, ms = 90000) {
   try {
     let r;
     try { r = await fetch(url, { ...opciones, signal: ctrl.signal, cache: "no-store", headers: { ...(opciones.headers || {}), "x-goog-api-key": clave } }); }
-    catch { throw new Error(ctrl.porUsuario ? "Cancelado." : ctrl.signal.aborted ? "Gemini tarda demasiado. Prueba de nuevo o con un archivo más pequeño." : "No se ha podido conectar con Gemini. Comprueba la conexión."); }
+    catch {
+      const e = new Error(ctrl.porUsuario ? "Cancelado." : ctrl.signal.aborted ? "Gemini tarda demasiado. Prueba de nuevo o con un archivo más pequeño." : "No se ha podido conectar con Gemini. Comprueba la conexión.");
+      if (ctrl.signal.aborted && !ctrl.porUsuario) e.tiempo = true;   // v433: tarda tanto que cuenta como saturado (se prueba otro modelo)
+      throw e;
+    }
     const cuerpo = await r.json().catch(() => null);
-    if (!r.ok) { const e = new Error(errorGemini(r.status, cuerpo)); e.status = r.status; throw e; }
+    if (!r.ok) { const e = new Error(errorGemini(r.status, cuerpo)); e.status = r.status; throw e; }   // v435: el mensaje del 429 ya distingue cupo diario y por minuto
     return cuerpo;
   } finally { clearTimeout(t); if (iaCtrl === ctrl) iaCtrl = null; }
 }
@@ -13212,6 +13259,50 @@ async function comprobarClaveIA(clave) {
   if (!modelo) throw new Error("La clave funciona, pero no tiene ningún modelo Gemini «flash» disponible.");
   return modelo;
 }
+// v433: Google a veces responde «This model is currently experiencing high demand» (503) o tarda muchísimo con el modelo más nuevo. Entonces:
+// un reintento corto con el mismo modelo y, si sigue igual, hasta 3 modelos «flash» más de la clave (del más nuevo al más antiguo; sin lite, imagen,
+// voz ni preview). El modelo guardado no cambia (la saturación suele ser pasajera). ultimoModeloIA dice cuál respondió.
+let ultimoModeloIA = "", ultimoMotivoIA = "", modelosGeminiSesion = null;   // v435: motivo del cambio de modelo y lista de modelos (una vez por sesión)
+// El cupo gratuito diario de Gemini se renueva a medianoche de California: hora local equivalente (en España, hacia las 9:00)
+function horaRenuevaCupoGemini() {
+  try {
+    const ahora = new Date(), la = new Date(ahora.toLocaleString("en-US", { timeZone: "America/Los_Angeles" })), fin = new Date(la);
+    fin.setHours(24, 0, 0, 0);
+    return new Date(ahora.getTime() + (fin - la)).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  } catch { return ""; }
+}
+function modelosReservaGemini(lista, actual) {
+  // v434: comprobado en la app real (23/12/2026): con mucha demanda los «flash» grandes (3.8, 3.7, 3.6, 3.5) daban 503 o tardaban más de 25 s,
+  // mientras los «lite» respondían en menos de 1 s. Por eso primero los «lite» (2, del más nuevo) y después un «flash» grande más.
+  const ok = (lista || []).filter(m => m && /^models\/gemini-/.test(m.name || "") && /flash/.test(m.name) && m.name !== actual && (m.supportedGenerationMethods || []).includes("generateContent")
+    && !/(image|tts|audio|live|embedding|thinking|learnlm|robotics|computer|native|preview|exp)/.test(m.name));
+  const ver = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
+  const orden = a => a.sort((x, y) => ver(y.name) - ver(x.name) || x.name.length - y.name.length).map(m => m.name);
+  return [...orden(ok.filter(m => /lite/.test(m.name))).slice(0, 2), ...orden(ok.filter(m => !/lite/.test(m.name))).slice(0, 1)];
+}
+async function geminiConReserva(ia, modelo, pedir, avisar) {
+  // v435: gasta poco cupo. Saturado (503 o tiempo agotado): sin repetir con el mismo modelo, hasta 2 modelos de reserva («lite» primero).
+  // Cupo agotado (429): UNA vez el primer «lite» (en Google cada modelo suele tener su propio cupo). Como mucho 3 peticiones de generación por intento;
+  // la lista de modelos se pide una sola vez por sesión.
+  const saturado = e => e && (e.status === 503 || e.tiempo), cupo = e => e && e.status === 429;
+  const corto = n => String(n || "").replace(/^models\//, "");
+  try { const c = await pedir(modelo); ultimoModeloIA = modelo; ultimoMotivoIA = ""; return c; }
+  catch (e) {
+    if (!saturado(e) && !cupo(e)) throw e;
+    if (!modelosGeminiSesion) { try { const l = await geminiPedir(GEMINI_API + "/models?pageSize=200", { method: "GET" }, ia.clave, 20000); modelosGeminiSesion = (l && l.models) || []; } catch { /* sin lista: no hay reserva */ } }
+    const otros = modelosReservaGemini(modelosGeminiSesion || [], modelo).slice(0, cupo(e) ? 1 : 2);
+    let ultimo = e;
+    for (const m of otros) {
+      if (avisar) avisar((cupo(e) ? "Tu clave ha gastado el cupo de " + corto(modelo) + "; pruebo con " : "Gemini tiene mucha demanda; pruebo con ") + corto(m) + "…");
+      try { const c = await pedir(m); ultimoModeloIA = m; ultimoMotivoIA = cupo(e) ? "cupo" : "demanda"; return c; }
+      catch (e2) { ultimo = e2; if (!saturado(e2) && !cupo(e2) && e2.status !== 404) throw e2; }
+    }
+    if (cupo(ultimo)) throw ultimo;
+    if (cupo(e)) throw e;
+    const err = new Error("Gemini tiene mucha demanda ahora mismo (lo dice Google; no es tu clave ni la app)" + (otros.length ? " y tampoco han respondido otros modelos" : "") + ". Prueba de nuevo en unos minutos.");
+    err.status = 503; throw err;
+  }
+}
 async function geminiGenerar(partes) {
   const ia = claveIA();
   if (!ia) throw new Error("Pon tu clave de Gemini en Ajustes → IA con tu propia clave.");
@@ -13220,7 +13311,7 @@ async function geminiGenerar(partes) {
   const pedir = m => geminiPedir(GEMINI_API + "/" + m + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ contents: [{ role: "user", parts: partes }], generationConfig: { temperature: 0.2 } }) }, ia.clave);
   let c;
-  try { c = await pedir(modelo); }
+  try { c = await geminiConReserva(ia, modelo, pedir, t => { const e = $("iaEstadoIA"); if (e && !e.hidden) e.textContent = t; }); }   // v433
   catch (e) {
     if (e.status !== 404) throw e;
     modelo = await comprobarClaveIA(ia.clave); escribir(IA_K, { ...ia, modelo }); c = await pedir(modelo);   // el modelo guardado ya no existe: se elige otro
@@ -13349,10 +13440,16 @@ $("iaCompartir").addEventListener("click", async () => {
   $("iaCopiarAviso").textContent = (ok ? "Prompt copiado. En " + web + ", pégalo" : "Copia el prompt (botón «Copiar prompt») y pégalo en " + web) +
     (docArchivo && docIA ? ", adjunta «" + docArchivo.name + "»" : "") + " y, cuando conteste, copia su respuesta y pégala aquí en el paso 2.";
 }));
+$("mesoImportar").addEventListener("click", () => abrirMenu("Importar un mesociclo", "Es el mismo importador de «Crear o importar»: un plan por semanas abre el editor de mesociclo, sin crear plantillas.", [   // v436
+  { texto: "Importar documento o foto…", accion: () => $("mesoDocArchivo").click() },
+  { texto: "Pegar texto", accion: () => { abrirIA("pegar"); importMeso = true; $("iaRespuesta").focus(); } }
+]));
 $("mesoDocArchivo").addEventListener("change", ev => { const f = ev.target.files[0]; ev.target.value = ""; if (f) importarDocumento(f, { meso: true }); });
 // Ajustes → IA con tu propia clave
 function pintarClaveIA() {
-  const ia = claveIA();
+  aplicarIAActiva();   // v438
+  if ($("iaChatAbrir")) $("iaChatAbrir").hidden = !claveIA();   // v433
+  const ia = claveIAGuardada();   // v438: la guardada, aunque la IA esté desactivada
   $("iaClaveEstado").textContent = ia ? "✓ Clave guardada en este dispositivo (termina en …" + ia.clave.slice(-4) + ")" + (ia.modelo ? " · " + ia.modelo.replace(/^models\//, "") : "")
     : "Sin clave: importar y «Crear con IA» funcionan copiando y pegando, o con «Enviar a mi IA».";
   $("iaClaveEstado").classList.toggle("ok", !!ia);
@@ -13363,7 +13460,9 @@ $("iaClaveGuardar").addEventListener("click", async () => {
   const b = $("iaClaveGuardar"), clave = $("iaClaveInput").value.replace(/\s+/g, ""), av = $("iaClaveAviso");
   av.classList.remove("bien");
   if (!clave) { av.textContent = "Pega primero tu clave."; return; }
-  if (!/^[A-Za-z0-9_-]{20,200}$/.test(clave)) { av.textContent = "Eso no parece una clave de Gemini: cópiala entera desde Google AI Studio."; return; }
+  // v432: Google da ahora claves nuevas «AQ.…» (con punto) además de las «AIza…»; se aceptan las dos y la comprobación real la hace Google
+  if (/…|\.\.\./.test(clave)) { av.textContent = "Parece la clave abreviada (con «…»): en Google AI Studio pulsa el botón de copiar de la clave para copiarla entera."; return; }
+  if (!/^[A-Za-z0-9._-]{20,300}$/.test(clave)) { av.textContent = "Eso no parece una clave de Gemini (empiezan por «AIza» o «AQ.»): cópiala entera desde Google AI Studio."; return; }
   const ctx = contextoSesion();
   b.disabled = true; av.textContent = "Comprobando la clave con Google…";
   try {
@@ -13432,11 +13531,33 @@ function pintarRefAsistente() {
   op("u4", "Mis últimas 4 semanas");
   op("u8", "Mis últimas 8 semanas");
   mesosNormales().sort((a, b) => (b.inicio || "").localeCompare(a.inicio || "")).forEach(m => op("m:" + m.id, "Mesociclo · " + m.nombre + (m.inicio ? " (" + fechaCorta(m.inicio) + ")" : "")));
+  usoDePlantillas().ordenar(vivos("plantillas").filter(p => !esPlantillaCalentamiento(p))).forEach(p => op("p:" + p.id, "Plantilla · " + p.nombre));   // v431
   listasOrdenadas().forEach(l => op("l:" + l.id, "Lista · " + l.nombre));
   sel.value = [...sel.options].some(o => o.value === antes) ? antes : "u4";
   sel.dataset.listo = "1";
 }
+function pantallaActualIA() {   // v438: dónde está el usuario, para que la IA conteste en contexto
+  const n = { semana: "Semana", ejercicios: "Ejercicios", listas: "Entrenos", plan: "Ajustes", marcas: "Marcas" }[pestanaActiva] || "Semana";
+  const sub = pestanaActiva === "listas" ? { listas: "Listas", crear: "Crear o importar", entrenos: "Plantillas y mesociclos", metodos: "Métodos" }[subVistaOrganizar] : "";
+  return "la pestaña «" + n + "»" + (sub ? " › «" + sub + "»" : "");
+}
+function promptIALibre() {
+  const propios = datosPropiosIA(), catalogo = catalogoParaIA();
+  return ["Eres el asistente de la app de entrenamiento «Fuerza y Ritmo» y hablas conmigo DENTRO de la app. Contesta corto, claro y en español. Puedes hacer tres cosas:",
+    "1) Resolver dudas sobre cómo usar la app basándote SOLO en sus instrucciones (las tienes al final): di la pestaña, el botón o el menú exactos. Si no lo explican, dilo y no te lo inventes.",
+    "2) Preparar un entrenamiento o un mesociclo: hazme antes las preguntas que necesites UNA A UNA (como mucho unas 6), resume y, cuando lo confirme, dame el bloque completo en el formato de la app (instrucciones abajo). La app lo enseñará en una vista previa para revisarlo y guardarlo.",
+    "3) Si quiero contar una sugerencia o un fallo a quien hace la app, ayúdame a escribirlo en un párrafo corto y dime que pulse «📨 Mandar como sugerencia».",
+    "Ahora estoy en " + pantallaActualIA() + ". Empieza con una frase corta preguntándome qué necesito.",
+    "",
+    propios.length && "Datos que ya tengo en la app (no me los preguntes):", ...propios.map(d => "- " + d),
+    catalogo.length && "Ejercicios que ya tengo en la app. Cuando el ejercicio exista, usa EXACTAMENTE ese nombre y su tipo:", ...catalogo,
+    "",
+    "Formato de la app para entrenos y planes:", ...formatoIA(false, 0),
+    "Si después te pido cambios, vuelve a darme el bloque completo en el mismo formato.",
+    "", "INSTRUCCIONES DE LA APP:", "<<<", guiaAyudaIA(), ">>>"].filter(x => typeof x === "string").join("\n");
+}
 function promptAsistente(modo) {
+  if (modo === "libre") return promptIALibre();   // v438
   if (modo === "duda") {
     const videos = [...$("dlgAyuda").querySelectorAll(".ayuda-videos .ayuda-video")].map(b => b.firstChild.textContent.replace("▶", "").trim());
     return ["Eres el asistente de ayuda de la app de entrenamiento «Fuerza y Ritmo». Respóndeme dudas sobre cómo usar la app basándote SOLO en sus instrucciones, que te pego debajo.",
@@ -13471,14 +13592,16 @@ function promptAsistente(modo) {
     "Empieza ya con tu primera pregunta."
   ].filter(x => typeof x === "string").join("\n");
 }
-const TIT_ASISTENTE = { entreno: "Un entrenamiento con IA", meso: "Un mesociclo con IA", duda: "Una duda sobre la app" };
+const TIT_ASISTENTE = { entreno: "Un entrenamiento con IA", meso: "Un mesociclo con IA", duda: "Una duda sobre la app", libre: "💬 Hablar con la IA" };   // v438: «libre» (botón 💬)
 const PASOS_ASISTENTE = {
+  libre: ["Con tu clave de Gemini (Ajustes → IA con tu propia clave) hablas aquí mismo, sin copiar ni pegar.", "Sin clave: copia el prompt y pégalo en ChatGPT, Claude u otra IA.", "Pregúntale dudas de la app, pídele un entreno o un mesociclo (pega aquí su respuesta) o pídele ayuda para escribir una sugerencia."],
   entreno: ["Copia el prompt.", "Pégalo en ChatGPT, Claude u otra IA y contesta a sus preguntas.", "Cuando te dé el entrenamiento, copia su respuesta y pulsa «Pegar la respuesta»: lo revisas y eliges si va a un día, a una plantilla o a una lista."],
   meso: ["Copia el prompt.", "Pégalo en ChatGPT, Claude u otra IA y contesta a sus preguntas.", "Cuando te dé el plan, copia su respuesta y pulsa «Pegar la respuesta»: lo revisas y la app crea el mesociclo (o lo guarda en una lista)."],
   duda: ["Copia el prompt.", "Pégalo en ChatGPT, Claude u otra IA.", "Escríbele tu duda: te contestará con lo que explican las instrucciones de la app."]
 };
 function verAsistente(m) {
   const modo = TIT_ASISTENTE[m] ? m : "";
+  { const p = $("asiElegir").querySelector("p"); if (p) { if (!p.dataset.base) p.dataset.base = p.textContent; p.textContent = claveIA() ? "Elige qué quieres y chatea aquí mismo con tu IA (Gemini). También puedes copiar el mensaje para ChatGPT, Claude u otra IA." : p.dataset.base; } }   // v433
   $("dlgAsistente").dataset.modo = modo;
   $("asiElegir").hidden = !!modo;
   $("asiPaso").hidden = !modo;
@@ -13486,12 +13609,135 @@ function verAsistente(m) {
   $("asiAviso").textContent = "";
   if (!modo) return;
   $("asiPasos").replaceChildren(...PASOS_ASISTENTE[modo].map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
-  $("asiRefL").hidden = modo === "duda";
-  if (modo !== "duda") pintarRefAsistente();
+  $("asiRefL").hidden = modo === "duda" || modo === "libre";   // v438
+  if (modo !== "duda" && modo !== "libre") pintarRefAsistente();
   $("asiTexto").value = promptAsistente(modo);
   $("asiPegar").hidden = modo === "duda";
+  $("asiChat").hidden = !claveIA(); $("asiChatNota").hidden = !!claveIA();   // v431: chat dentro solo con clave de Gemini
+  verChatIA(false);
+  if (chatDirectoIA && claveIA()) { chatDirectoIA = false; empezarChatIA(); }   // v433
 }
+// ---------- v431 (MEJ-IA-CHAT): chat de IA dentro de «✨ Añadir con IA» con la clave propia de Gemini ----------
+// Decisiones del usuario (23/12/2026): el chat va en «✨ Añadir con IA» (entreno, mesociclo y duda); la conversación se borra al cerrar (solo en memoria,
+// nunca en localStorage ni en el servidor); «Tener en cuenta» añade plantillas. El chat empieza con el prompt del asistente (editable = «mi propio
+// prompt»), que se manda oculto como primer mensaje; la IA pregunta lo que le falte. Cuando una respuesta trae el plan («RUTINA:…») se muestra plegado
+// con «Revisar y guardar» → la vista previa de siempre; desde ella «Pedir cambios a la IA» vuelve al chat con la conversación intacta. La clave solo
+// viaja en la cabecera x-goog-api-key (geminiPedir). Sin clave, sigue el copiar y pegar. Sin Supabase.
+let chatIA = null;   // { modo, contents: [{ role, parts }], vista: bool }
+async function geminiConversar(contents) {   // como geminiGenerar, con varios turnos (user/model)
+  const ia = claveIA();
+  if (!ia) throw new Error("Pon tu clave de Gemini en Ajustes → IA con tu propia clave.");
+  let modelo = ia.modelo;
+  if (!modelo) { modelo = await comprobarClaveIA(ia.clave); escribir(IA_K, { ...ia, modelo }); }
+  const pedir = m => geminiPedir(GEMINI_API + "/" + m + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ contents, generationConfig: { temperature: 0.4 } }) }, ia.clave, 40000);   // v434: 40 s por intento (antes 60)
+  let c;
+  try { c = await geminiConReserva(ia, modelo, pedir, t => { if (chatIA) $("asiChatEstado").textContent = t; }); }   // v433
+  catch (e) {
+    if (e.status !== 404) throw e;
+    modelo = await comprobarClaveIA(ia.clave); escribir(IA_K, { ...ia, modelo }); c = await pedir(modelo);
+  }
+  const cand = c && c.candidates && c.candidates[0];
+  const texto = ((cand && cand.content && cand.content.parts) || []).map(p => p.text || "").join("").trim();
+  if (!texto) throw new Error((c && c.promptFeedback && c.promptFeedback.blockReason) || (cand && cand.finishReason === "SAFETY") ? "Gemini no ha querido responder a esto." : "Gemini no ha devuelto texto. Prueba de nuevo.");
+  return texto;
+}
+function planEnTexto(t) {   // el bloque «RUTINA:…» de una respuesta (sin el texto de antes ni las marcas ```)
+  const s = String(t || "").replace(/```[a-zA-Z]*\n?/g, ""), i = s.search(/^\s*RUTINA\s*:/m);
+  return i < 0 ? "" : s.slice(i).trim();
+}
+function resumenPlanChat(plan) {
+  const r = leerRutina(prepararTextoImportado(plan, "Plan"));
+  if (r.error) return null;
+  const ses = r.bloques.reduce((a, b) => a + b.sesiones.length, 0);
+  return "«" + r.nombre.replace(/_/g, " ") + "»" + (r.multi ? " · " + r.bloques.length + " semanas" : "") + " · " + plural(ses, "sesión", "sesiones");
+}
+function pintarChatIA() {
+  const caja = $("asiMsgs"); caja.textContent = "";
+  if (!chatIA) return;
+  chatIA.contents.forEach((c, i) => {
+    const texto = c.parts.map(p => p.text || "").join("");
+    if (i === 0) {   // el prompt de partida va plegado
+      const d = document.createElement("details"); d.className = "chat-prompt";
+      const s = document.createElement("summary"); s.textContent = "Prompt enviado a la IA (ver)";
+      const pre = document.createElement("pre"); pre.textContent = texto; d.append(s, pre); caja.appendChild(d); return;
+    }
+    const b = document.createElement("div"); b.className = "chat-msg " + (c.role === "user" ? "chat-yo" : "chat-ia");
+    const plan = c.role === "model" ? planEnTexto(texto) : "";
+    const antes = plan ? texto.slice(0, texto.search(/^\s*RUTINA\s*:/m)).replace(/```[a-zA-Z]*\s*$/, "").trim() : texto;
+    if (antes) { const p = document.createElement("p"); p.className = "chat-txt"; p.textContent = antes; b.appendChild(p); }
+    if (plan) {
+      const res = resumenPlanChat(plan);
+      const box = document.createElement("div"); box.className = "chat-plan";
+      const t = document.createElement("b"); t.textContent = res ? "📋 Plan listo: " + res : "📋 Plan (la app no lo puede leer entero; revísalo o pide que lo corrija)";
+      const d = document.createElement("details"); const s = document.createElement("summary"); s.textContent = "Ver texto"; const pre = document.createElement("pre"); pre.textContent = plan; d.append(s, pre);
+      const ir = document.createElement("button"); ir.type = "button"; ir.className = "anadir chat-revisar"; ir.textContent = "Revisar y guardar";
+      ir.addEventListener("click", () => revisarPlanChat(plan));
+      box.append(t, d, ir); b.appendChild(box);
+    }
+    caja.appendChild(b);
+  });
+  caja.scrollTop = caja.scrollHeight;
+  const ult = caja.lastElementChild; if (ult && ult.scrollIntoView) ult.scrollIntoView({ block: "nearest" });
+}
+function verChatIA(si) {
+  $("asiPaso").hidden = si; $("asiChatCaja").hidden = !si;
+  if (si) { pintarChatIA(); $("asiEntrada").focus({ preventScroll: true }); }
+}
+async function enviarChatIA(texto) {
+  if (!chatIA || iaCtrl) return;
+  const t = String(texto || "").trim(); if (!t) return;
+  chatIA.contents.push({ role: "user", parts: [{ text: t }] });
+  $("asiEntrada").value = ""; pintarChatIA();
+  await responderChatIA();
+}
+async function responderChatIA() {
+  const yo = chatIA;
+  $("asiChatEstado").textContent = "La IA está escribiendo…"; $("asiEnviar").disabled = true; $("asiReintentar").hidden = true;
+  try {
+    const r = await geminiConversar(yo.contents.map(c => ({ role: c.role, parts: c.parts.map(p => ({ text: p.text })) })));
+    if (chatIA !== yo) return;   // se cerró o se empezó otra mientras tanto
+    yo.contents.push({ role: "model", parts: [{ text: r }] });
+    const guardado = (claveIA() || {}).modelo;
+    $("asiChatEstado").textContent = ultimoModeloIA && guardado && ultimoModeloIA !== guardado ? "Ha respondido " + ultimoModeloIA.replace(/^models\//, "") + " porque " + guardado.replace(/^models\//, "") + (ultimoMotivoIA === "cupo" ? " ha gastado su cupo." : " tenía mucha demanda.") : "";   // v433/v435
+  } catch (e) {
+    if (chatIA !== yo) return;
+    $("asiChatEstado").textContent = (e && e.message) || "No se ha podido hablar con Gemini.";
+    $("asiReintentar").hidden = false;
+  } finally {
+    if (chatIA === yo) { $("asiEnviar").disabled = false; pintarChatIA(); }
+  }
+}
+function empezarChatIA() {
+  const modo = $("dlgAsistente").dataset.modo, prompt = $("asiTexto").value.trim();
+  if (!modo || !prompt || !claveIA()) return;
+  chatIA = { modo, contents: [{ role: "user", parts: [{ text: prompt }] }], vista: false };
+  $("asiEntrada").placeholder = modo === "duda" ? "Escribe tu duda…" : modo === "libre" ? "Pregunta lo que quieras, pide un entreno o cuenta una sugerencia…" : "Contesta a la IA o escribe lo que quieras…";
+  verChatIA(true);
+  responderChatIA();
+}
+function revisarPlanChat(plan) {
+  if (!chatIA) return;
+  chatIA.vista = true;
+  $("dlgAsistente").close();
+  abrirIA("pegar");
+  $("iaRespuesta").value = plan;
+  $("iaRevisar").click();
+  if ($("dlgIA").open) $("iaRespuesta").blur();
+}
+function pedirCambiosChat() {
+  if (!chatIA) return;
+  chatIA.vista = false;
+  $("dlgIA").close();
+  $("asiTit").textContent = TIT_ASISTENTE[chatIA.modo] || "✨ Añadir con IA";
+  if (!$("dlgAsistente").open) $("dlgAsistente").showModal();
+  verChatIA(true);
+  $("asiEntrada").placeholder = "¿Qué quieres cambiar? Por ejemplo «quita las zancadas» o «hazlo de 3 días»";
+}
+function olvidarChatIA() { chatIA = null; $("asiMsgs").textContent = ""; $("asiChatEstado").textContent = ""; $("asiReintentar").hidden = true; $("asiEntrada").value = ""; }
+let chatDirectoIA = false;   // v433: «💬 Chatear con mi IA» abre el asistente y, al elegir, empieza el chat
 function abrirAsistenteIA(m) {
+  olvidarChatIA();   // v431: cada vez que se abre, conversación nueva
   verAsistente(m);
   if (!$("dlgAsistente").open) $("dlgAsistente").showModal();
 }
@@ -13508,6 +13754,22 @@ $("asiCopiar").addEventListener("click", () => {
   });
 });
 $("asiPegar").addEventListener("click", () => { $("dlgAsistente").close(); abrirIA("pegar"); $("iaRespuesta").focus(); });
+// v431 (MEJ-IA-CHAT)
+$("asiChat").addEventListener("click", empezarChatIA);
+$("iaChatAbrir").addEventListener("click", () => { chatDirectoIA = !!claveIA(); abrirAsistenteIA(""); });   // v433
+$("asiEnviar").addEventListener("click", () => enviarChatIA($("asiEntrada").value));
+$("asiEntrada").addEventListener("keydown", ev => { if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); enviarChatIA($("asiEntrada").value); } });
+$("asiReintentar").addEventListener("click", () => { if (chatIA && !iaCtrl && chatIA.contents[chatIA.contents.length - 1].role === "user") responderChatIA(); });
+$("asiChatVolver").addEventListener("click", () => verChatIA(false));
+$("asiReiniciar").addEventListener("click", () => { if (iaCtrl) { iaCtrl.porUsuario = true; iaCtrl.abort(); } empezarChatIA(); });
+$("dlgAsistente").addEventListener("close", () => {   // se borra al cerrar (decisión del usuario), salvo si se fue a revisar el plan
+  if (chatIA && chatIA.vista) return;
+  if (iaCtrl) { iaCtrl.porUsuario = true; iaCtrl.abort(); }
+  olvidarChatIA();
+});
+$("dlgIA").addEventListener("close", () => { if (chatIA && chatIA.vista && !mesoImportacion) olvidarChatIA(); });
+$("dlgMeso").addEventListener("close", () => setTimeout(() => { if (chatIA && chatIA.vista && !$("dlgIA").open && !$("dlgAsistente").open) olvidarChatIA(); }, 0));
+$("iaPedirCambios").addEventListener("click", pedirCambiosChat);
 pintarRutinas();
 
 // ---------- Ajustes de este dispositivo: barra y salto de los botones − y + ----------
@@ -15505,7 +15767,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v359" + (BETA ? " beta" : "");
+const VERSION_APP = "v360" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";
@@ -16898,6 +17160,22 @@ pintarAvisoNovedades();
 $("ayudaBtn").addEventListener("click", abrirAyuda);
 // v372 (MEJ-UI-020 L7): acceso «?» a la misma Ayuda desde cualquier pestaña (en PC, en la cabecera; en móvil, flotando sobre la barra inferior).
 ["ayudaCab", "ayudaFlota"].forEach(id => $(id).addEventListener("click", abrirAyuda));
+// v438 (MEJ-IA-FLOTANTE): 💬 en cualquier pantalla. Con clave empieza el chat solo; sin clave enseña el asistente con el prompt para copiar y cómo poner la clave
+function abrirIAFlotante() { chatDirectoIA = !!claveIA(); abrirAsistenteIA("libre"); }
+["iaCab", "iaFlota"].forEach(id => $(id).addEventListener("click", abrirIAFlotante));
+$("asiSugerencia").addEventListener("click", () => {   // lo escrito o, si no hay, la última respuesta de la IA (sin un plan), como sugerencia
+  let t = $("asiEntrada").value.trim();
+  if (!t && chatIA) { const ult = chatIA.contents.slice(1).reverse().find(c => c.role === "model"); if (ult) { const x = ult.parts.map(p => p.text || "").join(""); t = (planEnTexto(x) ? x.slice(0, x.search(/^\s*RUTINA\s*:/m)) : x).trim(); } }
+  abrirSug();
+  $("sugTexto").value = t.slice(0, 2000);
+});
+$("iaActiva").addEventListener("change", () => {
+  escribir("ia-activa-v1", $("iaActiva").checked);
+  aplicarIAActiva(); pintarClaveIA(); pintarPlan();
+  if (!iaActiva() && $("dlgAsistente").open) $("dlgAsistente").close();
+  avisoDeshacer($("iaActiva").checked ? "IA activada en este dispositivo" : "IA desactivada: se ocultan sus botones (puedes volver a activarla aquí)", null);
+});
+aplicarIAActiva();
 // v389 (MEJ-VIDEO-001): vídeos cortos de la Ayuda. Están en tutorial/, fuera de la caché del service worker (sw.js no los intercepta),
 // y solo se descargan al pulsar uno. Al cerrar la ventana se para el vídeo y se suelta la descarga.
 (() => {

@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v359">
+<link rel="stylesheet" href="estilos.css?v=v360">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -67,6 +67,7 @@
 <section id="app" hidden>
   <header class="cabecera">
     <h1>Fuerza y Ritmo</h1>
+    <button type="button" class="ia-global ia-cab" id="iaCab" aria-label="Hablar con la IA" title="Hablar con la IA">💬</button>
     <button type="button" class="ayuda-global ayuda-cab" id="ayudaCab" aria-label="Ayuda" title="Ayuda">?</button>
   </header>
   <nav class="tabbar" role="tablist" aria-label="Secciones">
@@ -77,6 +78,7 @@
     <button type="button" role="tab" id="tabPlan" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4.5V3h6v1.5M8.5 10h7M8.5 14h7M8.5 18h4"/></svg><span>Ajustes</span></button>
   </nav>
   <button type="button" class="ayuda-global ayuda-flota" id="ayudaFlota" aria-label="Ayuda" title="Ayuda">?</button>
+  <button type="button" class="ia-global ia-flota" id="iaFlota" aria-label="Hablar con la IA" title="Hablar con la IA">💬</button>
 
   <div id="vistaSemana">
     <nav class="nav" id="navSemana" aria-label="Cambiar de semana">
@@ -179,12 +181,12 @@
       <div class="lista-tarjetas" id="listaPlantillas"></div>
     </section>
     <section class="plan-sec" data-sec="mesociclos">
-      <div class="sec-cab"><h3>Mesociclos</h3><span class="sec-botones"><button type="button" class="nav-btn ia-btn" data-asistente="meso">✨ Con IA</button><button type="button" class="nav-btn" id="selMesoEntrar" hidden>Seleccionar</button><label class="nav-btn meso-doc-btn" title="Importar un plan de varias semanas desde un documento o una foto">Importar…<input type="file" id="mesoDocArchivo" accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xls,.ods,image/*,application/pdf" hidden></label><button type="button" class="nav-btn" id="nuevoMeso">+ Nuevo</button></span></div>
+      <div class="sec-cab"><h3>Mesociclos</h3><span class="sec-botones"><button type="button" class="nav-btn ia-btn" data-asistente="meso">✨ Con IA</button><button type="button" class="nav-btn" id="selMesoEntrar" hidden>Seleccionar</button><button type="button" class="nav-btn meso-doc-btn" id="mesoImportar" title="Importar un plan de varias semanas (el mismo importador de «Crear o importar»)">Importar…</button><input type="file" id="mesoDocArchivo" accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xls,.ods,image/*,application/pdf" hidden><button type="button" class="nav-btn" id="nuevoMeso">+ Nuevo</button></span></div>
       <div class="lista-tarjetas" id="listaMesos"></div>
     </section>
     <section class="plan-sec" data-sec="documento">
-      <h3>Importar entrenamiento</h3>
-      <p class="vacio-lista">Trae un entrenamiento o un plan que ya tengas: un documento (PDF, Word, Excel, CSV o texto) o su texto pegado. La app lo lee y te enseña una vista previa para revisarlo; no guarda nada hasta que eliges dónde.</p>
+      <h3>Importar entrenamiento o mesociclo</h3>
+      <p class="vacio-lista">Trae un entrenamiento o un plan de varias semanas que ya tengas: un documento (PDF, Word, Excel, CSV o texto), una foto o su texto pegado. La app detecta qué es: un entreno lo revisas y eliges día o plantilla; un plan por semanas abre el editor de mesociclo; si son varias sesiones sin semanas, te pregunta. No guarda nada hasta que eliges.</p>
       <div class="botonera"><label class="anadir doc-btn">Importar documento…<input type="file" id="iaDocArchivo" accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xls,.ods,image/*,application/pdf" hidden></label><button type="button" class="nav-btn" id="impTextoAbrir">Pegar texto</button></div>
       <p class="menu-det nota" id="docNotaIA">Con tu clave de Gemini (Ajustes → IA con tu propia clave), la IA lee e interpreta el documento o la foto directamente y te enseña el resultado. Sin clave, la app reconoce su propio formato y planes sencillos (por ejemplo «Sentadilla: 3x10»); una foto o un PDF escaneado no tienen texto que leer: te prepara un prompt para tu IA («Enviar a mi IA» en el móvil, «Abrir ChatGPT» o «Abrir Gemini» en el ordenador, o copiándolo). Si el plan trae ejercicios que no tienes, la app te pregunta antes de crearlos.</p>
     </section>
@@ -196,7 +198,7 @@
     <section class="plan-sec" data-sec="ia">
       <h3>Crear con IA</h3>
       <p class="vacio-lista">«✨ Asistente IA»: la IA te hace las preguntas una a una y te da el entreno o el mesociclo. «Crear con IA»: eliges tú el objetivo en un formulario. En los dos, copias el prompt, lo pegas en ChatGPT, Claude u otra IA y pegas aquí su respuesta: la app crea las plantillas (o el mesociclo) y los ejercicios que falten.</p>
-      <div class="botonera"><button type="button" class="anadir" data-asistente="">✨ Asistente IA</button><button type="button" class="nav-btn" id="iaAbrir">Crear con IA</button><button type="button" class="nav-btn" id="iaPegarAbrir">Pegar entreno de IA</button></div>
+      <div class="botonera"><button type="button" class="anadir" id="iaChatAbrir" hidden>💬 Chatear con mi IA</button><button type="button" class="anadir" data-asistente="">✨ Asistente IA</button><button type="button" class="nav-btn" id="iaAbrir">Crear con IA</button><button type="button" class="nav-btn" id="iaPegarAbrir">Pegar entreno de IA</button></div>
     </section>
     <section class="plan-sec" data-sec="rutinas">
       <h3>Rutinas tipo</h3>
@@ -240,6 +242,7 @@
     <section class="plan-sec" data-sec="iaclave">
       <h3>IA con tu propia clave</h3>
       <p class="vacio-lista">Con tu clave de Gemini (Google), la IA lee e interpreta los documentos y las fotos que importas y crea planes desde «Crear con IA», sin copiar ni pegar. Siempre ves el resultado antes de guardarlo.</p>
+      <label class="permiso ia-activa"><input type="checkbox" id="iaActiva" checked> Usar la IA en la app (si lo quitas, se ocultan todos sus botones en este dispositivo)</label>
       <p class="ia-clave-estado" id="iaClaveEstado" role="status"></p>
       <label class="campo">Clave de Gemini <input id="iaClaveInput" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Pega aquí tu clave"></label>
       <div class="botonera"><button type="button" class="anadir" id="iaClaveGuardar">Guardar y comprobar</button><button type="button" class="nav-btn" id="iaClaveBorrar" hidden>Borrar clave</button></div>
@@ -248,7 +251,7 @@
         <ol>
           <li>Abre <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> y entra con tu cuenta de Google.</li>
           <li>Pulsa «Create API key» (crear clave de API).</li>
-          <li>Copia la clave, pégala aquí arriba y pulsa «Guardar y comprobar».</li>
+          <li>Copia la clave (empieza por «AIza» o «AQ.»), pégala aquí arriba y pulsa «Guardar y comprobar».</li>
         </ol>
         <p>El nivel gratuito tiene un límite de peticiones al día, de sobra para importar planes de vez en cuando. Si lo superas, espera o activa la facturación en tu cuenta de Google (pagas tú, por uso). Una suscripción de ChatGPT Plus o Gemini Advanced no sirve como clave.</p>
       </details>
@@ -806,6 +809,7 @@
   </div>
   <div id="iaGuardarBarra" hidden>
     <p id="iaMensaje" class="aviso" role="alert"></p>
+    <button type="button" class="nav-btn" id="iaPedirCambios" hidden>💬 Pedir cambios a la IA</button>
     <button type="button" class="anadir" id="iaContinuar">Elegir destino y guardar…</button>
   </div>
 </dialog>
@@ -835,9 +839,20 @@
     <div id="asiPaso" hidden>
       <ol class="asi-pasos" id="asiPasos"></ol>
       <label class="campo" id="asiRefL">Tener en cuenta <select id="asiRef"></select></label>
-      <label class="campo">Prompt para la IA <textarea id="asiTexto" readonly rows="7"></textarea></label>
+      <label class="campo">Prompt para la IA (puedes cambiarlo) <textarea id="asiTexto" rows="7"></textarea></label>
+      <p class="menu-det nota" id="asiChatNota" hidden>Con tu clave de Gemini (Ajustes → IA con tu propia clave) puedes chatear aquí mismo, sin copiar y pegar.</p>
       <p class="menu-det nota" id="asiAviso" role="status"></p>
       <div class="d-botones"><button type="button" class="nav-btn" id="asiVolver">‹ Otra opción</button><button type="button" class="nav-btn" id="asiPegar">Pegar la respuesta</button><button type="button" class="anadir" id="asiCopiar">Copiar prompt</button></div>
+      <div class="d-botones"><button type="button" class="anadir" id="asiChat" hidden>💬 Chatear aquí con mi IA</button></div>
+    </div>
+    <div id="asiChatCaja" class="asi-chat" hidden>
+      <div class="chat-msgs" id="asiMsgs" aria-live="polite"></div>
+      <p class="menu-det nota" id="asiChatEstado" role="status"></p>
+      <button type="button" class="nav-btn" id="asiReintentar" hidden>Reintentar</button>
+      <label class="campo">Tu mensaje <textarea id="asiEntrada" rows="2"></textarea></label>
+      <button type="button" class="enlace" id="asiSugerencia">📨 Mandar como sugerencia o fallo…</button>
+      <p class="menu-det nota">La conversación va a Google con tu clave de Gemini y se borra al cerrar esta ventana.</p>
+      <div class="d-botones"><button type="button" class="nav-btn" id="asiChatVolver">‹ Volver al prompt</button><button type="button" class="nav-btn" id="asiReiniciar">Empezar de nuevo</button><button type="button" class="anadir" id="asiEnviar">Enviar</button></div>
     </div>
   </div>
 </dialog>
@@ -1320,6 +1335,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v359"></script>
+<script src="app.js?v=v360"></script>
 </body>
 </html>

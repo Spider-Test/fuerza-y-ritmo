@@ -13040,6 +13040,16 @@ async function abrirMesoConfirmado() {
   if (!(await confirmarNuevosIA(r)) || rutinaIA !== r) return;
   abrirMesoImportado();
 }
+// v436 (MEJ-IMP-UNICO, decisión del usuario 23/12/2026): un solo importador («Crear o importar › Importar entrenamiento o mesociclo») que detecta:
+// un entreno → vista previa; plan por semanas → editor de mesociclo; varias sesiones sin semanas → pregunta. Mesociclos tiene un acceso pequeño al mismo.
+function preguntarVariasSesionesIA() {
+  const r = rutinaIA; if (!r) return;
+  const n = r.bloques.reduce((a, b) => a + b.sesiones.length, 0);
+  abrirMenu("Varias sesiones", n + " sesiones sin semanas. ¿Cómo lo guardo?", [
+    { texto: "Como mesociclo (un plan de semanas)", accion: () => { if (rutinaIA === r) abrirMesoConfirmado(); } },
+    { texto: "Como entrenos sueltos (cada uno en un día o como plantilla)", accion: () => {} }
+  ]);
+}
 function orientarImportacionIA() {
   const tipo = tipoRutinaImportada(rutinaIA);
   // v391: con ejercicios nuevos, el mesociclo pasa por la vista previa y se pregunta antes de crearlos (si se cancela, se quedan aquí para vincularlos)
@@ -13050,8 +13060,9 @@ function orientarImportacionIA() {
   $("iaAvisoDias").textContent = tipo === "entrenamiento"
     ? "Edita las partes y los ejercicios aquí. Los cambios no se guardan hasta que elijas dónde añadir el entreno."
     : tipo === "mesociclo" ? "Es un plan de varias semanas. Revisa los ejercicios que no tienes y pulsa «Abrir editor de mesociclo»."
-    : "Hay varias sesiones, pero no se indica una duración en semanas. Elige una sesión para el calendario o abre el editor de mesociclo para organizar el plan.";
+    : "Hay varias sesiones sin semanas: guárdalas como mesociclo (plan de semanas) o como entrenos sueltos (cada una en un día o como plantilla).";
   $("iaVistaCaja").scrollIntoView({ block: "start" });
+  if (tipo === "elegir" && !aMeso) preguntarVariasSesionesIA();   // v436 (MEJ-IMP-UNICO): el importador único pregunta qué es
   if (aMeso) abrirMesoConfirmado();
 }
 function abrirMesoImportado() {
@@ -13246,7 +13257,12 @@ function errorGemini(status, cuerpo) {
   const e = (cuerpo && cuerpo.error) || {}, m = String(e.message || ""), st = String(e.status || ""), det = JSON.stringify(e.details || "");
   if (/API_KEY_INVALID|API key not valid|API key expired/i.test(m + det)) return "Google no acepta la clave. Revísala en Ajustes → IA con tu propia clave.";
   if (/location|region|country/i.test(m) || st === "FAILED_PRECONDITION") return "Google no permite usar el nivel gratuito de esta clave desde aquí: activa la facturación en tu cuenta de Google o usa «Enviar a mi IA».";
-  if (status === 429 || st === "RESOURCE_EXHAUSTED") return "Tu clave ha llegado a su límite por ahora (nivel gratuito). Prueba más tarde o usa «Enviar a mi IA».";
+  if (status === 429 || st === "RESOURCE_EXHAUSTED") {   // v435: por minuto o por día (Google lo dice en «details»), con la hora a la que se renueva el diario
+    if (/PerMinute|per minute/i.test(m + det)) return "Tu clave ha hecho demasiadas peticiones en un minuto (límite gratuito de Google). Espera un minuto y pulsa «Reintentar».";
+    const h = horaRenuevaCupoGemini(), cuando = h ? " Se renueva cada día hacia las " + h + "." : " Se renueva cada día.";
+    if (/PerDay|per day|daily/i.test(m + det)) return "Tu clave gratuita ha gastado su cupo de Gemini de hoy (lo dice Google; no es la app)." + cuando + " Mientras, puedes usar «Enviar a mi IA» o copiar el prompt.";
+    return "Tu clave ha llegado al límite gratuito de Google por ahora. Si es el de un minuto, espera un poco; el de cada día se renueva hacia las " + (h || "9:00") + ". Mientras, puedes usar «Enviar a mi IA».";
+  }
   if (/ACCESS_TOKEN_TYPE_UNSUPPORTED/i.test(m + det)) return "Google no acepta este tipo de clave para Gemini desde la app. Crea otra clave en Google AI Studio o usa «Enviar a mi IA».";   // v432 (claves «AQ.»)
   if (status === 401 || status === 403) return "La clave no tiene permiso para usar Gemini. Revísala en Google AI Studio.";
   if (status === 503 || st === "UNAVAILABLE") return "Gemini tiene mucha demanda ahora mismo (lo dice Google; no es tu clave ni la app). Prueba en unos minutos.";   // v433
@@ -13265,7 +13281,7 @@ async function geminiPedir(url, opciones, clave, ms = 90000) {
       throw e;
     }
     const cuerpo = await r.json().catch(() => null);
-    if (!r.ok) { const e = new Error(errorGemini(r.status, cuerpo)); e.status = r.status; throw e; }
+    if (!r.ok) { const e = new Error(errorGemini(r.status, cuerpo)); e.status = r.status; throw e; }   // v435: el mensaje del 429 ya distingue cupo diario y por minuto
     return cuerpo;
   } finally { clearTimeout(t); if (iaCtrl === ctrl) iaCtrl = null; }
 }
@@ -13286,7 +13302,15 @@ async function comprobarClaveIA(clave) {
 // v433: Google a veces responde «This model is currently experiencing high demand» (503) o tarda muchísimo con el modelo más nuevo. Entonces:
 // un reintento corto con el mismo modelo y, si sigue igual, hasta 3 modelos «flash» más de la clave (del más nuevo al más antiguo; sin lite, imagen,
 // voz ni preview). El modelo guardado no cambia (la saturación suele ser pasajera). ultimoModeloIA dice cuál respondió.
-let ultimoModeloIA = "";
+let ultimoModeloIA = "", ultimoMotivoIA = "", modelosGeminiSesion = null;   // v435: motivo del cambio de modelo y lista de modelos (una vez por sesión)
+// El cupo gratuito diario de Gemini se renueva a medianoche de California: hora local equivalente (en España, hacia las 9:00)
+function horaRenuevaCupoGemini() {
+  try {
+    const ahora = new Date(), la = new Date(ahora.toLocaleString("en-US", { timeZone: "America/Los_Angeles" })), fin = new Date(la);
+    fin.setHours(24, 0, 0, 0);
+    return new Date(ahora.getTime() + (fin - la)).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" });
+  } catch { return ""; }
+}
 function modelosReservaGemini(lista, actual) {
   // v434: comprobado en la app real (23/12/2026): con mucha demanda los «flash» grandes (3.8, 3.7, 3.6, 3.5) daban 503 o tardaban más de 25 s,
   // mientras los «lite» respondían en menos de 1 s. Por eso primero los «lite» (2, del más nuevo) y después un «flash» grande más.
@@ -13297,20 +13321,24 @@ function modelosReservaGemini(lista, actual) {
   return [...orden(ok.filter(m => /lite/.test(m.name))).slice(0, 2), ...orden(ok.filter(m => !/lite/.test(m.name))).slice(0, 1)];
 }
 async function geminiConReserva(ia, modelo, pedir, avisar) {
-  const saturado = e => e && (e.status === 503 || e.tiempo);
+  // v435: gasta poco cupo. Saturado (503 o tiempo agotado): sin repetir con el mismo modelo, hasta 2 modelos de reserva («lite» primero).
+  // Cupo agotado (429): UNA vez el primer «lite» (en Google cada modelo suele tener su propio cupo). Como mucho 3 peticiones de generación por intento;
+  // la lista de modelos se pide una sola vez por sesión.
+  const saturado = e => e && (e.status === 503 || e.tiempo), cupo = e => e && e.status === 429;
   const corto = n => String(n || "").replace(/^models\//, "");
-  try { const c = await pedir(modelo); ultimoModeloIA = modelo; return c; }
+  try { const c = await pedir(modelo); ultimoModeloIA = modelo; ultimoMotivoIA = ""; return c; }
   catch (e) {
-    if (!saturado(e)) throw e;
-    if (avisar) avisar("Gemini tiene mucha demanda; lo intento otra vez…");
-    await new Promise(r => setTimeout(r, 2500));
-    try { const c = await pedir(modelo); ultimoModeloIA = modelo; return c; } catch (e2) { if (!saturado(e2)) throw e2; }
-    let otros = [];
-    try { const l = await geminiPedir(GEMINI_API + "/models?pageSize=200", { method: "GET" }, ia.clave, 20000); otros = modelosReservaGemini(l && l.models, modelo).slice(0, 3); } catch { /* sin lista: se queda con el aviso */ }
+    if (!saturado(e) && !cupo(e)) throw e;
+    if (!modelosGeminiSesion) { try { const l = await geminiPedir(GEMINI_API + "/models?pageSize=200", { method: "GET" }, ia.clave, 20000); modelosGeminiSesion = (l && l.models) || []; } catch { /* sin lista: no hay reserva */ } }
+    const otros = modelosReservaGemini(modelosGeminiSesion || [], modelo).slice(0, cupo(e) ? 1 : 2);
+    let ultimo = e;
     for (const m of otros) {
-      if (avisar) avisar("Gemini tiene mucha demanda; pruebo con " + corto(m) + "…");
-      try { const c = await pedir(m); ultimoModeloIA = m; return c; } catch (e3) { if (!saturado(e3) && e3.status !== 404) throw e3; }
+      if (avisar) avisar((cupo(e) ? "Tu clave ha gastado el cupo de " + corto(modelo) + "; pruebo con " : "Gemini tiene mucha demanda; pruebo con ") + corto(m) + "…");
+      try { const c = await pedir(m); ultimoModeloIA = m; ultimoMotivoIA = cupo(e) ? "cupo" : "demanda"; return c; }
+      catch (e2) { ultimo = e2; if (!saturado(e2) && !cupo(e2) && e2.status !== 404) throw e2; }
     }
+    if (cupo(ultimo)) throw ultimo;
+    if (cupo(e)) throw e;
     const err = new Error("Gemini tiene mucha demanda ahora mismo (lo dice Google; no es tu clave ni la app)" + (otros.length ? " y tampoco han respondido otros modelos" : "") + ". Prueba de nuevo en unos minutos.");
     err.status = 503; throw err;
   }
@@ -13452,6 +13480,10 @@ $("iaCompartir").addEventListener("click", async () => {
   $("iaCopiarAviso").textContent = (ok ? "Prompt copiado. En " + web + ", pégalo" : "Copia el prompt (botón «Copiar prompt») y pégalo en " + web) +
     (docArchivo && docIA ? ", adjunta «" + docArchivo.name + "»" : "") + " y, cuando conteste, copia su respuesta y pégala aquí en el paso 2.";
 }));
+$("mesoImportar").addEventListener("click", () => abrirMenu("Importar un mesociclo", "Es el mismo importador de «Crear o importar»: un plan por semanas abre el editor de mesociclo, sin crear plantillas.", [   // v436
+  { texto: "Importar documento o foto…", accion: () => $("mesoDocArchivo").click() },
+  { texto: "Pegar texto", accion: () => { abrirIA("pegar"); importMeso = true; $("iaRespuesta").focus(); } }
+]));
 $("mesoDocArchivo").addEventListener("change", ev => { const f = ev.target.files[0]; ev.target.value = ""; if (f) importarDocumento(f, { meso: true }); });
 // Ajustes → IA con tu propia clave
 function pintarClaveIA() {
@@ -13684,7 +13716,7 @@ async function responderChatIA() {
     if (chatIA !== yo) return;   // se cerró o se empezó otra mientras tanto
     yo.contents.push({ role: "model", parts: [{ text: r }] });
     const guardado = (claveIA() || {}).modelo;
-    $("asiChatEstado").textContent = ultimoModeloIA && guardado && ultimoModeloIA !== guardado ? "Ha respondido " + ultimoModeloIA.replace(/^models\//, "") + " porque " + guardado.replace(/^models\//, "") + " tenía mucha demanda." : "";   // v433
+    $("asiChatEstado").textContent = ultimoModeloIA && guardado && ultimoModeloIA !== guardado ? "Ha respondido " + ultimoModeloIA.replace(/^models\//, "") + " porque " + guardado.replace(/^models\//, "") + (ultimoMotivoIA === "cupo" ? " ha gastado su cupo." : " tenía mucha demanda.") : "";   // v433/v435
   } catch (e) {
     if (chatIA !== yo) return;
     $("asiChatEstado").textContent = (e && e.message) || "No se ha podido hablar con Gemini.";
@@ -15758,7 +15790,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v434" + (BETA ? " beta" : "");
+const VERSION_APP = "v436" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v434">
+<link rel="stylesheet" href="estilos.css?v=v436">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -179,12 +179,12 @@
       <div class="lista-tarjetas" id="listaPlantillas"></div>
     </section>
     <section class="plan-sec" data-sec="mesociclos">
-      <div class="sec-cab"><h3>Mesociclos</h3><span class="sec-botones"><button type="button" class="nav-btn ia-btn" data-asistente="meso">✨ Con IA</button><button type="button" class="nav-btn" id="selMesoEntrar" hidden>Seleccionar</button><label class="nav-btn meso-doc-btn" title="Importar un plan de varias semanas desde un documento o una foto">Importar…<input type="file" id="mesoDocArchivo" accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xls,.ods,image/*,application/pdf" hidden></label><button type="button" class="nav-btn" id="nuevoMeso">+ Nuevo</button></span></div>
+      <div class="sec-cab"><h3>Mesociclos</h3><span class="sec-botones"><button type="button" class="nav-btn ia-btn" data-asistente="meso">✨ Con IA</button><button type="button" class="nav-btn" id="selMesoEntrar" hidden>Seleccionar</button><button type="button" class="nav-btn meso-doc-btn" id="mesoImportar" title="Importar un plan de varias semanas (el mismo importador de «Crear o importar»)">Importar…</button><input type="file" id="mesoDocArchivo" accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xls,.ods,image/*,application/pdf" hidden><button type="button" class="nav-btn" id="nuevoMeso">+ Nuevo</button></span></div>
       <div class="lista-tarjetas" id="listaMesos"></div>
     </section>
     <section class="plan-sec" data-sec="documento">
-      <h3>Importar entrenamiento</h3>
-      <p class="vacio-lista">Trae un entrenamiento o un plan que ya tengas: un documento (PDF, Word, Excel, CSV o texto) o su texto pegado. La app lo lee y te enseña una vista previa para revisarlo; no guarda nada hasta que eliges dónde.</p>
+      <h3>Importar entrenamiento o mesociclo</h3>
+      <p class="vacio-lista">Trae un entrenamiento o un plan de varias semanas que ya tengas: un documento (PDF, Word, Excel, CSV o texto), una foto o su texto pegado. La app detecta qué es: un entreno lo revisas y eliges día o plantilla; un plan por semanas abre el editor de mesociclo; si son varias sesiones sin semanas, te pregunta. No guarda nada hasta que eliges.</p>
       <div class="botonera"><label class="anadir doc-btn">Importar documento…<input type="file" id="iaDocArchivo" accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xls,.ods,image/*,application/pdf" hidden></label><button type="button" class="nav-btn" id="impTextoAbrir">Pegar texto</button></div>
       <p class="menu-det nota" id="docNotaIA">Con tu clave de Gemini (Ajustes → IA con tu propia clave), la IA lee e interpreta el documento o la foto directamente y te enseña el resultado. Sin clave, la app reconoce su propio formato y planes sencillos (por ejemplo «Sentadilla: 3x10»); una foto o un PDF escaneado no tienen texto que leer: te prepara un prompt para tu IA («Enviar a mi IA» en el móvil, «Abrir ChatGPT» o «Abrir Gemini» en el ordenador, o copiándolo). Si el plan trae ejercicios que no tienes, la app te pregunta antes de crearlos.</p>
     </section>
@@ -1331,6 +1331,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v434"></script>
+<script src="app.js?v=v436"></script>
 </body>
 </html>

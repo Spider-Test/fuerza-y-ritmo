@@ -13288,10 +13288,13 @@ async function comprobarClaveIA(clave) {
 // voz ni preview). El modelo guardado no cambia (la saturación suele ser pasajera). ultimoModeloIA dice cuál respondió.
 let ultimoModeloIA = "";
 function modelosReservaGemini(lista, actual) {
+  // v434: comprobado en la app real (23/12/2026): con mucha demanda los «flash» grandes (3.8, 3.7, 3.6, 3.5) daban 503 o tardaban más de 25 s,
+  // mientras los «lite» respondían en menos de 1 s. Por eso primero los «lite» (2, del más nuevo) y después un «flash» grande más.
   const ok = (lista || []).filter(m => m && /^models\/gemini-/.test(m.name || "") && /flash/.test(m.name) && m.name !== actual && (m.supportedGenerationMethods || []).includes("generateContent")
-    && !/(lite|image|tts|audio|live|embedding|thinking|learnlm|robotics|computer|native|preview|exp)/.test(m.name));
+    && !/(image|tts|audio|live|embedding|thinking|learnlm|robotics|computer|native|preview|exp)/.test(m.name));
   const ver = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
-  return ok.sort((a, b) => ver(b.name) - ver(a.name) || a.name.length - b.name.length).map(m => m.name);
+  const orden = a => a.sort((x, y) => ver(y.name) - ver(x.name) || x.name.length - y.name.length).map(m => m.name);
+  return [...orden(ok.filter(m => /lite/.test(m.name))).slice(0, 2), ...orden(ok.filter(m => !/lite/.test(m.name))).slice(0, 1)];
 }
 async function geminiConReserva(ia, modelo, pedir, avisar) {
   const saturado = e => e && (e.status === 503 || e.tiempo);
@@ -13612,7 +13615,7 @@ async function geminiConversar(contents) {   // como geminiGenerar, con varios t
   let modelo = ia.modelo;
   if (!modelo) { modelo = await comprobarClaveIA(ia.clave); escribir(IA_K, { ...ia, modelo }); }
   const pedir = m => geminiPedir(GEMINI_API + "/" + m + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ contents, generationConfig: { temperature: 0.4 } }) }, ia.clave, 60000);
+    body: JSON.stringify({ contents, generationConfig: { temperature: 0.4 } }) }, ia.clave, 40000);   // v434: 40 s por intento (antes 60)
   let c;
   try { c = await geminiConReserva(ia, modelo, pedir, t => { if (chatIA) $("asiChatEstado").textContent = t; }); }   // v433
   catch (e) {
@@ -15755,7 +15758,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v433" + (BETA ? " beta" : "");
+const VERSION_APP = "v434" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

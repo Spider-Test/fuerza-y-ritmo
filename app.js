@@ -1,16 +1,16 @@
-// OFICIAL (candidata v264 = oficial v263 publicada + mejoras de uso en el móvil; base: beta v260 validada): conectada EXCLUSIVAMENTE al proyecto de PRODUCCIÓN.
-const SUPA = "https://qtdvehlewuuljolistlw.supabase.co";
-const CLAVE = "sb_publishable_1W_oC99R9By_5iGixwbEqw_rogdHvoQ";   // clave pública (la misma de la oficial v238); los datos los protegen las reglas de las tablas
-// Barrera de arranque de la OFICIAL (inversa de la de la beta): solo funciona contra producción y fuera de /beta/. Si alguien copia estos
-// archivos en /beta/ o cambia la configuración, la aplicación se detiene antes de hacer ninguna petición (INC-PUB-001).
+// BETA: conectada EXCLUSIVAMENTE al proyecto de pruebas (fuerza-y-ritmo-pruebas). No debe apuntar nunca al de producción.
+const SUPA = "https://qqyedigitphvitejquxo.supabase.co";
+const CLAVE = "sb_publishable_RFPOOdGh5vEkjk3IW6WqHA_FLGgffFi";   // clave pública; los datos los protegen las reglas de las tablas
+// Barrera de arranque: esta beta solo funciona contra el proyecto de pruebas, desde la ruta /beta/ y con la clave publishable de ese proyecto.
+// Si alguien copia aquí archivos de la versión oficial (o al revés), la aplicación se detiene antes de hacer ninguna petición.
 (() => {
-  const URL_PRODUCCION = "https://qtdvehlewuuljolistlw.supabase.co";
-  const mal = SUPA !== URL_PRODUCCION || location.pathname.includes("/beta/");
+  const URL_PRUEBAS = "https://qqyedigitphvitejquxo.supabase.co", CLAVE_PRUEBAS_INICIO = "sb_publishable_RFPOOd";
+  const mal = SUPA !== URL_PRUEBAS || !CLAVE.startsWith(CLAVE_PRUEBAS_INICIO) || !location.pathname.includes("/beta/");
   if (!mal) return;
   document.addEventListener("DOMContentLoaded", () => {
-    document.body.innerHTML = '<main style="font:16px/1.4 -apple-system,system-ui,sans-serif;padding:24px;max-width:34em;margin:auto"><h1>Versión oficial detenida</h1><p>Estos archivos son de la versión oficial y no pueden funcionar aquí. No se ha enviado ninguna petición ni se han tocado datos.</p></main>';
+    document.body.innerHTML = '<main style="font:16px/1.4 -apple-system,system-ui,sans-serif;padding:24px;max-width:34em;margin:auto"><h1>Beta detenida</h1><p>La configuración de esta beta no coincide con el entorno de pruebas, así que no se ha iniciado para no tocar datos reales. No se ha enviado ninguna petición.</p></main>';
   });
-  throw new Error("Oficial detenida: ruta /beta/ o configuración distinta de producción");
+  throw new Error("Beta detenida: configuración distinta del proyecto de pruebas");
 })();
 
 const DIAS = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"];
@@ -78,7 +78,7 @@ const escribir = (k, v) => {
 };
 // Datos de cada día que no son series (ejercicios añadidos aún sin series, entrenos y partes vacíos, su descripción,
 // su letra y su posición): se guardan en el día (tabla entrenos, columna extra) para verlos igual en todos los dispositivos
-const CLAVES_EXTRA = new Set(["orden-grupos-v1", "orden-partes-v1", "pos-partes-v1","bloques-vacios-v1", "bloques-v1", "sesiones-v1", "espera-grupo-v1", "partes-v1", "espera-parte-v1", "espera-nota-v1", "espera-letra-v1", "espera-antes-v1"]);
+const CLAVES_EXTRA = new Set(["orden-grupos-v1", "orden-partes-v1", "pos-partes-v1","bloques-vacios-v1", "bloques-v1", "sesiones-v1", "espera-grupo-v1", "partes-v1", "espera-parte-v1", "espera-nota-v1", "espera-letra-v1", "espera-antes-v1", "nombres-hist-v1"]);
 if (BETA) { document.documentElement.classList.add("beta"); document.title = "Fuerza y Ritmo β"; document.querySelector('meta[name="apple-mobile-web-app-title"]').content = "Fuerza y Ritmo β"; }
 
 // Cada tabla se sincroniza por cuenta; los cambios locales en conflicto se conservan.
@@ -1287,11 +1287,11 @@ function mezclar(tabla, f) {
   return true;
 }
 // ---- Extra de cada día: construirlo desde lo guardado en el dispositivo y aplicarlo cuando llega del servidor ----
-const PROPIEDADES_EXTRA = new Set(["e", "s", "g", "p", "pa", "n", "l", "a", "bv", "og", "op", "pp", "pu"]);   // v349: «rs» (resumen manual de v348) ya no se usa: queda como propiedad desconocida y se conserva (v249)
+const PROPIEDADES_EXTRA = new Set(["e", "s", "g", "p", "pa", "n", "l", "a", "bv", "og", "op", "pp", "hn", "pu"]);   // v349: «rs» (resumen manual de v348) ya no se usa: queda como propiedad desconocida y se conserva (v249)
 function extraDe(f) {
   const pre = f + "|";
   const sub = o => { const r = {}; Object.keys(o || {}).filter(k => k.startsWith(pre)).sort().forEach(k => { r[k.slice(pre.length)] = o[k]; }); return r; };
-  const e = { e: enEspera[f] || [], s: sesionesVacias[f] || [], g: sub(esperaGrupo), p: sub(partesVacias), pa: sub(esperaParte), n: sub(esperaNota), l: sub(esperaLetra), a: sub(esperaAntes), bv: sub(bloquesVacios), og: ordenGrupos[f] || [], op: sub(ordenPartes), pp: sub(posPartes), pu: sub(usoPlant) };
+  const e = { e: enEspera[f] || [], s: sesionesVacias[f] || [], g: sub(esperaGrupo), p: sub(partesVacias), pa: sub(esperaParte), n: sub(esperaNota), l: sub(esperaLetra), a: sub(esperaAntes), bv: sub(bloquesVacios), og: ordenGrupos[f] || [], op: sub(ordenPartes), hn: sub(nombresHist), pp: sub(posPartes), pu: sub(usoPlant) };
   Object.keys(e).forEach(k => { if (Array.isArray(e[k]) ? !e[k].length : !Object.keys(e[k]).length) delete e[k]; });
   // v249: lo que esta versión no conoce (p. ej. propiedades de una versión posterior) se conserva tal cual al volver a serializar el día;
   // las propiedades CONOCIDAS se reconstruyen siempre desde el estado local, así que borrarlas a propósito sigue funcionando
@@ -1311,14 +1311,18 @@ function aplicarExtra(f, e) {
   poner(ordenPartes, e.op);
   poner(posPartes, e.pp);   // v250
   poner(usoPlant, e.pu); escribir("uso-plant-v1", usoPlant);   // v409 (FASE_05 6.1)
+  // v273: «hn» (nombre del entreno de las completadas conservadas por «Vaciar día») se FUSIONA con lo local en vez de reemplazarlo: si el servidor trae un extra sin
+  // «hn» (p. ej. lo reescribió una versión que no lo conocía con datos antiguos), no se pierde el nombre guardado aquí y volcarExtra() lo vuelve a subir. Una entrada
+  // sobrante es inofensiva: el nombre que vale es el `grupo` de la serie si lo tiene, y «Vaciar día» limpia las del día.
+  Object.entries(e.hn || {}).forEach(([k, n]) => { if (typeof n === "string" && n) nombresHist[pre + k] = n; });
   guardarVacios();
-  escribir("bloques-v1", enEspera); guardarSesiones(); escribir("espera-nota-v1", esperaNota); escribir("espera-letra-v1", esperaLetra); escribir("espera-antes-v1", esperaAntes);
+  escribir("bloques-v1", enEspera); guardarSesiones(); escribir("espera-nota-v1", esperaNota); escribir("espera-letra-v1", esperaLetra); escribir("espera-antes-v1", esperaAntes); escribir("nombres-hist-v1", nombresHist);
   aplicandoExtra = false;
 }
 // Tras cambiar algo local, se compara cada día con lo guardado y se marca para subir lo que cambie
 function marcarExtra() {
   if (aplicandoExtra) return;
-  try { esperaAntes; esperaNota; esperaLetra; usoPlant; } catch { return; }   // aún cargando la app
+  try { esperaAntes; esperaNota; esperaLetra; nombresHist; usoPlant; } catch { return; }   // aún cargando la app
   clearTimeout(timerExtra);
   timerExtra = setTimeout(volcarExtra, 400);
 }
@@ -1326,7 +1330,7 @@ function volcarExtra() {
     clearTimeout(timerExtra);
     if (!sesion || sesion.user_id !== cuentaLocal) return;
     const fechas = new Set([...Object.keys(enEspera), ...Object.keys(sesionesVacias), ...Object.keys(ordenGrupos)]);
-    [ordenPartes, posPartes, esperaGrupo, partesVacias, esperaParte, esperaNota, esperaLetra, esperaAntes, bloquesVacios, usoPlant].forEach(o => Object.keys(o || {}).forEach(k => fechas.add(k.split("|")[0])));
+    [ordenPartes, posPartes, esperaGrupo, partesVacias, esperaParte, esperaNota, esperaLetra, esperaAntes, bloquesVacios, nombresHist, usoPlant].forEach(o => Object.keys(o || {}).forEach(k => fechas.add(k.split("|")[0])));
     Object.values(db.entrenos).forEach(x => { if (x.extra && Object.keys(x.extra).length) fechas.add(x.fecha); });
     let hay = false;
     // Guardado interno y automático: no es un paso que deshacer (si no, Ctrl+Z se «gastaba» en él y se perdía el rehacer)
@@ -2520,8 +2524,10 @@ function quitarCopiado() {
   avisoDeshacer("Copia quitada", [["fn", () => { porta = anterior; escribir("portapapeles-v1", anterior); }]]);
 }
 // Pega y deja deshacerlo: todo lo nuevo se puede quitar de golpe
+let sufijoPegado = "";   // v281: aviso de entrenos pegados con sufijo (lo rellena pegarDiaEntero; lo muestra pegarConDeshacer)
 function pegarConDeshacer(dia, hacer) {
   const antes = new Set(Object.keys(db.series));
+  sufijoPegado = "";
   hacer();
   persistir();
   rellenar();
@@ -2530,7 +2536,7 @@ function pegarConDeshacer(dia, hacer) {
   if (!nuevas.length) { avisoDeshacer("No se ha pegado nada (¿el ejercicio copiado se ha borrado?)", null); return; }
   // Si ese ejercicio ya estaba en el mismo entreno y parte, sus series se suman a él (no sale otra tarjeta)
   const yaEstaba = nuevas.some(x => !x.bloque_id && seriesDelDia(x.fecha).some(y => !nuevas.includes(y) && y.ejercicio_id === x.ejercicio_id && !y.bloque_id && (y.grupo || "") === (x.grupo || "") && (y.seccion || "") === (x.seccion || "")));
-  avisoDeshacer("Pegado: " + porta.nombre + " (" + nuevas.length + (nuevas.length === 1 ? " serie" : " series") + ")" + (yaEstaba ? " · añadidas al mismo ejercicio, que ya estaba aquí" : ""), nuevas.map(x => ["series", { ...x, borrado: true }]));
+  avisoDeshacer("Pegado: " + porta.nombre + " (" + nuevas.length + (nuevas.length === 1 ? " serie" : " series") + ")" + (yaEstaba ? " · añadidas al mismo ejercicio, que ya estaba aquí" : "") + sufijoPegado, nuevas.map(x => ["series", { ...x, borrado: true }]));
 }
 function pegar(dia) {
   if (!hayItemsCopiados()) return;
@@ -2573,7 +2579,12 @@ function pegarDiaEntero(dia) {
     const html = antes ? antes + "<br>" + porta.html : porta.html;
     cambiar("entrenos", { ...db.entrenos[dia.id], fecha: dia.id, html, texto: aTexto(html) }, true);
   }
-  pegarItems(dia.id, porta.items);
+  // v281: pegar un entreno o un día entero CREA entrenos nuevos: si en el día ya hay uno con el mismo nombre se pega aparte, con sufijo («Nombre (1)»…), sin mezclar
+  const mapa = {}, reservados = [];
+  porta.items.forEach(it => { const g = it.grupo || ""; if (g && !(g in mapa)) { mapa[g] = nombreEntrenoLibre(dia.id, g, reservados); reservados.push(mapa[g]); } });
+  pegarItems(dia.id, porta.items.map(it => it.grupo && mapa[it.grupo] !== it.grupo ? { ...it, grupo: mapa[it.grupo] } : it));
+  const cambios = Object.keys(mapa).filter(g => mapa[g] !== g);
+  if (cambios.length) sufijoPegado = " · entrenos pegados con sufijo por nombre repetido: " + cambios.map(g => "«" + mapa[g] + "»").join(", ");
 }
 async function guardarPlantilla(nombreSugerido, series, ambito) {   // v413: «ambito» = grupo del entreno guardado, null = el día entero, undefined = sin vínculo (MEJ-LISTAS-006)
   const nombre = await pedirNombre("Guardar como plantilla", nombreSugerido, "Si ya tienes una plantilla con este nombre, se reemplaza.");
@@ -2905,10 +2916,6 @@ function guardarCalentamientoEditado() {
   avisoDeshacer("Calentamiento «" + p.nombre + "» actualizado · las copias ya añadidas no cambian", [["plantillas", antes]]);
 }
 $("dlgCalent").addEventListener("close", () => { ce = null; });
-
-// v267: dias[].id solo se asigna al pintar la pestaña Semana; los menús «Añadir a un día…» lo necesitan aunque aún no se haya pintado (antes: «NaN undefined» y series con fecha vacía).
-// Misma fórmula que pintarSemana (lunes de la semana visible + índice del día).
-function asegurarFechasSemana() { dias.forEach(d => { d.id = iso(sumarDias(lunesVista(), d.i)); }); }
 // v281: nombres de entreno que ya tiene un día (con series, vacíos, con partes o bloques vacíos o con ejercicios en espera). El sin entreno («») no cuenta
 function nombresEntrenoDia(fecha) {
   const s = new Set(seriesDelDia(fecha).map(x => x.grupo || ""));
@@ -2949,6 +2956,70 @@ function elegirPlantilla(titulo, alElegir) {
   abrirMenu(titulo, ps.length ? "" : "Aún no tienes plantillas. Monta un entrenamiento en un día y usa «Guardar ejercicios como plantilla».",
     ps.map(p => ({ texto: p.nombre + " · " + resumenItems(p.items || []) + (esPlantillaCalentamiento(p) ? " · calentamiento" : ""), accion: () => alElegir(p) })));
 }
+// ---------- v272: «Vaciar día» (quita entrenamientos, partes, bloques y lo pendiente; CONSERVA las series completadas) con confirmación y Deshacer completo ----------
+// Decisión del usuario: las series completadas siguen ACTIVAS (mismos id, valores realizados, fecha y estado «hecha»; no se marcan borradas), así que siguen
+// en el historial y en Marcas. Solo pierden su contenedor: pasan a ejercicios sueltos de ese día (grupo y parte vacíos, sin bloque ni ronda, `copia` 0 y sin
+// «letra nueva»); conservan su `orden`, su nota y su calentamiento. Las series PENDIENTES se marcan borradas y se vacía la estructura local del día (entrenos y
+// partes vacíos, ejercicios añadidos sin series, bloques vacíos, descripciones, letras, posiciones y órdenes). No toca otros días, plantillas, listas ni mesociclos,
+// ni la nota/esfuerzo del día. Sin cambios de esquema: solo cambian columnas que ya existen. El Deshacer restaura series (todas las filas completas) y estructura.
+const mapasEstructura = () => ({ esperaGrupo, esperaParte, esperaNota, esperaLetra, esperaAntes, partesVacias, ordenPartes, posPartes, bloquesVacios, esperaOrden, nombresHist });
+function instantaneaEstructura(f) {
+  const pre = f + "|", r = { enEspera: enEspera[f] ? copiaJson(enEspera[f]) : null, sesiones: sesionesVacias[f] ? copiaJson(sesionesVacias[f]) : null, og: ordenGrupos[f] ? copiaJson(ordenGrupos[f]) : null, mapas: {} };
+  Object.entries(mapasEstructura()).forEach(([n, m]) => { r.mapas[n] = {}; Object.keys(m).filter(x => x.startsWith(pre)).forEach(x => { r.mapas[n][x] = copiaJson(m[x]); }); });
+  return r;
+}
+function ponerEstructura(f, snap) {   // snap = null → vacía la estructura del día
+  const pre = f + "|";
+  const poner = (obj, k, v) => { if (v === null || v === undefined) delete obj[k]; else obj[k] = copiaJson(v); };
+  poner(enEspera, f, snap && snap.enEspera); poner(sesionesVacias, f, snap && snap.sesiones); poner(ordenGrupos, f, snap && snap.og);
+  Object.entries(mapasEstructura()).forEach(([n, m]) => {
+    Object.keys(m).filter(x => x.startsWith(pre)).forEach(x => delete m[x]);
+    if (snap) Object.entries(snap.mapas[n] || {}).forEach(([k, v]) => { m[k] = copiaJson(v); });
+  });
+  guardarEspera(); guardarSesiones(); guardarVacios(); guardarEsperaOrden();
+  escribir("espera-nota-v1", esperaNota); escribir("espera-letra-v1", esperaLetra); escribir("espera-antes-v1", esperaAntes); escribir("nombres-hist-v1", nombresHist);
+}
+// Qué hace «Vaciar día» con lo que hay: recuentos para la confirmación
+function resumenVaciarDia(dia) {
+  const f = dia.id, series = seriesDelDia(f), pre = f + "|";
+  const gs = gruposDelDia(f), nPartes = gs.reduce((a, g) => a + nombresPartes(f, g).filter(Boolean).length, 0);
+  const nBloques = new Set(series.filter(x => x.bloque_id).map(x => x.bloque_id)).size + Object.keys(bloquesVacios).filter(k => k.startsWith(pre)).length;
+  const hechas = series.filter(hecha), pend = series.filter(x => !hecha(x));
+  return { gs: gs.length, nPartes, nBloques, hechas: hechas.length, pend: pend.length, sinSeries: (enEspera[f] || []).length };
+}
+function textoVaciarDia(dia) {
+  const r = resumenVaciarDia(dia), pl = (n, a, b) => n + " " + (n === 1 ? a : b);
+  return "se quitan " + pl(r.gs, "entreno", "entrenos") + ", " + pl(r.nPartes, "parte", "partes") + " y " + pl(r.nBloques, "bloque", "bloques") + " de este día. " +
+    "Se CONSERVAN " + pl(r.hechas, "serie completada", "series completadas") + " como ejercicios sueltos del día (siguen en el historial y en Marcas, con sus valores, fecha y estado). " +
+    "Se ELIMINAN " + pl(r.pend, "serie pendiente", "series pendientes") + (r.sinSeries ? " y " + pl(r.sinSeries, "ejercicio añadido sin series", "ejercicios añadidos sin series") : "") +
+    ". No cambia ningún otro día, plantilla ni lista. Después podrás pulsar «Deshacer» (queda disponible unos 15 segundos; pasado ese tiempo, lo eliminado no se recupera y lo completado sigue en el historial)";
+}
+function vaciarDiaCompleto(dia) {
+  const f = dia.id;
+  const vivas = seriesDelDia(f);   // por si algo cambió mientras estaba la confirmación
+  const hechas = vivas.filter(hecha), pend = vivas.filter(x => !hecha(x));
+  const antesSeries = vivas.map(x => ["series", { ...x }]), antesEstructura = instantaneaEstructura(f);
+  const nombres = {};   // nombre del entreno de cada completada: el suyo, o el ya archivado en un vaciado anterior
+  hechas.forEach(x => { const n = nombreEntrenoHist(x); if (n) nombres[f + "|" + x.id] = n; });
+  sinHistorial = true;   // el único Deshacer es el del aviso (restaura series Y estructura); Ctrl+Z no debe deshacer solo la mitad
+  try {
+    pend.forEach(x => cambiar("series", { ...x, borrado: true }, true));
+    hechas.forEach(x => cambiar("series", { ...x, grupo: "", seccion: "", bloque_id: "", ronda: 0, copia: 0, letra_nueva: false }, true));   // solo el contenedor; el resto idéntico
+  } finally { sinHistorial = false; }
+  ponerEstructura(f, null);
+  Object.entries(nombres).forEach(([k, n]) => { nombresHist[k] = n; });   // tras vaciar la estructura (que borra los nombres antiguos del día), se guardan los de las completadas que quedan
+  escribir("nombres-hist-v1", nombresHist);
+  persistir(); pintarDia(dia);
+  avisoDeshacer("Día vaciado · " + hechas.length + (hechas.length === 1 ? " completada conservada" : " completadas conservadas") + " · " + pend.length + (pend.length === 1 ? " pendiente eliminada" : " pendientes eliminadas"), null);
+  $("toastBtn").hidden = false;
+  deshacerSug = () => {
+    sinHistorial = true;
+    try { antesSeries.forEach(([t, r]) => { const c = { ...r }; delete c.sucio; cambiar(t, c, true); }); ponerEstructura(f, antesEstructura); }
+    finally { sinHistorial = false; }
+    persistir(); pintarTodo();
+  };
+  clearTimeout(timerAviso); timerAviso = setTimeout(() => { $("toast").hidden = true; deshacerSug = null; }, 15000);
+}
 function menuDia(dia) {
   const series = seriesDelDia(dia.id), html = db.entrenos[dia.id]?.html || "";
   const titulo = NOMBRES[dia.i] + " " + fmt(deIso(dia.id));
@@ -2975,7 +3046,8 @@ function menuDia(dia) {
     { grupo: "Eliminar" },
     series.length && { texto: "Borrar todas las series del día (también las hechas)", peligro: true, confirmar: "Pulsa otra vez: se borran " + plural(series.length, "serie", "series"), accion: () => {
       series.forEach(s => cambiar("series", { ...s, borrado: true }, true)); delete enEspera[dia.id]; guardarEspera(); persistir(); pintarDia(dia);
-    } }
+    } },
+    (series.length || gruposDelDia(dia.id).length || (enEspera[dia.id] || []).length || Object.keys(bloquesVacios).some(k => k.startsWith(dia.id + "|"))) && { texto: "Quitar entrenos y pendientes del día (conserva las hechas)", peligro: true, confirmar: "Pulsa otra vez: " + textoVaciarDia(dia), accion: () => vaciarDiaCompleto(dia) }
   ]);
 }
 // ---------- Partes de un entreno (opcionales): cabecera de color con su progreso y su menú ----------
@@ -3266,11 +3338,13 @@ async function nuevoEntreno(dia) {
   const existentes = [...new Set(seriesDelDia(dia.id).map(s => s.grupo || "").concat(sesionesVacias[dia.id] || []))];
   const n = await pedirNombre("Nombre del nuevo entreno", existentes.length ? "Entreno " + (existentes.length + 1) : "Entreno 2", "Por ejemplo «Mañana», «Tarde», «Carrera» o «Gimnasio». Tendrá sus propios ejercicios y superseries.");
   if (!n) return;
-  if (!existentes.includes(n)) { (sesionesVacias[dia.id] = sesionesVacias[dia.id] || []).push(n); guardarSesiones(); }
+  const nf = nombreEntrenoLibre(dia.id, n);   // v281: si ya hay un entreno con ese nombre, se crea otro aparte («Nombre (1)»…) en vez de reutilizar el existente
+  (sesionesVacias[dia.id] = sesionesVacias[dia.id] || []).push(nf); guardarSesiones();
   volcarExtra();   // Proteger ya el entreno vacío frente a una lectura remota en curso.
   if (dia.col.classList.contains("plegado")) plegarDia(dia);
   pintarDia(dia);
-  const caja = dia.bloquesEl.querySelector('.grupo[data-grupo="' + CSS.escape(n) + '"]');
+  if (nf !== n) avisoDeshacer(avisoNombreEntreno(n, nf), null);
+  const caja = dia.bloquesEl.querySelector('.grupo[data-grupo="' + CSS.escape(nf) + '"]');
   if (caja) caja.scrollIntoView({ block: "center", behavior: "smooth" });
 }
 // ---------- v407 (MEJ-REDISENO-001 C): rutina tipo y parte guardada desde el «+ Añadir» del día ----------
@@ -4131,7 +4205,7 @@ async function abrirCompartido(texto) {
         { texto: "Guardar en mis plantillas", accion: () => guardarPaqueteCompartido(c) },
         { texto: "Ponerlas en un día…", accion: () => elegirDiaDestino(lunesP, "¿En qué día pongo «" + c.nombre + "»?", async f => {
           const mapa = await resolverEjerciciosCompartidos(ejerciciosDeItemsCompartidos(listaEj)); if (!mapa) return;
-          x.plantillas.forEach(p => pegarItems(f, desdeCompartido(p.items, mapa), p.nombre)); persistir(); irADia(f, "«" + c.nombre + "» añadido");
+          const renom = []; x.plantillas.forEach(p => { const nf = nombreEntrenoLibre(f, p.nombre); pegarItems(f, desdeCompartido(p.items, mapa), nf); if (nf !== p.nombre) renom.push("«" + nf + "»"); }); persistir(); irADia(f, "«" + c.nombre + "» añadido" + (renom.length ? " · con sufijo por nombre repetido: " + renom.join(", ") : ""));
         }) }
       ]) }, { texto: "Solo mirar (cerrar)", accion: () => {} }], conResumen(vista));
     return;
@@ -4836,7 +4910,7 @@ function pintarDiaSinAncla(dia) {
         { texto: "+ Ejercicio", accion: () => abrirSelector(dia, null, g.nombre) },
         { texto: "+ Superserie", accion: () => abrirBloque(dia, g.nombre) },
         { texto: "+ Parte", accion: () => nuevaParte(dia, g.nombre) },
-        { texto: "+ Calentamiento guardado", accion: () => elegirCalentamientoGuardado(dia, g.nombre) },
+        { texto: "+ Calentamiento guardado", accion: () => elegirCalentamientoGuardado(dia, g.nombre) },   // v273
         { texto: "+ Parte guardada (de Plantillas)…", accion: () => elegirParteGuardada(dia, g.nombre) },   // v405 (MEJ-REDISENO-001 A)
         ...opcionesPegar(dia, g.nombre)   // v377 (MEJ-SEM-007)
       ]));
@@ -5332,7 +5406,7 @@ function bloque(dia, id, series, grupo, parte, copia) {
       fa.value = t ? ti : m;
       fb.value = t ? m : ti;
     }
-    else if (mov) { fa.value = n0(s.reps) || ""; fb.value = n0(s.tiempo) > 0 ? (n0(s.tiempo) < 60 ? String(n0(s.tiempo)) : fmtTiempo(s.tiempo)) : ""; b.querySelector(".por-lado").checked = (modoForm === "editar" && !!s.por_lado) || ladoDe(id); }
+    else if (mov) { fa.value = n0(s.reps) || ""; fb.value = n0(s.tiempo) > 0 ? (n0(s.tiempo) < 60 ? String(n0(s.tiempo)) : fmtTiempo(s.tiempo)) : ""; b.querySelector(".por-lado").checked = (modoForm === "editar" && !!s.por_lado) || ladoDe(id); }   // v271: una serie nueva toma «por lado» de la ficha, no de la anterior
     else {
       const t = ((n0(s.tiempo) > 0 || !!s.max_tiempo) && !(n0(s.reps) > 0)) || (!(n0(s.reps) > 0) && !admite(id, "reps") && admite(id, "tiempo"));
       ponerPorT(t);
@@ -5342,7 +5416,7 @@ function bloque(dia, id, series, grupo, parte, copia) {
       fb.value = t ? segTxt(s.tiempo) : n0(s.reps) || "";
       if (!t && esPctReps(s) && modoForm !== "editar") fb.value = "";   // v351: una serie nueva que copia la última «% reps» no hereda sus reps
       if (!t && esRango(s) && !hecha(s)) { fb.value = modoForm === "editar" ? "" : rangoTxt(s); if (modoForm === "editar") setTimeout(() => { fb.placeholder = rangoTxt(s) + ": ¿cuántas?"; }, 0); }
-      if (b.querySelector(".por-lado")) b.querySelector(".por-lado").checked = (modoForm === "editar" && !!s.por_lado) || ladoDe(id);
+      if (b.querySelector(".por-lado")) b.querySelector(".por-lado").checked = (modoForm === "editar" && !!s.por_lado) || ladoDe(id);   // v271
       const esMax = !(n0(s.reps) > 0) && !(n0(s.tiempo) > 0) && !(n0(s.distancia) > 0) && !s.ciclo_id;
       // Completar una serie «máx» pendiente: se apunta lo que salió (reps o segundos)
       if (esMax && modoForm === "editar") { ponerMax(false); fb.placeholder = t ? "¿cuántos segundos?" : "¿cuántas reps?"; }
@@ -6191,29 +6265,6 @@ function tarjetaBloque(dia, bloqueId, series) {
     ]);
   });
 
-  // Descansos: entre ejercicios (dentro de la ronda), entre rondas (tras el último de cada ronda) y al acabar el bloque
-  // (tras la última serie: es el descanso antes de lo siguiente). Se guardan en la serie, como en los ejercicios sueltos
-  function menuDescansos() {
-    const porRonda = rondas.map(r => series.filter(s => n0(s.ronda) === r).sort((a, b) => a.orden - b.orden));
-    const entreEj = porRonda.flatMap(l => l.slice(0, -1)), entreR = porRonda.slice(0, -1).map(l => l[l.length - 1]), alFinal = [porRonda[porRonda.length - 1].slice(-1)[0]];
-    const actual = l => { const t = l.map(recTexto); return t.every(x => x === t[0]) ? t[0] : ""; };
-    const poner = async (lista, titulo) => {
-      const t = await pedirNombre(titulo, actual(lista) || "", "Tiempo («1,30»), metros trotando («300 m») o ambos («300 m · 1:30»). «0» lo quita.");
-      if (t === null) return;
-      const rec = /^\s*0\s*$/.test(t) ? { descanso: 0, rec_dist: 0 } : leerRecuperacion(t);
-      if (!rec) { setEstado("No entiendo «" + t + "»: prueba 1,30, 90 o 300 m"); return; }
-      const antes = lista.map(x => ["series", { ...x }]);
-      lista.forEach(x => cambiar("series", { ...x, descanso: rec.descanso, rec_dist: rec.rec_dist }, true));
-      persistir(); pintarDia(dia);
-      avisoDeshacer("Descanso puesto en " + lista.length + (lista.length === 1 ? " serie" : " series"), antes);
-    };
-    const et = l => actual(l) ? " (ahora " + actual(l) + ")" : "";
-    abrirMenu("Descansos de la superserie", "Se guardan en la serie de antes del descanso, y el modo entreno los usa.", [
-      variosTramos && { texto: "Entre ejercicios" + et(entreEj), accion: () => poner(entreEj, "Descanso entre ejercicios") },
-      rondas.length > 1 && { texto: "Entre rondas" + et(entreR), accion: () => poner(entreR, "Descanso entre rondas") },
-      { texto: "Al terminar la superserie" + et(alFinal), accion: () => poner(alFinal, "Descanso al terminar la superserie") }
-    ]);
-  }
   const form = c.querySelector("form"), fa = c.querySelector(".in-a"), fb = c.querySelector(".in-b"), fc = c.querySelector(".in-c");
   const brModo = c.querySelector(".br-modo"), brCalc = c.querySelector(".br-calc"), brTodas = c.querySelector(".br-todas");
   let brPct = false, brM = "reps";
@@ -7844,7 +7895,7 @@ function refrescarDetalle() {
   $("detMedidaSec").hidden = tipo !== "fuerza" && tipo !== "movilidad";
   $("detMedida").hidden = tipo !== "fuerza"; $("detMedidaInfo").hidden = tipo !== "fuerza";
   $("detLado").checked = ladoDe(e.id);
-  pintarLadoAplicar(e.id);   // MEJ-LADO-001: diferencias frente a la ficha
+  pintarLadoAplicar(e.id);   // v271
   if (tipo === "fuerza") {
     $("detMedida").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.m === medida)));
     const puesta = MEDIDAS[(db.personales[e.id] || {}).medida];
@@ -9381,6 +9432,7 @@ function resumenDiasMeso(m) {
   return NOMBRES.map((n, i) => (d[i] || []).length ? n.slice(0, 3) + ": " + d[i].map(pid => (db.plantillas[pid] || {}).nombre || "?").join(" + ") : "").filter(Boolean).join(" · ") || "Sin plantillas asignadas";
 }
 function pintarPlan() {
+  if ($("iaChatAbrir")) $("iaChatAbrir").hidden = !claveIA();   // v433: chat directo solo con clave de Gemini
   pintarInfoFc();   // la FC máxima cambia al importar o sincronizar: se recalcula cada vez que se abre Plan
   const lp = $("listaPlantillas");
   lp.textContent = "";
@@ -10145,7 +10197,7 @@ function mostrarListaOtraVez(id) {
 function listasRespaldo() { return vivos("listas").filter(listaOculta); }
 function actualizarNavListas() {
   const b = document.querySelector('.plan-nav-btn[data-organizar="listas"]');
-  if (b) b.hidden = !listasOrdenadas().length;
+  if (b) { b.hidden = !listasOrdenadas().length; $("organizarNav").classList.toggle("sin-listas", b.hidden); }   // v433: 3 columnas sin «Listas»
 }
 function abrirMeso(id, importacion = null) {
   terminarModoOrden();
@@ -11766,7 +11818,7 @@ function abrirPrsSemana(inicio) {
     nombre.textContent = nombreEj(s.ejercicio_id);
     marca.className = "pr-semana-marca"; marca.textContent = serieTexto(s);
     contexto.className = "pr-semana-fecha";
-    contexto.textContent = NOMBRES[(deIso(s.fecha).getDay() + 6) % 7] + " " + fmt(deIso(s.fecha)) + (s.grupo ? " · " + s.grupo : "");
+    contexto.textContent = NOMBRES[(deIso(s.fecha).getDay() + 6) % 7] + " " + fmt(deIso(s.fecha)) + (nombreEntrenoHist(s) ? " · " + nombreEntrenoHist(s) : "");
     li.append(nombre, marca, contexto); lista.appendChild(li);
   });
   if (!filas.length) { const li = document.createElement("li"); li.textContent = "No hay nuevos récords personales en esta semana."; lista.appendChild(li); }
@@ -11863,7 +11915,7 @@ function exportarSeries() {
   const filas = [["Fecha", "Día", "Sesión", "Ejercicio", "Tipo", "Estado", "Peso (kg)", "% 1RM", "Reps", "Distancia (m)", "Tiempo", "Ritmo", "Descanso", "Recuperación (m)", "Superserie", "Esfuerzo del día (RPE)", "Sensaciones del día", "Referencia del %"]];   // v345: la columna «% 1RM» lleva el %; esta dice de qué
   seriesVivas().sort(ordenSerie).forEach(s => {
     const tipo = tipoDe(s.ejercicio_id), e = db.entrenos[s.fecha] || {};
-    filas.push([s.fecha, diaSemana(s.fecha), s.grupo || "", nombreEj(s.ejercicio_id), TIPOS[tipo].nombre, (s.calentamiento ? "Calentamiento · " : "") + (hecha(s) ? "Hecha" : "Planificada"),
+    filas.push([s.fecha, diaSemana(s.fecha), nombreEntrenoHist(s), nombreEj(s.ejercicio_id), TIPOS[tipo].nombre, (s.calentamiento ? "Calentamiento · " : "") + (hecha(s) ? "Hecha" : "Planificada"),
       decimal(pesoMostrado(s)), decimal(n0(s.pct)), n0(s.reps) || "", decimal(n0(s.distancia)), n0(s.tiempo) ? fmtTiempo(s.tiempo) : "",
       esDistancia(tipo) && conMarca(s) ? ritmo(s, tipo) : "", n0(s.descanso) ? fmtTiempo(s.descanso) : "", decimal(n0(s.rec_dist)),
       s.bloque_id ? "Ronda " + n0(s.ronda) : "", n0(e.rpe) || "", e.sensacion || "", esPctReps(s) ? "% máx. reps" : n0(s.pct) > 0 ? "% 1RM" : ""]);
@@ -12641,6 +12693,14 @@ NOTA: Para nivel intermedio. Sube 2,5 kg cuando completes todas las series.
 - Rodaje [carrera]: 1x45min`;
 // ---------- Prompt basado en un mesociclo, una lista o tus últimas semanas ----------
 // Resume lo anterior como texto corto para la otra IA: estructura (días, partes, ejercicios y series) y cómo progresaste
+function lineasPlanIA(P) {   // v431: el plan de un mesociclo (entrenos propios) para la IA
+  const out = [];
+  P.sem.forEach((S, w) => {
+    if (P.sem.length > 1) out.push("SEMANA " + (w + 1) + (S.t ? " (" + S.t + ")" : ""));
+    S.en.filter(x => !x.imp).forEach(x => out.push("## " + x.nombre + (diaPlan(x) !== null ? " @ " + NOMBRES[diaPlan(x)] : ""), ...lineasItemsIA(x.items || [])));
+  });
+  return out.slice(0, 140);
+}
 function lineasItemsIA(items) {
   const out = []; let parte = null;
   items.forEach(it => {
@@ -12675,13 +12735,19 @@ function progresionDeSeries(series) {
 }
 function referenciaIA(val) {
   if (!val) return null;
+  if (val.startsWith("p:")) {   // v431 (MEJ-IA-CHAT): partir de una plantilla
+    const p = db.plantillas[val.slice(2)];
+    if (!p || p.borrado) return null;
+    const ids = new Set((p.items || []).flatMap(it => it.bloque ? (it.tramos || []).map(t => t.ejercicio_id) : [it.ejercicio_id])), hace = iso(sumarDias(new Date(), -84));
+    return { titulo: "Mi plantilla «" + p.nombre + "»", estructura: ["## " + p.nombre, ...lineasItemsIA(p.items || [])], progreso: progresionDeSeries(seriesVivas().filter(s => ids.has(s.ejercicio_id) && s.fecha >= hace)), notas: "" };
+  }
   if (val.startsWith("m:")) {
     const m = db.mesociclos[val.slice(2)];
     if (!m || m.borrado) return null;
     const ss = seriesVivas().filter(s => s.meso_id === m.id);
     const sem1 = m.inicio ? ss.filter(s => s.fecha < iso(sumarDias(lunesDe(deIso(m.inicio)), 7))) : [];
     return { titulo: "Mi mesociclo anterior «" + m.nombre + "» (" + n0(m.semanas) + " semanas" + (m.inicio ? " desde el " + fechaCorta(m.inicio) : "") + (n0(m.progresion) ? ", +" + num(m.progresion) + " kg por semana" : "") + ")",
-      estructura: sesionesDeSeries(sem1.length ? sem1 : ss.slice(0, 60)), progreso: progresionDeSeries(ss), notas: m.notas || "" };
+      estructura: ss.length || !planMeso(m) ? sesionesDeSeries(sem1.length ? sem1 : ss.slice(0, 60)) : lineasPlanIA(planMeso(m)), progreso: progresionDeSeries(ss), notas: m.notas || "" };   // v431: un mesociclo aún sin aplicar, por su plan
   }
   if (val.startsWith("l:")) {
     const l = db.listas[val.slice(2)];
@@ -12724,6 +12790,7 @@ function pintarRefIA() {
   const op = (v, t) => { const o = document.createElement("option"); o.value = v; o.textContent = t; sel.appendChild(o); };
   op("", "Nada: desde cero");
   mesosNormales().sort((a, b) => (b.inicio || "").localeCompare(a.inicio || "")).forEach(m => op("m:" + m.id, "Mesociclo · " + m.nombre + (m.inicio ? " (" + fechaCorta(m.inicio) + ")" : "")));
+  usoDePlantillas().ordenar(vivos("plantillas").filter(p => !esPlantillaCalentamiento(p))).forEach(p => op("p:" + p.id, "Plantilla · " + p.nombre));   // v431
   listasOrdenadas().forEach(l => op("l:" + l.id, "Lista · " + l.nombre));
   op("u4", "Mis últimas 4 semanas");
   op("u8", "Mis últimas 8 semanas");
@@ -13044,6 +13111,7 @@ function abrirIA(paso) {
   if (!$("dlgIA").open) $("dlgIA").showModal();
 }
 function pintarVistaIA() {
+  $("iaPedirCambios").hidden = !(chatIA && chatIA.vista);   // v431: viene del chat
   $("iaLista").hidden = !listasOrdenadas().length;   // v429: las listas ya son mesociclos
   const r = rutinaIA;
   $("iaVistaCaja").hidden = !r;
@@ -13136,10 +13204,7 @@ $("iaAnadirDia").addEventListener("click", async () => {
   if (!(await confirmarNuevosIA({ ...r, bloques: [{ sesiones: [s] }] })) || rutinaIA !== r) return;   // v391 (MEJ-IMP-001)
   if (destino !== "calendario") guardarRutina({ ...r, multi: false, bloques: [{ sesiones: [s] }] }, false);
   if (destino === "plantilla") { $("dlgIA").close(); return; }
-  const usados = new Set(seriesVivas().filter(x => x.fecha === f).map(x => x.grupo || ""));
-  (sesionesVacias[f] || []).forEach(g => usados.add(g));
-  let nombre = s.nombre, n = 2;
-  while (usados.has(nombre)) nombre = s.nombre + " (" + n++ + ")";
+  const nombre = nombreEntrenoLibre(f, s.nombre);   // v281: numeración común «Nombre (1)», «Nombre (2)»… (antes empezaba en (2) y solo miraba series y entrenos vacíos)
   pegarItems(f, itemsDesdeImportacion(s.items), nombre);
   gruposPlegados[f + "|" + nombre] = 0;
   persistir(); $("dlgIA").close(); abrirDia(f);
@@ -13182,7 +13247,9 @@ function errorGemini(status, cuerpo) {
   if (/API_KEY_INVALID|API key not valid|API key expired/i.test(m + det)) return "Google no acepta la clave. Revísala en Ajustes → IA con tu propia clave.";
   if (/location|region|country/i.test(m) || st === "FAILED_PRECONDITION") return "Google no permite usar el nivel gratuito de esta clave desde aquí: activa la facturación en tu cuenta de Google o usa «Enviar a mi IA».";
   if (status === 429 || st === "RESOURCE_EXHAUSTED") return "Tu clave ha llegado a su límite por ahora (nivel gratuito). Prueba más tarde o usa «Enviar a mi IA».";
+  if (/ACCESS_TOKEN_TYPE_UNSUPPORTED/i.test(m + det)) return "Google no acepta este tipo de clave para Gemini desde la app. Crea otra clave en Google AI Studio o usa «Enviar a mi IA».";   // v432 (claves «AQ.»)
   if (status === 401 || status === 403) return "La clave no tiene permiso para usar Gemini. Revísala en Google AI Studio.";
+  if (status === 503 || st === "UNAVAILABLE") return "Gemini tiene mucha demanda ahora mismo (lo dice Google; no es tu clave ni la app). Prueba en unos minutos.";   // v433
   if (status >= 500) return "Gemini no responde ahora mismo (error " + status + "). Prueba en unos minutos.";
   return "Gemini ha devuelto un error (" + status + ")" + (m ? ": " + m.slice(0, 160) : "") + ".";
 }
@@ -13192,7 +13259,11 @@ async function geminiPedir(url, opciones, clave, ms = 90000) {
   try {
     let r;
     try { r = await fetch(url, { ...opciones, signal: ctrl.signal, cache: "no-store", headers: { ...(opciones.headers || {}), "x-goog-api-key": clave } }); }
-    catch { throw new Error(ctrl.porUsuario ? "Cancelado." : ctrl.signal.aborted ? "Gemini tarda demasiado. Prueba de nuevo o con un archivo más pequeño." : "No se ha podido conectar con Gemini. Comprueba la conexión."); }
+    catch {
+      const e = new Error(ctrl.porUsuario ? "Cancelado." : ctrl.signal.aborted ? "Gemini tarda demasiado. Prueba de nuevo o con un archivo más pequeño." : "No se ha podido conectar con Gemini. Comprueba la conexión.");
+      if (ctrl.signal.aborted && !ctrl.porUsuario) e.tiempo = true;   // v433: tarda tanto que cuenta como saturado (se prueba otro modelo)
+      throw e;
+    }
     const cuerpo = await r.json().catch(() => null);
     if (!r.ok) { const e = new Error(errorGemini(r.status, cuerpo)); e.status = r.status; throw e; }
     return cuerpo;
@@ -13212,6 +13283,38 @@ async function comprobarClaveIA(clave) {
   if (!modelo) throw new Error("La clave funciona, pero no tiene ningún modelo Gemini «flash» disponible.");
   return modelo;
 }
+// v433: Google a veces responde «This model is currently experiencing high demand» (503) o tarda muchísimo con el modelo más nuevo. Entonces:
+// un reintento corto con el mismo modelo y, si sigue igual, hasta 3 modelos «flash» más de la clave (del más nuevo al más antiguo; sin lite, imagen,
+// voz ni preview). El modelo guardado no cambia (la saturación suele ser pasajera). ultimoModeloIA dice cuál respondió.
+let ultimoModeloIA = "";
+function modelosReservaGemini(lista, actual) {
+  // v434: comprobado en la app real (23/12/2026): con mucha demanda los «flash» grandes (3.8, 3.7, 3.6, 3.5) daban 503 o tardaban más de 25 s,
+  // mientras los «lite» respondían en menos de 1 s. Por eso primero los «lite» (2, del más nuevo) y después un «flash» grande más.
+  const ok = (lista || []).filter(m => m && /^models\/gemini-/.test(m.name || "") && /flash/.test(m.name) && m.name !== actual && (m.supportedGenerationMethods || []).includes("generateContent")
+    && !/(image|tts|audio|live|embedding|thinking|learnlm|robotics|computer|native|preview|exp)/.test(m.name));
+  const ver = n => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
+  const orden = a => a.sort((x, y) => ver(y.name) - ver(x.name) || x.name.length - y.name.length).map(m => m.name);
+  return [...orden(ok.filter(m => /lite/.test(m.name))).slice(0, 2), ...orden(ok.filter(m => !/lite/.test(m.name))).slice(0, 1)];
+}
+async function geminiConReserva(ia, modelo, pedir, avisar) {
+  const saturado = e => e && (e.status === 503 || e.tiempo);
+  const corto = n => String(n || "").replace(/^models\//, "");
+  try { const c = await pedir(modelo); ultimoModeloIA = modelo; return c; }
+  catch (e) {
+    if (!saturado(e)) throw e;
+    if (avisar) avisar("Gemini tiene mucha demanda; lo intento otra vez…");
+    await new Promise(r => setTimeout(r, 2500));
+    try { const c = await pedir(modelo); ultimoModeloIA = modelo; return c; } catch (e2) { if (!saturado(e2)) throw e2; }
+    let otros = [];
+    try { const l = await geminiPedir(GEMINI_API + "/models?pageSize=200", { method: "GET" }, ia.clave, 20000); otros = modelosReservaGemini(l && l.models, modelo).slice(0, 3); } catch { /* sin lista: se queda con el aviso */ }
+    for (const m of otros) {
+      if (avisar) avisar("Gemini tiene mucha demanda; pruebo con " + corto(m) + "…");
+      try { const c = await pedir(m); ultimoModeloIA = m; return c; } catch (e3) { if (!saturado(e3) && e3.status !== 404) throw e3; }
+    }
+    const err = new Error("Gemini tiene mucha demanda ahora mismo (lo dice Google; no es tu clave ni la app)" + (otros.length ? " y tampoco han respondido otros modelos" : "") + ". Prueba de nuevo en unos minutos.");
+    err.status = 503; throw err;
+  }
+}
 async function geminiGenerar(partes) {
   const ia = claveIA();
   if (!ia) throw new Error("Pon tu clave de Gemini en Ajustes → IA con tu propia clave.");
@@ -13220,7 +13323,7 @@ async function geminiGenerar(partes) {
   const pedir = m => geminiPedir(GEMINI_API + "/" + m + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ contents: [{ role: "user", parts: partes }], generationConfig: { temperature: 0.2 } }) }, ia.clave);
   let c;
-  try { c = await pedir(modelo); }
+  try { c = await geminiConReserva(ia, modelo, pedir, t => { const e = $("iaEstadoIA"); if (e && !e.hidden) e.textContent = t; }); }   // v433
   catch (e) {
     if (e.status !== 404) throw e;
     modelo = await comprobarClaveIA(ia.clave); escribir(IA_K, { ...ia, modelo }); c = await pedir(modelo);   // el modelo guardado ya no existe: se elige otro
@@ -13352,6 +13455,7 @@ $("iaCompartir").addEventListener("click", async () => {
 $("mesoDocArchivo").addEventListener("change", ev => { const f = ev.target.files[0]; ev.target.value = ""; if (f) importarDocumento(f, { meso: true }); });
 // Ajustes → IA con tu propia clave
 function pintarClaveIA() {
+  if ($("iaChatAbrir")) $("iaChatAbrir").hidden = !claveIA();   // v433
   const ia = claveIA();
   $("iaClaveEstado").textContent = ia ? "✓ Clave guardada en este dispositivo (termina en …" + ia.clave.slice(-4) + ")" + (ia.modelo ? " · " + ia.modelo.replace(/^models\//, "") : "")
     : "Sin clave: importar y «Crear con IA» funcionan copiando y pegando, o con «Enviar a mi IA».";
@@ -13363,7 +13467,9 @@ $("iaClaveGuardar").addEventListener("click", async () => {
   const b = $("iaClaveGuardar"), clave = $("iaClaveInput").value.replace(/\s+/g, ""), av = $("iaClaveAviso");
   av.classList.remove("bien");
   if (!clave) { av.textContent = "Pega primero tu clave."; return; }
-  if (!/^[A-Za-z0-9_-]{20,200}$/.test(clave)) { av.textContent = "Eso no parece una clave de Gemini: cópiala entera desde Google AI Studio."; return; }
+  // v432: Google da ahora claves nuevas «AQ.…» (con punto) además de las «AIza…»; se aceptan las dos y la comprobación real la hace Google
+  if (/…|\.\.\./.test(clave)) { av.textContent = "Parece la clave abreviada (con «…»): en Google AI Studio pulsa el botón de copiar de la clave para copiarla entera."; return; }
+  if (!/^[A-Za-z0-9._-]{20,300}$/.test(clave)) { av.textContent = "Eso no parece una clave de Gemini (empiezan por «AIza» o «AQ.»): cópiala entera desde Google AI Studio."; return; }
   const ctx = contextoSesion();
   b.disabled = true; av.textContent = "Comprobando la clave con Google…";
   try {
@@ -13432,6 +13538,7 @@ function pintarRefAsistente() {
   op("u4", "Mis últimas 4 semanas");
   op("u8", "Mis últimas 8 semanas");
   mesosNormales().sort((a, b) => (b.inicio || "").localeCompare(a.inicio || "")).forEach(m => op("m:" + m.id, "Mesociclo · " + m.nombre + (m.inicio ? " (" + fechaCorta(m.inicio) + ")" : "")));
+  usoDePlantillas().ordenar(vivos("plantillas").filter(p => !esPlantillaCalentamiento(p))).forEach(p => op("p:" + p.id, "Plantilla · " + p.nombre));   // v431
   listasOrdenadas().forEach(l => op("l:" + l.id, "Lista · " + l.nombre));
   sel.value = [...sel.options].some(o => o.value === antes) ? antes : "u4";
   sel.dataset.listo = "1";
@@ -13479,6 +13586,7 @@ const PASOS_ASISTENTE = {
 };
 function verAsistente(m) {
   const modo = TIT_ASISTENTE[m] ? m : "";
+  { const p = $("asiElegir").querySelector("p"); if (p) { if (!p.dataset.base) p.dataset.base = p.textContent; p.textContent = claveIA() ? "Elige qué quieres y chatea aquí mismo con tu IA (Gemini). También puedes copiar el mensaje para ChatGPT, Claude u otra IA." : p.dataset.base; } }   // v433
   $("dlgAsistente").dataset.modo = modo;
   $("asiElegir").hidden = !!modo;
   $("asiPaso").hidden = !modo;
@@ -13490,8 +13598,131 @@ function verAsistente(m) {
   if (modo !== "duda") pintarRefAsistente();
   $("asiTexto").value = promptAsistente(modo);
   $("asiPegar").hidden = modo === "duda";
+  $("asiChat").hidden = !claveIA(); $("asiChatNota").hidden = !!claveIA();   // v431: chat dentro solo con clave de Gemini
+  verChatIA(false);
+  if (chatDirectoIA && claveIA()) { chatDirectoIA = false; empezarChatIA(); }   // v433
 }
+// ---------- v431 (MEJ-IA-CHAT): chat de IA dentro de «✨ Añadir con IA» con la clave propia de Gemini ----------
+// Decisiones del usuario (23/12/2026): el chat va en «✨ Añadir con IA» (entreno, mesociclo y duda); la conversación se borra al cerrar (solo en memoria,
+// nunca en localStorage ni en el servidor); «Tener en cuenta» añade plantillas. El chat empieza con el prompt del asistente (editable = «mi propio
+// prompt»), que se manda oculto como primer mensaje; la IA pregunta lo que le falte. Cuando una respuesta trae el plan («RUTINA:…») se muestra plegado
+// con «Revisar y guardar» → la vista previa de siempre; desde ella «Pedir cambios a la IA» vuelve al chat con la conversación intacta. La clave solo
+// viaja en la cabecera x-goog-api-key (geminiPedir). Sin clave, sigue el copiar y pegar. Sin Supabase.
+let chatIA = null;   // { modo, contents: [{ role, parts }], vista: bool }
+async function geminiConversar(contents) {   // como geminiGenerar, con varios turnos (user/model)
+  const ia = claveIA();
+  if (!ia) throw new Error("Pon tu clave de Gemini en Ajustes → IA con tu propia clave.");
+  let modelo = ia.modelo;
+  if (!modelo) { modelo = await comprobarClaveIA(ia.clave); escribir(IA_K, { ...ia, modelo }); }
+  const pedir = m => geminiPedir(GEMINI_API + "/" + m + ":generateContent", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ contents, generationConfig: { temperature: 0.4 } }) }, ia.clave, 40000);   // v434: 40 s por intento (antes 60)
+  let c;
+  try { c = await geminiConReserva(ia, modelo, pedir, t => { if (chatIA) $("asiChatEstado").textContent = t; }); }   // v433
+  catch (e) {
+    if (e.status !== 404) throw e;
+    modelo = await comprobarClaveIA(ia.clave); escribir(IA_K, { ...ia, modelo }); c = await pedir(modelo);
+  }
+  const cand = c && c.candidates && c.candidates[0];
+  const texto = ((cand && cand.content && cand.content.parts) || []).map(p => p.text || "").join("").trim();
+  if (!texto) throw new Error((c && c.promptFeedback && c.promptFeedback.blockReason) || (cand && cand.finishReason === "SAFETY") ? "Gemini no ha querido responder a esto." : "Gemini no ha devuelto texto. Prueba de nuevo.");
+  return texto;
+}
+function planEnTexto(t) {   // el bloque «RUTINA:…» de una respuesta (sin el texto de antes ni las marcas ```)
+  const s = String(t || "").replace(/```[a-zA-Z]*\n?/g, ""), i = s.search(/^\s*RUTINA\s*:/m);
+  return i < 0 ? "" : s.slice(i).trim();
+}
+function resumenPlanChat(plan) {
+  const r = leerRutina(prepararTextoImportado(plan, "Plan"));
+  if (r.error) return null;
+  const ses = r.bloques.reduce((a, b) => a + b.sesiones.length, 0);
+  return "«" + r.nombre.replace(/_/g, " ") + "»" + (r.multi ? " · " + r.bloques.length + " semanas" : "") + " · " + plural(ses, "sesión", "sesiones");
+}
+function pintarChatIA() {
+  const caja = $("asiMsgs"); caja.textContent = "";
+  if (!chatIA) return;
+  chatIA.contents.forEach((c, i) => {
+    const texto = c.parts.map(p => p.text || "").join("");
+    if (i === 0) {   // el prompt de partida va plegado
+      const d = document.createElement("details"); d.className = "chat-prompt";
+      const s = document.createElement("summary"); s.textContent = "Prompt enviado a la IA (ver)";
+      const pre = document.createElement("pre"); pre.textContent = texto; d.append(s, pre); caja.appendChild(d); return;
+    }
+    const b = document.createElement("div"); b.className = "chat-msg " + (c.role === "user" ? "chat-yo" : "chat-ia");
+    const plan = c.role === "model" ? planEnTexto(texto) : "";
+    const antes = plan ? texto.slice(0, texto.search(/^\s*RUTINA\s*:/m)).replace(/```[a-zA-Z]*\s*$/, "").trim() : texto;
+    if (antes) { const p = document.createElement("p"); p.className = "chat-txt"; p.textContent = antes; b.appendChild(p); }
+    if (plan) {
+      const res = resumenPlanChat(plan);
+      const box = document.createElement("div"); box.className = "chat-plan";
+      const t = document.createElement("b"); t.textContent = res ? "📋 Plan listo: " + res : "📋 Plan (la app no lo puede leer entero; revísalo o pide que lo corrija)";
+      const d = document.createElement("details"); const s = document.createElement("summary"); s.textContent = "Ver texto"; const pre = document.createElement("pre"); pre.textContent = plan; d.append(s, pre);
+      const ir = document.createElement("button"); ir.type = "button"; ir.className = "anadir chat-revisar"; ir.textContent = "Revisar y guardar";
+      ir.addEventListener("click", () => revisarPlanChat(plan));
+      box.append(t, d, ir); b.appendChild(box);
+    }
+    caja.appendChild(b);
+  });
+  caja.scrollTop = caja.scrollHeight;
+  const ult = caja.lastElementChild; if (ult && ult.scrollIntoView) ult.scrollIntoView({ block: "nearest" });
+}
+function verChatIA(si) {
+  $("asiPaso").hidden = si; $("asiChatCaja").hidden = !si;
+  if (si) { pintarChatIA(); $("asiEntrada").focus({ preventScroll: true }); }
+}
+async function enviarChatIA(texto) {
+  if (!chatIA || iaCtrl) return;
+  const t = String(texto || "").trim(); if (!t) return;
+  chatIA.contents.push({ role: "user", parts: [{ text: t }] });
+  $("asiEntrada").value = ""; pintarChatIA();
+  await responderChatIA();
+}
+async function responderChatIA() {
+  const yo = chatIA;
+  $("asiChatEstado").textContent = "La IA está escribiendo…"; $("asiEnviar").disabled = true; $("asiReintentar").hidden = true;
+  try {
+    const r = await geminiConversar(yo.contents.map(c => ({ role: c.role, parts: c.parts.map(p => ({ text: p.text })) })));
+    if (chatIA !== yo) return;   // se cerró o se empezó otra mientras tanto
+    yo.contents.push({ role: "model", parts: [{ text: r }] });
+    const guardado = (claveIA() || {}).modelo;
+    $("asiChatEstado").textContent = ultimoModeloIA && guardado && ultimoModeloIA !== guardado ? "Ha respondido " + ultimoModeloIA.replace(/^models\//, "") + " porque " + guardado.replace(/^models\//, "") + " tenía mucha demanda." : "";   // v433
+  } catch (e) {
+    if (chatIA !== yo) return;
+    $("asiChatEstado").textContent = (e && e.message) || "No se ha podido hablar con Gemini.";
+    $("asiReintentar").hidden = false;
+  } finally {
+    if (chatIA === yo) { $("asiEnviar").disabled = false; pintarChatIA(); }
+  }
+}
+function empezarChatIA() {
+  const modo = $("dlgAsistente").dataset.modo, prompt = $("asiTexto").value.trim();
+  if (!modo || !prompt || !claveIA()) return;
+  chatIA = { modo, contents: [{ role: "user", parts: [{ text: prompt }] }], vista: false };
+  $("asiEntrada").placeholder = modo === "duda" ? "Escribe tu duda…" : "Contesta a la IA o escribe lo que quieras…";
+  verChatIA(true);
+  responderChatIA();
+}
+function revisarPlanChat(plan) {
+  if (!chatIA) return;
+  chatIA.vista = true;
+  $("dlgAsistente").close();
+  abrirIA("pegar");
+  $("iaRespuesta").value = plan;
+  $("iaRevisar").click();
+  if ($("dlgIA").open) $("iaRespuesta").blur();
+}
+function pedirCambiosChat() {
+  if (!chatIA) return;
+  chatIA.vista = false;
+  $("dlgIA").close();
+  $("asiTit").textContent = TIT_ASISTENTE[chatIA.modo] || "✨ Añadir con IA";
+  if (!$("dlgAsistente").open) $("dlgAsistente").showModal();
+  verChatIA(true);
+  $("asiEntrada").placeholder = "¿Qué quieres cambiar? Por ejemplo «quita las zancadas» o «hazlo de 3 días»";
+}
+function olvidarChatIA() { chatIA = null; $("asiMsgs").textContent = ""; $("asiChatEstado").textContent = ""; $("asiReintentar").hidden = true; $("asiEntrada").value = ""; }
+let chatDirectoIA = false;   // v433: «💬 Chatear con mi IA» abre el asistente y, al elegir, empieza el chat
 function abrirAsistenteIA(m) {
+  olvidarChatIA();   // v431: cada vez que se abre, conversación nueva
   verAsistente(m);
   if (!$("dlgAsistente").open) $("dlgAsistente").showModal();
 }
@@ -13508,6 +13739,22 @@ $("asiCopiar").addEventListener("click", () => {
   });
 });
 $("asiPegar").addEventListener("click", () => { $("dlgAsistente").close(); abrirIA("pegar"); $("iaRespuesta").focus(); });
+// v431 (MEJ-IA-CHAT)
+$("asiChat").addEventListener("click", empezarChatIA);
+$("iaChatAbrir").addEventListener("click", () => { chatDirectoIA = !!claveIA(); abrirAsistenteIA(""); });   // v433
+$("asiEnviar").addEventListener("click", () => enviarChatIA($("asiEntrada").value));
+$("asiEntrada").addEventListener("keydown", ev => { if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); enviarChatIA($("asiEntrada").value); } });
+$("asiReintentar").addEventListener("click", () => { if (chatIA && !iaCtrl && chatIA.contents[chatIA.contents.length - 1].role === "user") responderChatIA(); });
+$("asiChatVolver").addEventListener("click", () => verChatIA(false));
+$("asiReiniciar").addEventListener("click", () => { if (iaCtrl) { iaCtrl.porUsuario = true; iaCtrl.abort(); } empezarChatIA(); });
+$("dlgAsistente").addEventListener("close", () => {   // se borra al cerrar (decisión del usuario), salvo si se fue a revisar el plan
+  if (chatIA && chatIA.vista) return;
+  if (iaCtrl) { iaCtrl.porUsuario = true; iaCtrl.abort(); }
+  olvidarChatIA();
+});
+$("dlgIA").addEventListener("close", () => { if (chatIA && chatIA.vista && !mesoImportacion) olvidarChatIA(); });
+$("dlgMeso").addEventListener("close", () => setTimeout(() => { if (chatIA && chatIA.vista && !$("dlgIA").open && !$("dlgAsistente").open) olvidarChatIA(); }, 0));
+$("iaPedirCambios").addEventListener("click", pedirCambiosChat);
 pintarRutinas();
 
 // ---------- Ajustes de este dispositivo: barra y salto de los botones − y + ----------
@@ -13903,7 +14150,10 @@ let esperaAntes = leer("espera-antes-v1") || {};
 // el ejercicio se pinta en ese sitio entre los que ya tienen series: así el orden en que se añaden varios no depende de cuál se confirma primero.
 // Solo en este dispositivo (como esperaAntes); una posición puesta a mano (arrastre) lo sustituye y, sin él, todo funciona como antes.
 let esperaOrden = leer("espera-orden-v1") || {};
-const guardarEsperaOrden = () => escribir("espera-orden-v1", esperaOrden);
+// v272: nombre del entreno original de las series COMPLETADAS que «Vaciar día» conserva como ejercicios sueltos (fecha|id de serie -> nombre). Va en el extra del día
+// (entrenos.extra.hn, columna que ya existe; sin esquema nuevo), no en la serie ni en sus notas. Solo se usa para IDENTIFICAR en el historial (PR de la semana y
+// exportación); no crea ningún entrenamiento activo. Quien tenga el entreno asignado en la serie (grupo) manda sobre este dato.
+let nombresHist = leer("nombres-hist-v1") || {};
 // ---------- v409 (FASE_05 6.1/6.4): plantillas, partes y calentamientos guardados del más usado al menos ----------
 // Al poner una plantilla en un día (entreno nuevo, «Añadir a un día» desde Plantillas, parte guardada o calentamiento guardado) se anota de cuál salió:
 // «fecha|["entreno","parte"]» → id de la plantilla. Se sube con el día en entrenos.extra (clave «pu»), así que es propio de cada cuenta y sale en otro
@@ -13927,6 +14177,8 @@ function usoDePlantillas() {
   const n = id => dias[id] ? dias[id].size : 0;
   return { n, ordenar: ps => ps.sort((a, b) => n(b.id) - n(a.id) || (ultimo[b.id] || "").localeCompare(ultimo[a.id] || "") || a.nombre.localeCompare(b.nombre, "es")) };
 }
+const nombreEntrenoHist = s => s.grupo || nombresHist[s.fecha + "|" + s.id] || "";
+const guardarEsperaOrden = () => escribir("espera-orden-v1", esperaOrden);
 // Al recibir su primera serie, el ejercicio se queda donde estaba en vez de irse al final
 function colocarPrimeraSerie(fecha, id, grupo, eraEspera) {
   const k = fecha + "|" + id, antes = esperaAntes[k];
@@ -14899,6 +15151,7 @@ function pintarEntreno() {
   if (ent.calent) $("enCalentT").textContent = textoCalent(ent.calent);
   // Campos para apuntar lo que de verdad se hizo
   const mov = tipo === "movilidad";
+  // v271: un ejercicio sin carga (ver sinCarga) no pide kg si la serie no tiene ninguno guardado; si ya lo tiene, el campo se muestra para no ocultar el dato
   const sc = !dist && !mov && sinCarga(s.ejercicio_id) && !cargaGuardada(s);
   const sinReps = !dist && soloTiempo(s.ejercicio_id) && !(n0(s.reps) > 0);   // v371: la ficha solo admite tiempo y la serie no tiene repeticiones guardadas
   ent.campos = sinReps && !sc && !mov ? ["kg", "s"] : sc ? (sinReps || !(n0(s.reps) > 0) && (n0(s.tiempo) > 0 || s.max_tiempo) ? ["s", "reps"] : ["reps", "s"]) : dist ? (n0(s.distancia) > 0 ? ["m", "t"] : ["t", "m"]) : !mov && ((n0(s.tiempo) > 0 || s.max_tiempo) && !(n0(s.reps) > 0) || conDistFuerza(s) && !(n0(s.reps) > 0)) ? ["kg", "s"] : mov ? (!sinReps && (n0(s.reps) > 0 || !(n0(s.tiempo) > 0)) ? ["reps", "s"] : ["s", "reps"]) : ["kg", "reps"];
@@ -15505,7 +15758,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v359" + (BETA ? " beta" : "");
+const VERSION_APP = "v434" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

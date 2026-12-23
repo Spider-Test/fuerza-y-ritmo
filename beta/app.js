@@ -1724,6 +1724,8 @@ async function sincronizar() {
       }
       guardarLocal();
       if (cambio) pintarTodo();
+      const convertidas = convertirListasAMesos();   // v429 (MEJ-UNIF-001): tras bajar lo del servidor, las listas pasan a mesociclos y se suben en esta misma vuelta
+      if (convertidas) { guardarLocal(); pintarTodo(); actualizarNavListas(); avisoDeshacer(plural(convertidas, "lista pasa", "listas pasan") + " a Mesociclos. Las listas quedan guardadas como respaldo (Mesociclos › «Listas antiguas»).", null); }
       // Subir lo pendiente
       fallosEjercicios = [];
       for (const t of Object.keys(TABLAS)) {
@@ -1905,6 +1907,7 @@ function abrirMenu(titulo, detalle, opciones, extra) {
     b.type = "button";
     b.className = "opcion" + (o.peligro ? " peligro-op" : "");
     b.textContent = o.texto;
+    if (o.sub) { const s = document.createElement("span"); s.className = "opcion-sub"; s.textContent = o.sub; b.appendChild(s); }   // v430: segunda línea (p. ej. sus ejercicios)
     b.addEventListener("click", () => {
       if (o.peligro) {
         $("menu").close();
@@ -1916,6 +1919,11 @@ function abrirMenu(titulo, detalle, opciones, extra) {
       o.accion();
     });
     cont.appendChild(b);
+    if (o.ver) {   // v430: desplegable bajo la opción (ver el contenido antes de elegir)
+      const d = document.createElement("details"); d.className = "opcion-ver";
+      const sm = document.createElement("summary"); sm.textContent = o.ver.titulo;
+      d.append(sm, o.ver.cuerpo); cont.appendChild(d);
+    }
   });
   if (!$("menu").open) $("menu").showModal();
 }
@@ -2651,7 +2659,7 @@ function insertarPlantillaComoParte(dia, grupo, p) {
 function elegirCalentamientoGuardado(dia, grupo) {
   const ps = usoDePlantillas().ordenar(vivos("plantillas").filter(esPlantillaCalentamiento));   // v409: del más usado al menos
   if (!ps.length) { abrirMenu("Calentamientos guardados", "Aún no tienes ninguno. Guárdalo desde ⋯ de una parte «Calentamiento» → «Guardar calentamiento…».", [{ texto: "Cerrar", accion: () => {} }]); return; }
-  abrirMenu("Añadir calentamiento guardado", "Se añade una COPIA al principio de «" + (grupo || "Entreno 1") + "»; la plantilla guardada no cambia.", ps.map(p => ({ texto: p.nombre + " · " + resumenItems(p.items), accion: () => aplicarCalentamiento(dia, grupo, p) })));
+  abrirMenu("Añadir calentamiento guardado", "Se añade una COPIA al principio de «" + (grupo || "Entreno 1") + "»; la plantilla guardada no cambia.", ps.map(p => ({ texto: p.nombre + " · " + resumenItems(p.items), sub: nombresItems(p.items || []), ver: { titulo: "Ver ejercicios y series de «" + p.nombre + "»", cuerpo: listaItems(p.items || []) }, accion: () => aplicarCalentamiento(dia, grupo, p) })));   // v430: con sus ejercicios (línea) y desplegable con series
 }
 function aplicarCalentamiento(dia, grupo, p) {
   const f = dia.id, delGrupo = seriesDelDia(f).filter(s => (s.grupo || "") === grupo);
@@ -3024,7 +3032,8 @@ function menuDia(dia) {
     { texto: "Añadir plantilla…", accion: () => elegirPlantilla("Añadir plantilla al " + titulo, p => aplicarPlantilla(dia, p)) },
     // v263: sin «+ Bloque suelto (sin entreno)…» en este menú (los bloques se crean dentro de un entrenamiento: «＋ Añadir» › «+ Bloque»)
     series.filter(s => !s.bloque_id).length > 1 && { texto: "Seleccionar series para agrupar en superserie", accion: () => empezarSelSeries(dia) },
-    series.length && { texto: "Guardar en una lista de entrenos…", accion: () => guardarEnLista(series[0].grupo || "Entrenamiento", series, null) },   // v413: null = el día entero (MEJ-LISTAS-006)
+    series.length && { texto: "Guardar en un mesociclo…", accion: () => guardarEnMeso(series[0].grupo || "Entrenamiento", series) },   // v429 (MEJ-UNIF-001)
+    series.length && listasOrdenadas().length && { texto: "Guardar en una lista de entrenos…", accion: () => guardarEnLista(series[0].grupo || "Entrenamiento", series, null) },   // v413: null = el día entero (MEJ-LISTAS-006)
     series.length && { texto: "Guardar ejercicios como plantilla…", accion: () => guardarPlantilla(series[0].grupo || "Entrenamiento", series, null) },
     series.length && { texto: "Compartir con un amigo…", accion: () => compartir(series[0].grupo || titulo, itemsDe(series, true)) },
     { grupo: "Entrenos" },
@@ -3321,6 +3330,7 @@ function elegirNuevoEntreno(dia) {
     { texto: "Entreno vacío (le pones nombre)…", accion: () => nuevoEntreno(dia) },
     { texto: "Desde una plantilla…", accion: () => elegirPlantilla("Añadir plantilla al " + NOMBRES[dia.i].toLowerCase() + " " + fmt(deIso(dia.id)), p => aplicarPlantilla(dia, p)) },
     { texto: "Desde una rutina tipo…", accion: () => elegirRutinaTipoDia(dia) },   // v407 (MEJ-REDISENO-001 C)
+    ...mesosOrdenados().filter(m => recorrerMeso(m).length).map(m => ({ texto: "Desde el mesociclo «" + m.nombre + "»…", accion: () => elegirDeMeso(m, (x, k) => ponerDeMeso(m.id, x, k, dia.id)) })),   // v429
     ...ls.map(l => ({ texto: "Desde la lista «" + l.nombre + "»…", accion: () => elegirDeLista(l, (p, k) => ponerEnDia(l, p, k, dia.id)) }))
   ]);
 }
@@ -3706,7 +3716,8 @@ function menuGrupo(dia, grupo) {
     nGrupos > 1 && !dia.bloquesEl.querySelector(":scope > .grupo .grupo-cab .asa") && { texto: "Bajar sesión", accion: () => moverGrupo(dia.id, grupo, 1) },
     series.filter(s => !s.bloque_id).length > 1 && { texto: "Seleccionar series para agrupar en superserie", accion: () => empezarSelSeries(dia) },
     series.length && { texto: "Copiar entreno", accion: () => copiar(grupo || "Entreno 1", "", series, "entreno") },
-    series.length && { texto: "Guardar en una lista de entrenos…", accion: () => guardarEnLista(grupo || "Entrenamiento", series, grupo || "") },   // v413: este entreno (MEJ-LISTAS-006)
+    series.length && { texto: "Guardar en un mesociclo…", accion: () => guardarEnMeso(grupo || "Entrenamiento", series) },   // v429 (MEJ-UNIF-001)
+    series.length && listasOrdenadas().length && { texto: "Guardar en una lista de entrenos…", accion: () => guardarEnLista(grupo || "Entrenamiento", series, grupo || "") },   // v413: este entreno (MEJ-LISTAS-006)
     { texto: "Añadir calentamiento guardado…", accion: () => elegirCalentamientoGuardado(dia, grupo) },   // v273
     { texto: "Guardar como plantilla…", accion: () => guardarPlantilla(grupo, series, grupo || "") },   // v413: este entreno (MEJ-LISTAS-006)
     { texto: "Compartir con un amigo…", accion: () => compartir(grupo, itemsDe(series, true)) },
@@ -7154,7 +7165,7 @@ function recorrerLista(l) {
 }
 function guardarLista(l, cambios) { cambiar("listas", { ...l, ...cambios }); pintarListas(); }
 // v344 (MEJ-LISTAS-005): ÚNICA función de orden de las listas (pantalla Listas, selectores, menús): por «orden» y, a igualdad, alfabético (es). Con todas a 0 sale alfabético, como siempre.
-const listasOrdenadas = () => vivos("listas").sort((a, b) => (n0(a.orden) - n0(b.orden)) || a.nombre.localeCompare(b.nombre, "es") || (a.id < b.id ? -1 : 1));
+const listasOrdenadas = () => vivos("listas").filter(l => !listaOculta(l)).sort((a, b) => (n0(a.orden) - n0(b.orden)) || a.nombre.localeCompare(b.nombre, "es") || (a.id < b.id ? -1 : 1));
 const PASO_ORDEN_LISTAS = 1024;
 // Suelta una lista entera en su sitio. Primera vez (todas a 0) o hueco agotado: se numeran todas; si no, solo cambia la lista movida (valor entre sus vecinas).
 function soltarListas(secs) {
@@ -9410,6 +9421,7 @@ function tarjeta(titulo, lineas, alPulsar) {
   return t;
 }
 function rangoMeso(m) {
+  if (!m.inicio) return "Sin fecha · " + n0(m.semanas) + (n0(m.semanas) === 1 ? " semana" : " semanas");   // v429
   const ini = deIso(m.inicio), fin = sumarDias(ini, n0(m.semanas) * 7 - 1);
   return fmt(ini) + " – " + fechaCorta(iso(fin)) + " · " + n0(m.semanas) + (n0(m.semanas) === 1 ? " semana" : " semanas");
 }
@@ -9451,7 +9463,7 @@ function pintarPlan() {
   contadorSec("mesociclos", ms.length);
   contadorSec("rutinas", RUTINAS_TIPO.length);
   { const pend = esAdminAprobado() ? usuarios.filter(u => !u.aprobado).length : 0; contadorSec("usuarios", !esAdminAprobado() ? "" : pend ? pend + " pendientes" : usuarios.length); }
-  if (!ms.length) lm.innerHTML = '<p class="vacio-lista">Un mesociclo reparte tus plantillas por los días de la semana durante varias semanas, con progresión de peso si quieres.</p>';
+  if (!ms.length) lm.innerHTML = '<p class="vacio-lista">Un mesociclo es tu plan de semanas: añade entrenos poco a poco (desde la Semana, tus plantillas, importando o con la IA), con día o sin día, y aplícalo al calendario cuando quieras.</p>';   // v429
   ms.forEach(m => {
     const actual = m.inicio && hoy >= m.inicio && hoy < iso(sumarDias(deIso(m.inicio), n0(m.semanas) * 7));
     const semana = actual ? Math.floor((lunesDe(new Date()) - lunesDe(deIso(m.inicio))) / (7 * 864e5)) + 1 : 0;
@@ -9463,6 +9475,12 @@ function pintarPlan() {
     mantenerPulsado(t, () => { if (!selMeso) { selMeso = new Set(); selPlant = null; } selMeso.add(m.id); pintarPlan(); });
   });
   pintarSeleccionMesos(ms);
+  const resp = listasRespaldo();   // v429: las listas convertidas siguen guardadas; se pueden volver a mostrar
+  if (resp.length) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "enlace listas-respaldo"; b.textContent = "Listas antiguas (respaldo) · " + resp.length;
+    b.addEventListener("click", () => abrirMenu("Listas antiguas", "Tus listas ya son mesociclos y se guardan aquí como respaldo. Volver a mostrar una no cambia sus mesociclos.", listasRespaldo().map(l => ({ texto: "Volver a mostrar «" + l.nombre + "» en Listas", accion: () => mostrarListaOtraVez(l.id) }))));
+    lm.appendChild(b);
+  }
   pintarProgramas();   // v399 (MEJ-DOM-001)
 
   pintarSugerencias();
@@ -9543,6 +9561,7 @@ function menuPlantilla(p) {
       // v278/v291: «Elegir otra fecha…» además de los siete días de la semana actual del calendario.
       abrirMenu("¿A qué día?", p.nombre, [{ texto: "📅 Elegir otra fecha…", accion: () => abrirFechaPlantillas([p]) }].concat(fechas.map(d => ({ texto: NOMBRES[d.i] + " " + fmt(deIso(d.id)), accion: () => abrirFechaPlantillas([p], d.id) }))));
     } },
+    { texto: "Añadir a un mesociclo…", accion: () => elegirSitioMeso("¿A qué mesociclo añado «" + p.nombre + "»?", null, (m, w, d) => meterEnMeso(m, w, d, p.nombre, p.items || [])) },   // v429: una copia
     { texto: "Compartir con un amigo…", accion: () => compartir(p.nombre, p.items || []) },
     { texto: "Cambiar nombre…", accion: async () => { const n = await pedirNombre("Nombre de la plantilla", p.nombre); if (!n) return;
       // v285: en cada lista donde está esta plantilla no puede haber otra entrada con el mismo nombre; si lo hay, se usa el siguiente sufijo libre y se avisa
@@ -10059,6 +10078,126 @@ function convertirImportadosPlan(m) {   // al guardar un mesociclo importado: cr
   mesoImportacion = null;
   return true;
 }
+// ---------- v429 (MEJ-UNIF-001, fase 2): la Semana y las Plantillas trabajan con los mesociclos; las listas pasan a ser mesociclos ----------
+// Guardar en un mesociclo: se elige el mesociclo (o uno nuevo, sin fecha), la semana (si tiene varias, o una nueva) y el día (o «sin día»), y se guarda
+// una COPIA (sin plantillas). Un mesociclo antiguo (ids de plantillas) pasa a copias al escribir en él. «Poner desde un mesociclo» copia un entreno en un
+// día y recuerda «el que toca» (plan.sig), como hacían las listas. Las listas se convierten solas al sincronizar (decisión del usuario): cada una (o cada
+// «mesociclo» de dentro de una lista) es un mesociclo sin fecha con sus semanas; la lista NO se borra: queda oculta como respaldo con una marca al principio
+// de sus items ({ convertida, oculta: true, mesos }) que las versiones anteriores ignoran (allí la lista se sigue viendo). Sin Supabase nuevo.
+function ordenDiaPlan(x) { return diaPlan(x) === null ? 7 : diaPlan(x); }
+function recorrerMeso(m) {   // entrenos en orden: semana a semana y, dentro, por día (sin día al final); k = posición para «el que toca»
+  const P = planMeso(m) || planDeAntiguo(m), out = [];
+  P.sem.forEach((S, w) => S.en.filter(x => !x.imp).slice().sort((a, b) => ordenDiaPlan(a) - ordenDiaPlan(b)).forEach(x => out.push({ x, w, k: out.length, L: P.sem.length })));
+  return out;
+}
+function mesosOrdenados() { return mesosNormales().sort((a, b) => (b.inicio || "").localeCompare(a.inicio || "") || a.nombre.localeCompare(b.nombre, "es")); }
+function elegirSitioMeso(titulo, diaSugerido, alElegir) {
+  const ms = mesosOrdenados();
+  abrirMenu(titulo, "Se guarda una copia (no crea plantillas). Lo aplicas al calendario cuando quieras.", ms.map(m => ({ texto: m.nombre + " · " + plural(recorrerMeso(m).length, "entreno", "entrenos"), accion: () => elegirSemanaMeso(m, diaSugerido, alElegir) }))
+    .concat([{ texto: "+ Nuevo mesociclo…", accion: async () => {
+      const n = await pedirNombre("Nombre del mesociclo", "", "Por ejemplo «Fuerza · bloque 1» o «Pretemporada». Se crea sin fecha: lo aplicas al calendario cuando quieras.");
+      if (!n) return;
+      elegirSemanaMeso({ id: nuevoId(), nombre: n.slice(0, 80), inicio: null, semanas: 1, dias: { plan: { sem: [{ en: [] }] } }, progresion: 0, descarga: {}, notas: "", borrado: false, nuevo: true }, diaSugerido, alElegir);
+    } }]));
+}
+function elegirSemanaMeso(m, dia, alElegir) {
+  const P = planMeso(m) || planDeAntiguo(m), L = P.sem.length;
+  if (L === 1) { elegirDiaMeso(m, 0, dia, alElegir); return; }
+  abrirMenu("¿En qué semana de «" + m.nombre + "»?", "", P.sem.map((S, w) => ({ texto: "Semana " + (w + 1) + (S.t ? " · " + S.t : "") + " · " + plural(S.en.length, "entreno", "entrenos"), accion: () => elegirDiaMeso(m, w, dia, alElegir) }))
+    .concat(L < 26 ? [{ texto: "+ Semana nueva al final", accion: () => elegirDiaMeso(m, L, dia, alElegir) }] : []));
+}
+function elegirDiaMeso(m, w, dia, alElegir) {
+  const orden = dia === null || dia === undefined ? DIAS_PLAN : [dia].concat(DIAS_PLAN.filter(d => d !== dia));
+  abrirMenu("¿Qué día?", "«" + m.nombre + "»" + (w > 0 || (planMeso(m) && planMeso(m).sem.length > 1) ? " · semana " + (w + 1) : ""), orden.map(d => ({ texto: nombreDiaPlan(d) + (d !== null && d === dia ? " (el mismo día de la semana)" : ""), accion: () => alElegir(m, w, d) })));
+}
+function meterEnMeso(m0, w, d, nombre, items) {
+  const fresco = !m0.nuevo && db.mesociclos[m0.id] && !db.mesociclos[m0.id].borrado ? db.mesociclos[m0.id] : null;
+  if (!m0.nuevo && !fresco) { setEstado("Ese mesociclo ya no está disponible. No se ha guardado nada.", true); return; }
+  const base = fresco || m0, plan = copiaJson(planMeso(base) || planDeAntiguo(base));
+  while (plan.sem.length <= w) plan.sem.push({ en: [] });
+  const x = nuevoEntrenoPlan(nombre, items, d);
+  plan.sem[w].en.push(x);
+  const m = { ...base, dias: { plan }, semanas: Math.min(26, Math.max(n0(base.semanas), plan.sem.length)) };
+  delete m.nuevo;
+  const antes = fresco ? [["mesociclos", { ...fresco, dias: copiaJson(fresco.dias || {}) }]] : [["mesociclos", { ...m, borrado: true }]];
+  cambiar("mesociclos", m); pintarPlan();
+  avisoDeshacer("«" + x.nombre + "» guardado en el mesociclo «" + m.nombre + "» (" + (d === null ? "sin día" : NOMBRES[d].toLowerCase()) + (plan.sem.length > 1 ? ", semana " + (w + 1) : "") + ")", antes);
+}
+function guardarEnMeso(nombreSugerido, series) {
+  const dia = series.length && series[0].fecha ? (deIso(series[0].fecha).getDay() + 6) % 7 : null;
+  elegirSitioMeso("¿En qué mesociclo lo guardo?", dia, async (m, w, d) => {
+    const n = await pedirNombre("Nombre del entreno", nombreSugerido, "Se guarda una copia en el mesociclo: no crea plantillas y este día no cambia.");
+    if (!n) return;
+    meterEnMeso(m, w, d, n, itemsParaEntrada(series));
+  });
+}
+function elegirDeMeso(m, alElegir) {
+  const rec = recorrerMeso(m), P = planMeso(m), sig = rec.length ? n0(P && P.sig) % rec.length : -1;
+  abrirMenu("«" + m.nombre + "»", rec.length ? "El marcado con ▶ es el que toca" : "Este mesociclo no tiene entrenos", rec.map(r => ({
+    texto: (r.k === sig ? "▶ " : "") + (r.L > 1 ? "Semana " + (r.w + 1) + " · " : "") + (diaPlan(r.x) === null ? "" : NOMBRES[diaPlan(r.x)].slice(0, 3) + " · ") + r.x.nombre + " · " + resumenItems(r.x.items || []),
+    accion: () => alElegir(r.x, r.k) })));
+}
+function ponerDeMeso(mid, x, k, f) {
+  const nf = nombreEntrenoLibre(f, x.nombre);
+  pegarItems(f, x.items || [], nf);
+  const m = db.mesociclos[mid], P = m && planMeso(m), n = m ? recorrerMeso(m).length : 0;
+  if (P) cambiar("mesociclos", { ...m, dias: { ...m.dias, plan: { ...P, sig: n ? (k + 1) % n : 0 } } }, true);   // «el que toca» (un antiguo no se convierte por esto)
+  persistir();
+  irADia(f, "«" + nf + "» puesto el " + NOMBRES[(deIso(f).getDay() + 6) % 7].toLowerCase() + " " + fmt(deIso(f)) + " (copia del mesociclo «" + (m ? m.nombre : "") + "»)" + (nf !== x.nombre ? " · ya había un entreno «" + x.nombre + "»" : ""));
+}
+// ---- listas → mesociclos
+function esMarcaLista(x) { return !!(x && typeof x === "object" && !Array.isArray(x) && typeof x.convertida === "string"); }
+function marcaLista(l) { return ((l && l.items) || []).find(esMarcaLista) || null; }
+function listaOculta(l) { const k = marcaLista(l); return !!(k && k.oculta); }
+function idDerivado(id, k) {
+  if (!k) return id;
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return id.slice(0, -8) + ((parseInt(id.slice(-8), 16) ^ k) >>> 0).toString(16).padStart(8, "0");
+  return id + "-" + k;
+}
+function tituloSemanaLista(t) { return String(t || "").trim().replace(/^semana\s+\d+\s*[·:\-–]?\s*/i, "").replace(/^\((.*)\)$/, "$1").trim().slice(0, 40); }
+function mesosDeLista(l) {   // sin escribir nada: [{ id, nombre, plan }]
+  const segs = [{ titulo: "", items: [] }];
+  (l.items || []).forEach(x => { if (esMarcaLista(x)) return; if (esGrupoL(x)) segs.push({ titulo: String(x.titulo || ""), items: [] }); else segs[segs.length - 1].items.push(x); });
+  const llenos = segs.filter(s => s.items.some(x => entradaDe(x)));
+  return llenos.map((s, k) => {
+    const sem = []; let cur = null;
+    s.items.forEach(x => {
+      if (esSep(x)) { cur = { en: [] }; const t = tituloSemanaLista(x.titulo); if (t) cur.t = t; sem.push(cur); return; }
+      const p = entradaDe(x); if (!p) return;
+      if (!cur) { cur = { en: [] }; sem.push(cur); }
+      cur.en.push(nuevoEntrenoPlan(p.nombre, p.items || [], null));
+    });
+    const plan = { sem: sem.filter(S => S.en.length).slice(0, 26) };
+    if (llenos.length === 1) plan.sig = n0(l.siguiente);
+    return { id: idDerivado(l.id, k), nombre: (llenos.length === 1 || !s.titulo ? l.nombre : l.nombre + " · " + s.titulo).slice(0, 80), plan };
+  });
+}
+function convertirListasAMesos() {
+  const previo = sinHistorial; sinHistorial = true;
+  let n = 0;
+  try {
+    vivos("listas").forEach(l => {
+      if (marcaLista(l)) return;   // ya convertida (oculta, o vuelta a mostrar por el usuario)
+      const ms = mesosDeLista(l);
+      ms.forEach(x => { if (!db.mesociclos[x.id]) cambiar("mesociclos", { id: x.id, nombre: x.nombre, inicio: null, semanas: Math.max(1, x.plan.sem.length), dias: { plan: x.plan }, progresion: 0, descarga: {}, notas: "Viene de tu lista «" + l.nombre + "».", borrado: false }, true); });
+      cambiar("listas", { ...l, items: [{ convertida: ms.length ? ms[0].id : "", oculta: true, mesos: ms.map(x => x.id), fecha: iso(new Date()) }].concat(l.items || []) }, true);
+      n++;
+    });
+  } finally { sinHistorial = previo; }
+  return n;
+}
+function mostrarListaOtraVez(id) {
+  const l = db.listas[id]; if (!l || l.borrado) return;
+  const antes = [["listas", { ...l, items: copiaJson(l.items || []) }]];
+  cambiar("listas", { ...l, items: (l.items || []).map(x => esMarcaLista(x) ? { ...x, oculta: false } : x) });
+  pintarPlan(); pintarListas(); actualizarNavListas();
+  avisoDeshacer("«" + l.nombre + "» vuelve a verse en Listas (sus mesociclos siguen igual)", antes);
+}
+function listasRespaldo() { return vivos("listas").filter(listaOculta); }
+function actualizarNavListas() {
+  const b = document.querySelector('.plan-nav-btn[data-organizar="listas"]');
+  if (b) b.hidden = !listasOrdenadas().length;
+}
 function abrirMeso(id, importacion = null) {
   terminarModoOrden();
   mesoImportacion = importacion;
@@ -10066,7 +10205,7 @@ function abrirMeso(id, importacion = null) {
   mesoEdit = m ? { ...m, dias: JSON.parse(JSON.stringify(m.dias || {})) }
                : { id: nuevoId(), nombre: "", inicio: iso(lunesDe(new Date())), semanas: 4, dias: {}, progresion: 0, descarga: {}, notas: "", borrado: false, nuevo: true };
   if (importacion) mesoEdit = JSON.parse(JSON.stringify(importacion.borrador));
-  $("mesoALista").hidden = !!importacion;
+  $("mesoALista").hidden = !!importacion || !listasOrdenadas().length;   // v429: sin listas visibles, no se ofrece
   $("mesoVolverImportacion").hidden = !importacion;
   const desc = mesoEdit.descarga || {};
   $("mesoDescUltima").checked = !!desc.ultima;
@@ -10074,7 +10213,7 @@ function abrirMeso(id, importacion = null) {
   $("mesoDescPct").value = n0(desc.pct) > 0 ? desc.pct : "";
   $("mesoDescModo").value = desc.modo === "series" ? "series" : "carga";
   $("mesoNombre").value = mesoEdit.nombre;
-  $("mesoInicio").value = mesoEdit.inicio;
+  $("mesoInicio").value = mesoEdit.inicio || "";
   $("mesoSemanas").value = mesoEdit.semanas;
   $("mesoProg").value = n0(mesoEdit.progresion) ? num(mesoEdit.progresion) : "";
   $("mesoNotas").value = mesoEdit.notas || "";
@@ -10306,11 +10445,12 @@ function guardarAjusteMeso() {
   $("dlgCalent").close(); pintarDiasMeso();
   $("mesoAviso").textContent = "Semana " + (w + 1) + " de «" + nombre + "» ajustada. Pulsa «Guardar» (o «Guardar y rellenar calendario») para conservarlo.";
 }
-function leerMeso() {
+function leerMeso(conFecha) {   // v429: sin fecha se guarda igual; solo «Guardar y rellenar calendario» la exige
   const nombre = $("mesoNombre").value.trim(), inicio = $("mesoInicio").value, semanas = parseInt($("mesoSemanas").value, 10);
   const progresion = parseFloat(($("mesoProg").value || "0").replace(",", "."));
   if (!nombre) { $("mesoAviso").textContent = "Ponle un nombre (por ejemplo, Fuerza · bloque 1)."; $("mesoNombre").focus(); return null; }
-  if (!fechaSerieValida(inicio)) { $("mesoAviso").textContent = "Elige una fecha de inicio válida."; return null; }
+  const sinFecha = !inicio && !conFecha;
+  if (!sinFecha && !fechaSerieValida(inicio)) { $("mesoAviso").textContent = conFecha && !inicio ? "Elige en qué semana empieza para rellenar el calendario." : "Elige una fecha de inicio válida (o déjala vacía para decidirla después)."; return null; }
   if (!(semanas >= 1 && semanas <= 26)) { $("mesoAviso").textContent = "El número de semanas debe estar entre 1 y 26."; return null; }
   if (isNaN(progresion)) { $("mesoAviso").textContent = "La progresión debe ser un número de kg (puede ser 0)."; return null; }
   const cada = parseInt($("mesoDescCada").value, 10) || 0, pct = parseFloat(($("mesoDescPct").value || "30").replace(",", "."));
@@ -10326,7 +10466,7 @@ function leerMeso() {
       $("mesoAviso").textContent = "Asigna un día a cada sesión importada con el botón + antes de guardar. No se ha guardado ningún cambio."; return null;
     }
   }
-  const m = { ...mesoEdit, nombre, inicio: iso(lunesDe(deIso(inicio))), semanas, progresion, descarga, notas: $("mesoNotas").value };
+  const m = { ...mesoEdit, nombre, inicio: sinFecha ? null : iso(lunesDe(deIso(inicio))), semanas, progresion, descarga, notas: $("mesoNotas").value };
   delete m.nuevo; delete m.convertido;
   const P = planMeso(m);
   if (P) {   // v428 (MEJ-UNIF-001)
@@ -11082,7 +11222,7 @@ function aplicarDesdeEditor(m, repartir) {
 }
 // v428 (MEJ-UNIF-001): con entrenos sin día se pregunta antes qué hacer con ellos (repartirlos por los días libres o dejarlos solo en el mesociclo)
 $("mesoAplicar").addEventListener("click", () => {
-  const m = leerMeso(); if (!m) return;
+  const m = leerMeso(true); if (!m) return;
   const sin = entrenosSinDiaPlan(m);
   if (!sin) { aplicarDesdeEditor(m, false); return; }
   abrirMenu(plural(sin, "entreno sin día", "entrenos sin día"), "¿Qué hago con " + (sin === 1 ? "él" : "ellos") + " al rellenar el calendario?", [
@@ -12955,6 +13095,7 @@ function abrirIA(paso) {
   if (!$("dlgIA").open) $("dlgIA").showModal();
 }
 function pintarVistaIA() {
+  $("iaLista").hidden = !listasOrdenadas().length;   // v429: las listas ya son mesociclos
   const r = rutinaIA;
   $("iaVistaCaja").hidden = !r;
   $("iaGuardarBarra").hidden = !r;
@@ -15418,7 +15559,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v428" + (BETA ? " beta" : "");
+const VERSION_APP = "v430" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";
@@ -16542,6 +16683,8 @@ function mostrarGrupoPlan(grupo) {
 function mostrarSubVistaOrganizar(vista) {
   if (vista !== subVistaOrganizar) terminarModoOrden();
   subVistaOrganizar = ["listas", "crear", "entrenos", "metodos"].includes(vista) ? vista : "listas";   // v401: + «Métodos» (MEJ-DOM-001)
+  if (subVistaOrganizar === "listas" && !listasOrdenadas().length) subVistaOrganizar = "entrenos";   // v429: sin listas visibles (ya son mesociclos) no hay pestaña Listas
+  actualizarNavListas();
   const esLista = subVistaOrganizar === "listas", esMet = subVistaOrganizar === "metodos";
   $("vistaListas").hidden = !esLista;
   $("vistaMetodos").hidden = !esMet;

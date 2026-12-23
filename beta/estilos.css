@@ -3696,3 +3696,12 @@ summary:focus-visible, .ms-tit:focus-visible { outline: 2px solid var(--accent);
 #mesoDias .md-sem-menu { min-width: 44px; min-height: 44px; }
 #mesoDias .md-sin-dia .md-n { font-style: italic; }
 #mesoDias .md-sem-mas { margin: 12px 0 4px; min-height: 44px; }
+.listas-respaldo { display: block; margin: 10px 0 0; min-height: 44px; }   /* v429 */
+/* v430: opción de menú con una segunda línea y un desplegable (calentamientos guardados con sus ejercicios) */
+.opcion .opcion-sub { display: block; margin-top: 3px; font-size: 14px; font-weight: 400; color: var(--muted-txt); line-height: 1.35; }
+.opcion-ver { margin: 0 10px 6px; font-size: 14px; }
+.opcion-ver > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--muted-txt); }
+.opcion-ver > summary { list-style: none; }
+.opcion-ver > summary::-webkit-details-marker { display: none; }
+.opcion-ver > summary::before { content: "▸"; margin-right: 8px; }
+.opcion-ver[open] > summary::before { content: "▾"; }

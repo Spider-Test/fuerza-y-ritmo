@@ -3690,3 +3690,9 @@ summary:focus-visible, .ms-tit:focus-visible { outline: 2px solid var(--accent);
 .en-nota-ent[hidden] { display: none; }
 .grupo.g-plegado > .nota-entreno { display: block !important; }   /* v426: la nota del entreno se ve aunque esté plegado (es un recordatorio) */
 #vistaSemana.semana-ver .nota-entreno-mas { display: none; }   /* v427: «+ Nota del entreno» solo en modo Editar, sin depender de repintar el día */
+/* v428 (MEJ-UNIF-001): editor del mesociclo por semanas con entrenos propios y día opcional */
+#mesoDias .md-sem-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 4px; }
+#mesoDias .md-sem-cab h4 { margin: 0; }
+#mesoDias .md-sem-menu { min-width: 44px; min-height: 44px; }
+#mesoDias .md-sin-dia .md-n { font-style: italic; }
+#mesoDias .md-sem-mas { margin: 12px 0 4px; min-height: 44px; }

@@ -2727,9 +2727,9 @@ function abrirEditarEntradaLista(listaId, i) {   // v381: enlazada o propia; se 
   $("dlgCalent").showModal();
 }
 function pintarCalentamientoDlg() {
-  const p = ce.entrada || (ce.plantilla && ce.plantilla.nueva) ? { id: ce.id, nombre: ce.nombre } : db.plantillas[ce.id], cuerpo = $("calCuerpo");   // v405: la plantilla nueva aún no existe   // v381: en una entrada el nombre va en ce (puede ser propia)
+  const p = ce.entrada || (ce.plantilla && (ce.plantilla.nueva || ce.plantilla.mesoEnt || (ce.plantilla.ajuste && ce.plantilla.ajuste.e))) ? { id: ce.id, nombre: ce.nombre } : db.plantillas[ce.id], cuerpo = $("calCuerpo");   // v405: la plantilla nueva aún no existe   // v381: en una entrada el nombre va en ce (puede ser propia)
   const modoP = !!ce.plantilla, modoE = !!ce.entrada || modoP;   // v377 (MEJ-LISTAS-007); v404: «plantilla» (MEJ-ENT-013) se edita como una entrada (partes, sin marca de calentamiento)
-  $("calTit").textContent = modoP ? (ce.plantilla.ajuste ? "Semana " + (ce.plantilla.ajuste.w + 1) + " · " : ce.plantilla.nueva ? "Nueva plantilla: " : "Editar plantilla: ") + p.nombre : modoE ? "Editar entreno: " + p.nombre : p.nombre;
+  $("calTit").textContent = modoP ? (ce.plantilla.ajuste ? "Semana " + (ce.plantilla.ajuste.w + 1) + " · " : ce.plantilla.mesoEnt ? (ce.plantilla.mesoEnt.nuevo ? "Nuevo entreno: " : "Editar entreno: ") : ce.plantilla.nueva ? "Nueva plantilla: " : "Editar plantilla: ") + p.nombre : modoE ? "Editar entreno: " + p.nombre : p.nombre;
   cuerpo.textContent = "";
   const el = (tag, cls, txt) => { const x = document.createElement(tag); if (cls) x.className = cls; if (txt !== undefined) x.textContent = txt; return x; };
   const boton = (txt, cls, fn, aria) => { const b = el("button", cls, txt); b.type = "button"; if (aria) b.setAttribute("aria-label", aria); b.addEventListener("click", fn); return b; };
@@ -2748,7 +2748,8 @@ function pintarCalentamientoDlg() {
     avisoDeshacer("Calentamiento «" + p.nombre + "» eliminado (las copias en tus entrenos siguen)", [["plantillas", antes]]);
   }));
   if (!modoE) cuerpo.appendChild(fila0);
-  if (modoP && ce.plantilla.ajuste) cuerpo.appendChild(el("p", "eb-nota", "Solo para la semana " + (ce.plantilla.ajuste.w + 1) + " de este mesociclo: la plantilla «" + p.nombre + "» y las demás semanas no cambian. Estos valores van tal cual al calendario, sin progresión ni descarga. Se conservan al pulsar «Guardar» en el mesociclo. En las superseries puedes cambiar las rondas y los valores."));   // v408 (MEJ-REDISENO-001 D)
+  if (modoP && ce.plantilla.ajuste) cuerpo.appendChild(el("p", "eb-nota", "Solo para la semana " + (ce.plantilla.ajuste.w + 1) + " de este mesociclo: " + (ce.plantilla.ajuste.e ? "el entreno «" : "la plantilla «") + p.nombre + "» y las demás semanas no cambian. Estos valores van tal cual al calendario, sin progresión ni descarga. Se conservan al pulsar «Guardar» en el mesociclo. En las superseries puedes cambiar las rondas y los valores."));   // v408 (MEJ-REDISENO-001 D)
+  else if (modoP && ce.plantilla.mesoEnt) cuerpo.appendChild(el("p", "eb-nota", "Solo cambia este entreno de este mesociclo; no crea ninguna plantilla. Pulsa «Guardar cambios» y después «Guardar» en el mesociclo."));   // v428
   else if (modoP && ce.plantilla.nueva) cuerpo.appendChild(el("p", "eb-nota", "Añade ejercicios con «+ Añadir ejercicio», escribe sus series y pulsa «Guardar cambios». Hasta entonces no se guarda nada. Para separar partes (por ejemplo «Calentamiento» y «Trabajo»), escribe su nombre en «Parte»."));   // v405
   else if (modoP) { const u = usosPlantillas([ce.id]), donde = [].concat(u.listas.map(x => "la lista " + x), u.mesos.map(x => "el mesociclo «" + x + "»"));
     cuerpo.appendChild(el("p", "eb-nota", "Edita partes, ejercicios y valores y pulsa «Guardar cambios». Cambia esta plantilla" + (donde.length ? " y, con ella, " + donde.join(", ") : "") + ". Los entrenos que ya pusiste en días no cambian. En las superseries puedes cambiar las rondas y los valores; sus ejercicios se cambian en la copia del día.")); }
@@ -9413,6 +9414,7 @@ function rangoMeso(m) {
   return fmt(ini) + " – " + fechaCorta(iso(fin)) + " · " + n0(m.semanas) + (n0(m.semanas) === 1 ? " semana" : " semanas");
 }
 function resumenDiasMeso(m) {
+  if (planMeso(m)) return resumenPlanMeso(planMeso(m));   // v428
   const d = m.dias || {};
   if (semanasPropias(m)) return "Plan distinto cada semana (" + semanasPropias(m) + " semanas preparadas)";
   return NOMBRES.map((n, i) => (d[i] || []).length ? n.slice(0, 3) + ": " + d[i].map(pid => (db.plantillas[pid] || {}).nombre || "?").join(" + ") : "").filter(Boolean).join(" · ") || "Sin plantillas asignadas";
@@ -9523,7 +9525,7 @@ function usosPlantillas(ids) {
   const set = new Set(ids), listas = [], mesos = [];
   vivos("listas").forEach(l => { const n = (l.items || []).filter(x => typeof x === "string" && set.has(x)).length; if (n) listas.push("«" + l.nombre + "»" + (n > 1 ? " (" + n + " veces)" : "")); });   // v380/v330: «(n veces)» fuera de las comillas
   const pids = v => typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap(pids) : v && typeof v === "object" ? Object.values(v).flatMap(pids) : [];
-  mesosNormales().forEach(m => { if (pids(m.dias).some(x => set.has(x))) mesos.push(m.nombre); });
+  mesosNormales().forEach(m => { if (!planMeso(m) && pids(m.dias).some(x => set.has(x))) mesos.push(m.nombre); });   // v428: un plan no usa plantillas
   return { listas, mesos };
 }
 function textoUsosPlantillas(ids) {
@@ -9670,6 +9672,7 @@ function editarPlantilla(id) {
   $("dlgCalent").showModal();
 }
 function guardarPlantillaEditada() {
+  if (ce.plantilla.mesoEnt) { guardarEntrenoPlanEd(); return; }   // v428 (MEJ-UNIF-001)
   if (ce.plantilla.ajuste) { guardarAjusteMeso(); return; }   // v408 (MEJ-REDISENO-001 D)
   if (ce.plantilla.nueva) { guardarPlantillaNueva(); return; }   // v405
   const err = leerCalentamientoCampos(), msg = document.querySelector("#calCuerpo .eb-err"), p = db.plantillas[ce.id];
@@ -9724,6 +9727,338 @@ function avisoUsuarios() {
 
 // Editor de mesociclo
 let mesoEdit = null, mesoImportacion = null;
+// ---------- v428 (MEJ-UNIF-001, fase 1): mesociclo con entrenos PROPIOS (copias) por semanas y con día opcional ----------
+// m.dias.plan = { sem: [ { t?, en: [ { e, nombre, items, dia: 0-6 | null, imp? } ] } ], aj?: { "e|semana": items } } dentro de la columna jsonb «dias»
+// (sin Supabase nuevo). La semana w del calendario usa plan.sem[w % sem.length]: una semana tipo se repite; varias se usan en orden y se repiten si el
+// mesociclo dura más. Ya no crea plantillas ni depende de ellas (cambiar una plantilla no cambia el mesociclo). Decisiones del usuario (21/12/2026):
+// nombre «Mesociclos», día opcional y los mesociclos antiguos (ids de plantillas por día, s1…sN, aj) pasan a copias al abrirlos, con aviso; sus nombres
+// se conservan para que el calendario ya puesto se siga reconociendo. «imp» marca un entreno importado aún sin convertir: sus ejercicios se crean o
+// vinculan al guardar (nunca al abrir). Las versiones anteriores ignoran «plan» (verán el mesociclo sin plantillas); los Métodos (dias.programa) no cambian.
+function planMeso(m) { const p = m && m.dias && m.dias.plan; return p && typeof p === "object" && Array.isArray(p.sem) ? p : null; }   // funciones (no const): se usan desde código anterior del archivo
+function diaPlan(x) { return x.dia === null || x.dia === undefined ? null : x.dia; }
+const DIAS_PLAN = [0, 1, 2, 3, 4, 5, 6, null];
+function nombreDiaPlan(d) { return d === null ? "Sin día" : NOMBRES[d]; }
+function nuevoEntrenoPlan(nombre, items, dia, imp) {
+  const x = { e: nuevoId(), nombre: String(nombre || "Entreno").slice(0, 80), items: copiaJson(items || []), dia: dia === null || dia === undefined ? null : +dia };
+  if (imp) x.imp = true;
+  return x;
+}
+function tieneAntiguo(m) { return Object.keys((m && m.dias) || {}).some(k => /^\d$/.test(k) || /^s\d+$/.test(k)); }
+function planDeAntiguo(m) {   // ids de plantillas → copias, con sus nombres, días y ajustes por semana
+  const dias = (m && m.dias) || {}, claves = Object.keys(dias).filter(k => /^s\d+$/.test(k)).sort((a, b) => +a.slice(1) - +b.slice(1));
+  const porPid = {};
+  const sem = (claves.length ? claves.map(k => dias[k] || {}) : [dias]).map(ds => {
+    const en = [];
+    for (let d = 0; d < 7; d++) (ds[d] || []).forEach(pid => {
+      const p = db.plantillas[pid]; if (!p || p.borrado) return;
+      const x = nuevoEntrenoPlan(p.nombre, p.items, d); en.push(x); (porPid[pid] = porPid[pid] || []).push(x.e);
+    });
+    return { en };
+  });
+  const aj = {};
+  Object.entries(dias.aj || {}).forEach(([k, items]) => { const c = k.lastIndexOf("|"); (porPid[k.slice(0, c)] || []).forEach(e => { aj[e + "|" + k.slice(c + 1)] = copiaJson(items); }); });
+  const plan = { sem: sem.length ? sem : [{ en: [] }] };
+  if (Object.keys(aj).length) plan.aj = aj;
+  return plan;
+}
+function planEnEditor() {   // al abrir: un mesociclo sin plan (nuevo o antiguo) pasa a plan en el borrador; se guarda así al pulsar «Guardar»
+  if (!mesoEdit || planMeso(mesoEdit) || tienePrograma(mesoEdit)) return;
+  const antiguo = tieneAntiguo(mesoEdit);
+  mesoEdit.dias = { plan: planDeAntiguo(mesoEdit) };
+  if (antiguo) $("mesoAviso").textContent = "Este mesociclo usaba tus plantillas. Ahora sus entrenos son copias propias: cambiar una plantilla ya no lo cambia y tus plantillas siguen igual. Se guarda así al pulsar «Guardar».";
+}
+function resumenPlanMeso(P) {
+  const sinDia = P.sem.reduce((a, s) => a + s.en.filter(x => diaPlan(x) === null).length, 0), cola = sinDia ? sinDia + (sinDia === 1 ? " entreno sin día" : " entrenos sin día") : "";
+  if (P.sem.length > 1) return "Plan distinto cada semana (" + P.sem.length + " semanas preparadas)" + (cola ? " · " + cola : "");
+  const en = P.sem[0].en, dias = NOMBRES.map((n, i) => { const xs = en.filter(x => diaPlan(x) === i); return xs.length ? n.slice(0, 3) + ": " + xs.map(x => x.nombre).join(" + ") : ""; }).filter(Boolean).join(" · ");
+  return [dias, cola].filter(Boolean).join(" · ") || "Sin entrenos todavía";
+}
+const avisoMeso = t => { $("mesoAviso").textContent = t; };
+const GUARDA_MESO = " Pulsa «Guardar» para conservarlo.";
+function entPlan(w, e) {
+  const S = planMeso(mesoEdit) && planMeso(mesoEdit).sem[w], x = S && S.en.find(y => y.e === e);
+  return x ? { S, x } : null;
+}
+function subirSemanasMeso() {
+  const P = planMeso(mesoEdit);
+  if (P && (parseInt($("mesoSemanas").value, 10) || 0) < P.sem.length) $("mesoSemanas").value = Math.min(26, P.sem.length);
+}
+function pintarPlanMesoEd() {
+  const cont = $("mesoDias"), P = planMeso(mesoEdit), L = P.sem.length;
+  cont.textContent = "";
+  if (mesoImportacion) cont.appendChild(nota("Borrador sin guardar: no se ha creado ninguna plantilla ni se ha tocado el calendario. Revisa la fecha, las semanas y los días. «Guardar» conserva el mesociclo para aplicarlo cuando quieras."));
+  cont.appendChild(nota(L > 1
+    ? "Cada semana tiene sus propios entrenos y se usan en orden (si el mesociclo dura más, se repiten). Toca un entreno, o arrástralo, para moverlo, editarlo o quitarlo."
+    : "Esta semana se repite durante todo el mesociclo. Toca un entreno, o arrástralo, para moverlo, editarlo o quitarlo. Con «+ Semana» preparas semanas distintas."));
+  P.sem.forEach((S, w) => {
+    const cab = document.createElement("div"); cab.className = "md-sem-cab";
+    const h = document.createElement("h4"); h.textContent = L > 1 ? "Semana " + (w + 1) + (S.t ? " · " + S.t : "") : (S.t || "Semana tipo");
+    const b = document.createElement("button"); b.type = "button"; b.className = "nav-btn md-sem-menu"; b.textContent = "⋯";
+    b.setAttribute("aria-label", "Opciones de la " + (L > 1 ? "semana " + (w + 1) : "semana tipo"));
+    b.addEventListener("click", () => menuSemanaPlan(w));
+    cab.append(h, b); cont.appendChild(cab);
+    DIAS_PLAN.forEach(d => {
+      const xs = S.en.filter(x => diaPlan(x) === d);
+      const fila = document.createElement("div"); fila.className = "meso-dia" + (d === null ? " md-sin-dia" : "");
+      fila.dataset.dia = d === null ? "" : String(d); fila.dataset.semana = String(w);
+      fila.innerHTML = '<span class="md-n"></span><span class="md-chips"></span><button type="button" class="nav-btn md-mas">+</button>';
+      fila.querySelector(".md-n").textContent = nombreDiaPlan(d);
+      const chips = fila.querySelector(".md-chips");
+      xs.forEach((x, k) => {
+        const c = document.createElement("button"); c.type = "button"; c.className = "chip md-chip"; c.textContent = x.nombre;
+        const ico = document.createElement("span"); ico.className = "md-chip-ico"; ico.setAttribute("aria-hidden", "true"); ico.textContent = " ⋯"; c.appendChild(ico);
+        c.setAttribute("aria-label", x.nombre + ", " + nombreDiaPlan(d).toLowerCase() + (L > 1 ? ", semana " + (w + 1) : "") + ": mover, editar o quitar");
+        c.addEventListener("click", () => { if (c.dataset.arrastrado) { delete c.dataset.arrastrado; return; } menuEntrenoPlan(w, x.e); });
+        arrastreChipMeso(c, String(w), d, k, null, j => alcanceMoverPlan(w, x.e, j));
+        chips.appendChild(c);
+      });
+      if (!xs.length) { const v = document.createElement("span"); v.className = "md-vacio"; v.textContent = d === null ? "Ninguno" : "Descanso"; chips.appendChild(v); }
+      const mas = fila.querySelector(".md-mas");
+      mas.setAttribute("aria-label", "Añadir un entreno " + (d === null ? "sin día" : "el " + NOMBRES[d].toLowerCase()) + (L > 1 ? " de la semana " + (w + 1) : ""));
+      mas.addEventListener("click", () => menuAnadirPlan(w, d));
+      cont.appendChild(fila);
+      xs.forEach(x => cont.appendChild(desplegableItems(nombreDiaPlan(d) + " · " + x.nombre, x.items || [])));
+    });
+  });
+  const add = document.createElement("button"); add.type = "button"; add.className = "nav-btn md-sem-mas"; add.textContent = "+ Semana";
+  add.setAttribute("aria-label", "Añadir una semana al plan del mesociclo");
+  add.addEventListener("click", anadirSemanaPlan);
+  cont.appendChild(add);
+  const conAjuste = L === 1 && !mesoImportacion ? P.sem[0].en.filter(x => !x.imp) : [];
+  if (conAjuste.length) {   // v408, en el plan: ajustar una semana concreta de un entreno (solo con una semana tipo)
+    const h = document.createElement("h4"); h.className = "md-aj-tit"; h.textContent = "Ajustar una semana concreta"; cont.appendChild(h);
+    cont.appendChild(nota("Para que una semana lleve otros ejercicios o valores. Solo cambia esa semana de este entreno y sus valores van tal cual al calendario, sin progresión ni descarga."));
+    conAjuste.forEach(x => {
+      const ws = Object.keys(P.aj || {}).filter(k => k.startsWith(x.e + "|")).map(k => +k.slice(x.e.length + 1)).sort((a, b) => a - b);
+      const fila = document.createElement("div"); fila.className = "md-aj";
+      const t = document.createElement("span"); t.className = "md-aj-n"; t.textContent = x.nombre + " · " + nombreDiaPlan(diaPlan(x)).toLowerCase() + (ws.length ? " · ajustada: " + ws.map(w => "semana " + (w + 1)).join(", ") : "");
+      const b = document.createElement("button"); b.type = "button"; b.className = "nav-btn"; b.textContent = "Ajustar una semana…"; b.setAttribute("aria-label", "Ajustar una semana de " + x.nombre);
+      b.addEventListener("click", () => elegirAjustePlan(x.e));
+      fila.append(t, b); cont.appendChild(fila);
+    });
+  }
+}
+function menuEntrenoPlan(w, e) {
+  const r = entPlan(w, e); if (!r) return;
+  const { S, x } = r, L = planMeso(mesoEdit).sem.length, d = diaPlan(x);
+  abrirMenu("«" + x.nombre + "»", nombreDiaPlan(d) + (L > 1 ? " · semana " + (w + 1) : ""), [
+    !x.imp && { texto: "Editar ejercicios…", accion: () => editarEntrenoPlan(w, e) },
+    { texto: "Cambiar nombre…", accion: async () => {
+      const n = await pedirNombre("Nombre del entreno", x.nombre, "Solo cambia en este mesociclo. Tus plantillas no cambian.");
+      const r2 = entPlan(w, e); if (!n || !r2) return;
+      r2.x.nombre = n.slice(0, 80); pintarDiasMeso(); avisoMeso("Entreno renombrado como «" + r2.x.nombre + "»." + GUARDA_MESO);
+    } },
+    { grupo: "Mover" },
+    ...DIAS_PLAN.filter(j => j !== d).map(j => ({ texto: j === null ? "Dejar sin día" : "Mover al " + NOMBRES[j].toLowerCase(), accion: () => alcanceMoverPlan(w, e, j) })),
+    L > 1 && { texto: "Mover a otra semana…", accion: () => moverSemanaPlan(w, e) },
+    { grupo: "Más" },
+    { texto: "Duplicar (copia el mismo día)", accion: () => {
+      const r2 = entPlan(w, e); if (!r2) return;
+      r2.S.en.splice(r2.S.en.indexOf(r2.x) + 1, 0, { ...copiaJson(r2.x), e: nuevoId() });
+      pintarDiasMeso(); avisoMeso("«" + r2.x.nombre + "» duplicado." + GUARDA_MESO);
+    } },
+    !x.imp && { texto: "Copiar entreno", accion: () => copiarEntradaLista({ nombre: x.nombre, items: x.items }) },
+    { texto: "Quitar del mesociclo", accion: () => {
+      const r2 = entPlan(w, e); if (!r2) return;
+      r2.S.en.splice(r2.S.en.indexOf(r2.x), 1);
+      const P = planMeso(mesoEdit); if (P.aj) { Object.keys(P.aj).forEach(k => { if (k.startsWith(e + "|")) delete P.aj[k]; }); if (!Object.keys(P.aj).length) delete P.aj; }
+      pintarDiasMeso(); avisoMeso("«" + r2.x.nombre + "» quitado del mesociclo." + GUARDA_MESO);
+    } }
+  ].filter(Boolean));
+  void S;
+}
+function alcanceMoverPlan(w, e, j) {
+  const r = entPlan(w, e); if (!r) return;
+  if (planMeso(mesoEdit).sem.length < 2) { moverPlan(w, e, j, false); return; }
+  abrirMenu("¿En qué semanas?", "Mover «" + r.x.nombre + "» " + (diaPlan(r.x) === null ? "(sin día)" : "del " + NOMBRES[diaPlan(r.x)].toLowerCase()) + (j === null ? " a «sin día»" : " al " + NOMBRES[j].toLowerCase()) + ".", [
+    { texto: "Solo en la semana " + (w + 1), accion: () => moverPlan(w, e, j, false) },
+    { texto: "En todas las semanas", accion: () => moverPlan(w, e, j, true) }
+  ]);
+}
+// En las demás semanas se mueve el entreno que ocupa el mismo puesto ese día (como en v423)
+function moverPlan(w, e, j, todas) {
+  const r = entPlan(w, e); if (!r) return;
+  const P = planMeso(mesoEdit), d = diaPlan(r.x), k = r.S.en.filter(y => diaPlan(y) === d).indexOf(r.x), nombre = r.x.nombre;
+  let movidas = 0;
+  (todas ? P.sem : [r.S]).forEach(S => {
+    const y = S.en.filter(z => diaPlan(z) === d)[k];
+    if (!y) return;
+    S.en.splice(S.en.indexOf(y), 1); y.dia = j; S.en.push(y); movidas++;
+  });
+  pintarDiasMeso();
+  avisoMeso("«" + nombre + "» pasa " + (j === null ? "a «sin día»" : "al " + NOMBRES[j].toLowerCase()) + (todas ? " en " + movidas + (movidas === 1 ? " semana" : " semanas") : "") + "." + GUARDA_MESO + " Si el mesociclo ya está en el calendario, «Guardar y rellenar calendario» → «Rehacer lo pendiente según el plan» lo mueve también allí.");
+}
+function moverSemanaPlan(w, e) {
+  const P = planMeso(mesoEdit), r = entPlan(w, e); if (!r) return;
+  abrirMenu("¿A qué semana?", "«" + r.x.nombre + "» conserva su día.", P.sem.map((S, v) => v === w ? null : { texto: "Semana " + (v + 1) + (S.t ? " · " + S.t : ""), accion: () => {
+    const r2 = entPlan(w, e), destino = planMeso(mesoEdit).sem[v]; if (!r2 || !destino) return;
+    r2.S.en.splice(r2.S.en.indexOf(r2.x), 1); destino.en.push(r2.x);
+    pintarDiasMeso(); avisoMeso("«" + r2.x.nombre + "» pasa a la semana " + (v + 1) + "." + GUARDA_MESO);
+  } }).filter(Boolean));
+}
+function meterEnPlan(w, d, nombre, items) {
+  const S = planMeso(mesoEdit) && planMeso(mesoEdit).sem[w]; if (!S) return;
+  const x = nuevoEntrenoPlan(nombre, items, d); S.en.push(x);
+  pintarDiasMeso(); avisoMeso("«" + x.nombre + "» añadido " + (d === null ? "sin día" : "el " + NOMBRES[d].toLowerCase()) + " como copia (tus plantillas no cambian)." + GUARDA_MESO);
+}
+function menuAnadirPlan(w, d) {
+  const L = planMeso(mesoEdit).sem.length, donde = (d === null ? "sin día" : "el " + NOMBRES[d].toLowerCase()) + (L > 1 ? " de la semana " + (w + 1) : "");
+  const ps = usoDePlantillas().ordenar(vivos("plantillas"));   // v409: del más usado al menos
+  abrirMenu("Añadir un entreno", "Se añade " + donde + " como copia: no crea plantillas y tus plantillas no cambian.", [
+    { texto: "Entreno nuevo…", accion: () => nuevoEntrenoPlanEd(w, d) },
+    ps.length && { texto: "Desde una plantilla…", accion: () => abrirMenu("¿Qué plantilla?", "Se añade una copia " + donde + ".", ps.map(p => ({ texto: p.nombre + " · " + resumenItems(p.items || []), accion: () => meterEnPlan(w, d, p.nombre, p.items || []) }))) },
+    ambitoEntrenoCopiado() && { texto: "📋 Pegar «" + porta.nombre + "»", accion: () => {
+      if (!ambitoEntrenoCopiado()) return;
+      meterEnPlan(w, d, porta.nombre, copiaJson(porta.items).map(it => it.bloque ? { bloque: true, seccion: it.seccion || "", tramos: it.tramos } : { ejercicio_id: it.ejercicio_id, seccion: it.seccion || "", series: it.series }));
+    } }
+  ].filter(Boolean));
+}
+async function nuevoEntrenoPlanEd(w, d) {
+  const me = mesoEdit, n = await pedirNombre("Nombre del entreno", "", "Por ejemplo «Pierna», «Torso» o «Series 400 m». Después añade sus ejercicios.");
+  if (!n || mesoEdit !== me || !$("dlgMeso").open) return;
+  ce = { id: "e:nuevo", nombre: n.slice(0, 80), items: [], plantilla: { original: "[]", mesoEnt: { meso: mesoEdit, w, d, nuevo: true } } };
+  pintarCalentamientoDlg();
+  $("dlgCalent").showModal();
+}
+function editarEntrenoPlan(w, e) {
+  const r = entPlan(w, e); if (!r || r.x.imp) return;
+  ce = { id: "e:" + e, nombre: r.x.nombre, items: copiaJson(r.x.items || []), plantilla: { original: JSON.stringify(r.x.items || []), mesoEnt: { meso: mesoEdit, w, e } } };
+  pintarCalentamientoDlg();
+  $("dlgCalent").showModal();
+}
+function guardarEntrenoPlanEd() {
+  const err = leerCalentamientoCampos(), msg = document.querySelector("#calCuerpo .eb-err"), me = ce.plantilla.mesoEnt;
+  if (me.meso !== mesoEdit || !$("dlgMeso").open) { msg.textContent = "El mesociclo se ha cerrado mientras editabas. No se ha guardado nada."; return; }
+  let falta = "";
+  ce.items.filter(it => !it.bloque).forEach(it => it.series.forEach((v, j) => { if (!falta && !(n0(v.reps) > 0 || v.max_reps || v.max_tiempo || v.bilbo || n0(v.tiempo) > 0 || n0(v.distancia) > 0)) falta = nombreEj(it.ejercicio_id) + " serie " + (j + 1) + ": pon repeticiones, tiempo o distancia"; }));
+  if (!ce.items.length) falta = "Añade al menos un ejercicio con «+ Añadir ejercicio»";
+  if (err || falta) { msg.textContent = err || falta; return; }
+  const S = planMeso(mesoEdit) && planMeso(mesoEdit).sem[me.w], nombre = ce.nombre;
+  if (me.nuevo) {
+    if (!S) { msg.textContent = "Esa semana ya no está en el mesociclo. No se ha guardado nada."; return; }
+    S.en.push(nuevoEntrenoPlan(nombre, ce.items, me.d));
+  } else {
+    const x = S && S.en.find(y => y.e === me.e);
+    if (!x) { msg.textContent = "Ese entreno ya no está en el mesociclo. No se ha guardado nada."; return; }
+    x.items = copiaJson(ce.items);
+  }
+  $("dlgCalent").close(); pintarDiasMeso();
+  avisoMeso("«" + nombre + "» " + (me.nuevo ? "añadido" : "editado") + ". Pulsa «Guardar» (o «Guardar y rellenar calendario») para conservarlo.");
+}
+function menuSemanaPlan(w) {
+  const P = planMeso(mesoEdit), L = P.sem.length, S = P.sem[w]; if (!S) return;
+  const titulo = L > 1 ? "Semana " + (w + 1) : "Semana tipo";
+  const pintar = t => { subirSemanasMeso(); pintarDiasMeso(); avisoMeso(t + GUARDA_MESO); };
+  abrirMenu(titulo + (S.t ? " · " + S.t : ""), plural(S.en.length, "entreno", "entrenos"), [
+    { texto: "Ponerle nombre…", accion: async () => {
+      const n = await pedirNombre("Nombre de la semana", S.t || "", "Opcional. Por ejemplo «Carga», «Descarga» o «Test».");
+      if (!n || planMeso(mesoEdit) !== P) return;
+      S.t = n.slice(0, 40); pintar(titulo + " se llama «" + S.t + "».");
+    } },
+    S.t && { texto: "Quitar el nombre", accion: () => { delete S.t; pintar("Nombre de la semana quitado."); } },
+    { texto: "Repetir esta semana (copia debajo)", accion: () => {
+      if (P.sem.length >= 26) { avisoMeso("Como mucho 26 semanas."); return; }
+      P.sem.splice(w + 1, 0, { ...(S.t ? { t: S.t } : {}), en: S.en.map(x => ({ ...copiaJson(x), e: nuevoId() })) });
+      pintar(titulo + " repetida: la copia es la semana " + (w + 2) + ".");
+    } },
+    L > 1 && w > 0 && { texto: "Subir esta semana", accion: () => { P.sem.splice(w - 1, 0, P.sem.splice(w, 1)[0]); pintar("La semana " + (w + 1) + " pasa a ser la " + w + "."); } },
+    L > 1 && w < L - 1 && { texto: "Bajar esta semana", accion: () => { P.sem.splice(w + 1, 0, P.sem.splice(w, 1)[0]); pintar("La semana " + (w + 1) + " pasa a ser la " + (w + 2) + "."); } },
+    L > 1 && { texto: "Quitar esta semana", accion: () => { P.sem.splice(w, 1); pintar("Semana " + (w + 1) + " quitada (con sus " + plural(S.en.length, "entreno", "entrenos") + ")."); } }
+  ].filter(Boolean));
+}
+function anadirSemanaPlan() {
+  const P = planMeso(mesoEdit); if (!P) return;
+  if (P.sem.length >= 26) { avisoMeso("Como mucho 26 semanas."); return; }
+  const ult = P.sem[P.sem.length - 1];
+  const meter = s => { P.sem.push(s); subirSemanasMeso(); pintarDiasMeso(); avisoMeso("Semana " + P.sem.length + " añadida." + GUARDA_MESO); };
+  abrirMenu("+ Semana", "Cada semana tiene sus propios entrenos; se usan en orden.", [
+    ult && ult.en.length && { texto: "Copia de la semana " + P.sem.length + " (la última)", accion: () => meter({ en: ult.en.map(x => ({ ...copiaJson(x), e: nuevoId() })) }) },
+    { texto: "Semana vacía", accion: () => meter({ en: [] }) }
+  ].filter(Boolean));
+}
+function elegirAjustePlan(e) {
+  const r = entPlan(0, e); if (!r) return;
+  const x = r.x, P = planMeso(mesoEdit), f = mesoDelFormulario(), fi = $("mesoInicio").value, ini = fechaSerieValida(fi) ? lunesDe(deIso(fi)) : null;
+  const ops = [];
+  for (let w = 0; w < f.semanas; w++) {
+    const k = e + "|" + w, desde = ini ? " (" + fechaCorta(iso(sumarDias(ini, w * 7))) + ")" : "", tiene = !!(P.aj && P.aj[k]);
+    ops.push({ texto: "Semana " + (w + 1) + desde + (tiene ? " · ajustada" : esDescarga(f, w) ? " · descarga" : ""), accion: () => !tiene ? abrirAjustePlan(e, w) : abrirMenu("Semana " + (w + 1) + " de «" + x.nombre + "»", "Esta semana ya tiene valores propios.", [
+      { texto: "Editar el ajuste…", accion: () => abrirAjustePlan(e, w) },
+      { texto: "Quitar el ajuste (vuelve al entreno)", accion: () => {
+        const P2 = planMeso(mesoEdit); if (!P2 || !P2.aj) return;
+        delete P2.aj[k]; if (!Object.keys(P2.aj).length) delete P2.aj;
+        pintarDiasMeso(); avisoMeso("Ajuste de la semana " + (w + 1) + " de «" + x.nombre + "» quitado." + GUARDA_MESO);
+      } }
+    ]) });
+  }
+  abrirMenu("Ajustar «" + x.nombre + "»", "¿Qué semana? Se parte de lo que esa semana pondría ahora en el calendario (con su progresión o su descarga).", ops);
+}
+function abrirAjustePlan(e, w) {
+  const r = entPlan(0, e); if (!r) return;
+  const aj = (planMeso(mesoEdit).aj || {})[e + "|" + w];
+  ce = { id: "e:" + e, nombre: r.x.nombre, items: copiaJson(aj || itemsSemanaMeso({ ...mesoEdit, ...mesoDelFormulario() }, w, r.x)), plantilla: { original: "", ajuste: { w, meso: mesoEdit, e } } };
+  pintarCalentamientoDlg();
+  $("dlgCalent").showModal();
+}
+function entrenosSinDiaPlan(m) { const P = planMeso(m); return P ? P.sem.reduce((a, s) => a + s.en.filter(x => diaPlan(x) === null).length, 0) : 0; }
+// Días para los entrenos sin día al rellenar el calendario (no se guardan): se reparten por los días libres de esa semana del plan, separados
+// (3 en una semana vacía → lunes, miércoles y viernes). Siempre igual para la misma semana, así «Completar lo que falte» no duplica.
+function diasRepartidos(S) {
+  const fijos = new Set(S.en.map(diaPlan).filter(d => d !== null)), sin = S.en.filter(x => diaPlan(x) === null);
+  let libres = [0, 1, 2, 3, 4, 5, 6].filter(d => !fijos.has(d));
+  if (!libres.length) libres = [0, 1, 2, 3, 4, 5, 6];
+  const out = {};
+  sin.forEach((x, i) => { out[x.e] = sin.length <= libres.length ? libres[Math.floor(i * libres.length / sin.length)] : libres[i % libres.length]; });
+  return out;
+}
+// Rellenar el calendario con un plan: misma regla que aplicarMeso (no duplica, respeta lo movido de día), por nombre del entreno y semana
+function aplicarPlanMeso(m, rehacer, repartir) {
+  if (rehacer) quitarMesoDelCalendario(m.id);
+  const P = planMeso(m), L = P.sem.length, lunes = deIso(m.inicio), semanas = n0(m.semanas);
+  const ya = seriesVivas().filter(s => s.meso_id === m.id);
+  const semanaDe = f => Math.floor((deIso(f) - lunes) / (7 * 864e5));
+  const huecos = {}, hay = {};
+  for (let w = 0; w < semanas; w++) {
+    const S = P.sem[w % L]; if (!S) continue;
+    const rep = repartir ? diasRepartidos(S) : {};
+    S.en.forEach((x, pos) => { if (x.imp) return; const d = diaPlan(x) !== null ? diaPlan(x) : rep[x.e]; if (d === undefined || d === null) return; (huecos[x.nombre] = huecos[x.nombre] || []).push({ w, d, pos, x }); });
+  }
+  new Set(ya.map(s => s.fecha + "|" + (s.grupo || ""))).forEach(k => {
+    const f = k.slice(0, 10), g = k.slice(11);
+    (hay[g] = hay[g] || []).push({ w: semanaDe(f), d: (deIso(f).getDay() + 6) % 7 });
+  });
+  const tareas = [];
+  Object.keys(huecos).forEach(nombre => {
+    const sesiones = (hay[nombre] || []).slice(), faltan = [];
+    for (let w = 0; w < semanas; w++) {
+      const slots = huecos[nombre].filter(h => h.w === w), enSemana = sesiones.filter(s => s.w === w);
+      enSemana.slice(0, slots.length).forEach(s => sesiones.splice(sesiones.indexOf(s), 1));
+      const libres = slots.filter(h => !enSemana.some(s => s.d === h.d));
+      for (let k = 0; k < slots.length - Math.min(slots.length, enSemana.length); k++) faltan.push(libres[k] !== undefined ? libres[k] : slots[k]);
+    }
+    faltan.slice(sesiones.length).forEach(h => tareas.push(h));
+  });
+  let total = 0;
+  tareas.sort((a, b) => a.w - b.w || a.d - b.d || a.pos - b.pos).forEach(({ w, d, x }) => {
+    const aj = (P.aj || {})[x.e + "|" + w];
+    const items = aj ? aj : esDescarga(m, w) ? descargarItems(x.items || [], m.descarga, w * n0(m.progresion)) : x.items || [];
+    const fecha = iso(sumarDias(lunes, w * 7 + d));
+    const inicio = Math.max(Date.now(), seriesDelDia(fecha).reduce((max, s) => Math.max(max, n0(s.orden)), 0) + 1);
+    pegarItems(fecha, items, x.nombre, m.id, aj || esDescarga(m, w) ? 0 : w * n0(m.progresion), inicio);
+    total += contarSeries(items);
+  });
+  return total;
+}
+function convertirImportadosPlan(m) {   // al guardar un mesociclo importado: crea o vincula sus ejercicios (como antes guardarPlantillasImportadas), sin plantillas
+  try { comprobarSesion(mesoImportacion.contexto); }
+  catch { $("mesoAviso").textContent = "La sesión ha cambiado. Vuelve a importar el documento desde tu cuenta."; return false; }
+  const imp = planMeso(m).sem.flatMap(s => s.en).filter(x => x.imp);
+  try { imp.forEach(x => exigirImportados(x.items)); }
+  catch (e) { if (e instanceof FaltaEjercicio) { $("mesoAviso").textContent = e.message + " No se ha guardado nada."; return false; } throw e; }
+  imp.forEach(x => { x.items = itemsDesdeImportacion(x.items); delete x.imp; });
+  mesoImportacion = null;
+  return true;
+}
 function abrirMeso(id, importacion = null) {
   terminarModoOrden();
   mesoImportacion = importacion;
@@ -9748,6 +10083,7 @@ function abrirMeso(id, importacion = null) {
   $("mesoCompartir").hidden = !!mesoEdit.nuevo;
   $("mesoBorrar").classList.remove("confirmar"); $("mesoBorrar").textContent = "Eliminar mesociclo";
   $("mesoAviso").textContent = "";
+  planEnEditor();   // v428 (MEJ-UNIF-001): nuevo o antiguo → plan con entrenos propios
   pintarDiasMeso();
   $("dlgMeso").showModal();
 }
@@ -9796,7 +10132,7 @@ function moverEntrenoMeso(clave, i, k, j, todas, plantilla) {
     ? "«" + nombre + "» pasa al " + NOMBRES[j].toLowerCase() + (todas ? " en " + movidas + (movidas === 1 ? " semana" : " semanas") : "") + (repetidas ? " (" + repetidas + " ya estaba" + (repetidas === 1 ? "" : "n") + " ese día)" : "") + ". Pulsa «Guardar» para conservarlo. Si el mesociclo ya está en el calendario, «Guardar y rellenar calendario» → «Rehacer lo pendiente según el plan» lo mueve también allí."
     : "No se ha movido nada: ya estaba ese día.";
 }
-function arrastreChipMeso(c, clave, i, k, plantilla) {
+function arrastreChipMeso(c, clave, i, k, plantilla, alSoltar) {   // v428: alSoltar(j) para el plan; j = null es «sin día»
   let espera = null, activo = false, x0 = 0, y0 = 0, fantasma = null, destino = null;
   const limpiar = () => {
     clearTimeout(espera); espera = null; activo = false;
@@ -9827,17 +10163,18 @@ function arrastreChipMeso(c, clave, i, k, plantilla) {
     ev.preventDefault(); mover(ev.clientX, ev.clientY);
   });
   const soltar = ev => {
-    const estaba = activo, j = destino ? +destino.dataset.dia : -1;
+    const estaba = activo, j = destino ? (destino.dataset.dia === "" ? null : +destino.dataset.dia) : -1;
     limpiar();
     if (!estaba) return;
     c.dataset.arrastrado = "1"; setTimeout(() => { delete c.dataset.arrastrado; }, 400);   // que el clic que sigue al soltar no abra el menú
-    if (ev.type === "pointerup" && j >= 0 && j !== i) alcanceMoverMeso(clave, i, k, j, plantilla);
+    if (ev.type === "pointerup" && j !== -1 && j !== i) { if (alSoltar) alSoltar(j); else alcanceMoverMeso(clave, i, k, j, plantilla); }
   };
   c.addEventListener("pointerup", soltar);
   c.addEventListener("pointercancel", soltar);
 }
 
 function pintarDiasMeso() {
+  if (planMeso(mesoEdit)) { pintarPlanMesoEd(); return; }   // v428 (MEJ-UNIF-001)
   const cont = $("mesoDias");
   cont.textContent = "";
   const propias = semanasPropias(mesoEdit);
@@ -9964,8 +10301,8 @@ function guardarAjusteMeso() {
   ce.items.filter(it => !it.bloque).forEach(it => it.series.forEach((v, j) => { if (!falta && !(n0(v.reps) > 0 || v.max_reps || v.max_tiempo || v.bilbo || n0(v.tiempo) > 0 || n0(v.distancia) > 0)) falta = nombreEj(it.ejercicio_id) + " serie " + (j + 1) + ": pon repeticiones, tiempo o distancia"; }));
   if (!ce.items.length) falta = "La semana no puede quedar vacía. Si no quieres esta plantilla, quítala del día";
   if (err || falta) { msg.textContent = err || falta; return; }
-  const k = ce.id + "|" + w, nombre = ce.nombre;
-  (mesoEdit.dias.aj = mesoEdit.dias.aj || {})[k] = copiaJson(ce.items);
+  const e = ce.plantilla.ajuste.e, pa = e ? planMeso(mesoEdit) : mesoEdit.dias, k = (e || ce.id) + "|" + w, nombre = ce.nombre;   // v428: en el plan, por entreno
+  (pa.aj = pa.aj || {})[k] = copiaJson(ce.items);
   $("dlgCalent").close(); pintarDiasMeso();
   $("mesoAviso").textContent = "Semana " + (w + 1) + " de «" + nombre + "» ajustada. Pulsa «Guardar» (o «Guardar y rellenar calendario») para conservarlo.";
 }
@@ -9980,7 +10317,7 @@ function leerMeso() {
   if (cada === 1 || cada < 0) { $("mesoAviso").textContent = "La descarga «cada N semanas» debe ser 2 o más (o déjalo vacío)."; return null; }
   if (!(pct > 0 && pct < 100)) { $("mesoAviso").textContent = "La reducción de la descarga debe estar entre 1 y 99 %."; return null; }
   const descarga = $("mesoDescUltima").checked || cada ? { ultima: $("mesoDescUltima").checked, cada, pct, modo: $("mesoDescModo").value } : {};
-  if (mesoImportacion) {
+  if (mesoImportacion && !planMeso(mesoEdit)) {   // v428: el plan importado no exige días (pueden quedar «sin día»)
     const propias = semanasPropias(mesoEdit);
     if (propias && semanas !== propias) { $("mesoAviso").textContent = "El documento contiene " + propias + " semanas distintas. Conserva esa duración para no omitir ni dejar vacías semanas."; return null; }
     const mapas = propias ? Object.values(mesoEdit.dias) : [mesoEdit.dias];
@@ -9990,7 +10327,18 @@ function leerMeso() {
     }
   }
   const m = { ...mesoEdit, nombre, inicio: iso(lunesDe(deIso(inicio))), semanas, progresion, descarga, notas: $("mesoNotas").value };
-  delete m.nuevo;
+  delete m.nuevo; delete m.convertido;
+  const P = planMeso(m);
+  if (P) {   // v428 (MEJ-UNIF-001)
+    if (semanas < P.sem.length) { $("mesoAviso").textContent = "El plan tiene " + P.sem.length + " semanas preparadas: pon al menos " + P.sem.length + " semanas o quita alguna desde su menú ⋯."; return null; }
+    const plan = copiaJson(P), es = new Set(plan.sem.flatMap(x => x.en.map(y => y.e)));
+    if (plan.aj) {
+      const aj = plan.sem.length === 1 ? Object.fromEntries(Object.entries(plan.aj).filter(([k]) => { const c = k.lastIndexOf("|"); return es.has(k.slice(0, c)) && +k.slice(c + 1) < semanas; })) : {};
+      if (Object.keys(aj).length) plan.aj = aj; else delete plan.aj;
+    }
+    m.dias = { plan };
+    return m;
+  }
   if (m.dias && m.dias.aj) {   // v408 (MEJ-REDISENO-001 D): se quedan solo los ajustes de plantillas que siguen en algún día y de semanas dentro del plan
     const asignadas = new Set(Object.keys(m.dias).filter(k => /^\d$/.test(k)).flatMap(k => m.dias[k] || []));
     const aj = Object.fromEntries(Object.entries(m.dias.aj).filter(([k]) => { const c = k.lastIndexOf("|"); return asignadas.has(k.slice(0, c)) && +k.slice(c + 1) < semanas; }));
@@ -10645,7 +10993,8 @@ $("metVolver").addEventListener("click", () => { metPlanId = null; pintarMetodos
 // y las semanas de descarga bajan la carga o el número de series
 // Sin duplicar nunca: cada sesión del plan (semana, plantilla) que ya esté en el calendario —en su día o movida a
 // otro, hecha o pendiente— se respeta; solo se crean las que faltan. «rehacer» quita antes lo pendiente
-function aplicarMeso(m, rehacer) {
+function aplicarMeso(m, rehacer, repartir) {
+  if (planMeso(m)) return aplicarPlanMeso(m, rehacer, repartir);   // v428 (MEJ-UNIF-001)
   if (rehacer) quitarMesoDelCalendario(m.id);
   const lunes = deIso(m.inicio);
   const ya = seriesVivas().filter(s => s.meso_id === m.id);
@@ -10699,8 +11048,7 @@ $("mesoGuardar").addEventListener("click", () => {
   cambiar("mesociclos", m);
   $("dlgMeso").close(); pintarPlan();
 });
-$("mesoAplicar").addEventListener("click", () => {
-  const m = leerMeso(); if (!m) return;
+function aplicarDesdeEditor(m, repartir) {
   const fin = iso(sumarDias(deIso(m.inicio), n0(m.semanas) * 7));
   const ya = seriesVivas().filter(s => s.meso_id === m.id);
   const otros = mesosNormales().filter(o => o.id !== m.id && o.inicio && o.inicio < fin && iso(sumarDias(deIso(o.inicio), n0(o.semanas) * 7)) > m.inicio && seriesVivas().some(s => s.meso_id === o.id && s.fecha >= m.inicio && s.fecha < fin));
@@ -10710,7 +11058,7 @@ $("mesoAplicar").addEventListener("click", () => {
     if (!guardarPlantillasImportadas(m)) return;
     const antes = new Map(seriesVivas().filter(s => s.meso_id === m.id).map(s => [s.id, { ...s }]));
     cambiar("mesociclos", m, true);
-    const n = aplicarMeso(m, rehacer);
+    const n = aplicarMeso(m, rehacer, repartir);
     persistir();
     $("dlgMeso").close();
     // Deshacer: vuelve lo que había (lo pendiente quitado) y quita lo nuevo
@@ -10731,6 +11079,17 @@ $("mesoAplicar").addEventListener("click", () => {
     { texto: "Completar solo lo que falte (recomendado)", accion: () => conSolape(false) },
     { texto: "Rehacer lo pendiente según el plan", peligro: true, confirmar: "Pulsa otra vez: lo pendiente vuelve a los días del plan (lo hecho no se toca y se puede deshacer)", accion: () => conSolape(true) }
   ]);
+}
+// v428 (MEJ-UNIF-001): con entrenos sin día se pregunta antes qué hacer con ellos (repartirlos por los días libres o dejarlos solo en el mesociclo)
+$("mesoAplicar").addEventListener("click", () => {
+  const m = leerMeso(); if (!m) return;
+  const sin = entrenosSinDiaPlan(m);
+  if (!sin) { aplicarDesdeEditor(m, false); return; }
+  abrirMenu(plural(sin, "entreno sin día", "entrenos sin día"), "¿Qué hago con " + (sin === 1 ? "él" : "ellos") + " al rellenar el calendario?", [
+    { texto: "Repartirlos por los días libres (recomendado)", accion: () => aplicarDesdeEditor(m, true) },
+    { texto: "Dejarlos solo en el mesociclo", accion: () => aplicarDesdeEditor(m, false) },
+    { texto: "Cancelar", accion: () => {} }
+  ]);
 });
 $("dlgMeso").addEventListener("close", () => { if (!$("dlgMeso").open) mesoImportacion = null; });
 $("mesoVolverImportacion").addEventListener("click", () => {
@@ -10741,10 +11100,11 @@ $("mesoVolverImportacion").addEventListener("click", () => {
 // cabecera por semana («Meso · Semana 2»). Si ya estaba en esa lista, pregunta antes de repetirlo
 function anadirMesoALista(m, l) {
   const pref = "«" + m.nombre + "»";
-  const porSemana = Object.keys(m.dias || {}).some(k => /^s\d+$/.test(k));
-  const semana = w => { const ds = porSemana ? (m.dias["s" + (w + 1)] || {}) : (m.dias || {}); const out = []; for (let d = 0; d < 7; d++) (ds[d] || []).forEach(pid => { if (db.plantillas[pid] && !db.plantillas[pid].borrado) out.push(pid); }); return out; };
+  const P = planMeso(m) || planDeAntiguo(m), porSemana = P.sem.length > 1;   // v428 (MEJ-UNIF-001): desde el plan
+  const ordenDia = x => diaPlan(x) === null ? 7 : diaPlan(x);
+  const semana = w => { const S = P.sem[w % P.sem.length]; return S ? S.en.filter(x => !x.imp).slice().sort((a, b) => ordenDia(a) - ordenDia(b)) : []; };
   const nuevos = [];
-  const copia = pid => nuevaEntradaPropia(db.plantillas[pid].nombre, db.plantillas[pid].items);   // v381: cada entreno como entrada propia (copia), no enlace
+  const copia = x => nuevaEntradaPropia(x.nombre, x.items);   // v381: cada entreno como entrada propia (copia), no enlace
   if (porSemana) for (let w = 0; w < n0(m.semanas); w++) { const ps = semana(w); if (!ps.length) continue; nuevos.push({ sep: nuevoId(), titulo: "Semana " + (w + 1) + (esDescarga(m, w) ? " (descarga)" : "") }, ...ps.map(copia)); }
   else { const ps = semana(0); if (ps.length) nuevos.push(...ps.map(copia)); }
   if (nuevos.length) nuevos.unshift({ grupo: nuevoId(), titulo: m.nombre + " · " + n0(m.semanas) + " semanas" });
@@ -12540,23 +12900,19 @@ function orientarImportacionIA() {
 }
 function abrirMesoImportado() {
   if (!rutinaIA || !validarEdicionIA()) return;
-  const r = rutinaIA, plantillas = {}, dias = {};
-  r.bloques.forEach((b, w) => {
-    const destino = r.multi ? (dias["s" + (w + 1)] = {}) : dias;
-    b.sesiones.forEach(s => {
-      const id = nuevoId();
-      plantillas[id] = { id, nombre: (r.multi ? r.nombre + " · S" + (w + 1) + " · " : "") + s.nombre,
-        items: JSON.parse(JSON.stringify(s.items)), semana: w };
-      s.dias.forEach(d => (destino[d] = destino[d] || []).push(id));
-    });
-  });
-  const borrador = { id: nuevoId(), nombre: r.nombre, inicio: lunesSiguiente(), semanas: semanasRutina(r),
-    dias, progresion: 0, descarga: {}, notas: r.nota || "", borrado: false, nuevo: true };
+  const r = rutinaIA;
+  // v428 (MEJ-UNIF-001): directo a un mesociclo con entrenos propios, SIN crear plantillas ni tocar el calendario. Cada día de una sesión es una copia;
+  // una sesión sin días queda «sin día». Los ejercicios se crean o vinculan al guardar (entrenos marcados «imp»).
+  const ent = x => x.dias.length ? x.dias.map(d => nuevoEntrenoPlan(x.nombre, x.items, d, true)) : [nuevoEntrenoPlan(x.nombre, x.items, null, true)];
+  const sem = r.multi ? r.bloques.map(b => ({ en: b.sesiones.flatMap(ent) })) : [{ en: r.bloques.flatMap(b => b.sesiones.flatMap(ent)) }];
+  const borrador = { id: nuevoId(), nombre: r.nombre, inicio: lunesSiguiente(), semanas: Math.min(26, Math.max(sem.length, semanasRutina(r))),
+    dias: { plan: { sem } }, progresion: 0, descarga: {}, notas: r.nota || "", borrado: false, nuevo: true };
   $("dlgIA").close();
-  abrirMeso(null, { borrador, plantillas, contexto: contextoIA });
+  abrirMeso(null, { borrador, contexto: contextoIA });
 }
 function guardarPlantillasImportadas(m) {
   if (!mesoImportacion) return true;
+  if (planMeso(m)) return convertirImportadosPlan(m);   // v428 (MEJ-UNIF-001): sin crear plantillas
   try { comprobarSesion(mesoImportacion.contexto); }
   catch { $("mesoAviso").textContent = "La sesión ha cambiado. Vuelve a importar el documento desde tu cuenta."; return false; }
   try { Object.values(mesoImportacion.plantillas).forEach(p => exigirImportados(p.items)); }
@@ -13389,6 +13745,15 @@ $("detBarra").addEventListener("change", () => {
 // ---------- Compartir un mesociclo entero (con sus plantillas) ----------
 const nombreLibre = n => { const usados = new Set(vivos("plantillas").map(p => norm(p.nombre))); let x = n, k = 2; while (usados.has(norm(x))) x = n + " (" + k++ + ")"; return x; };
 function compartirMeso(m) {
+  const P = planMeso(m);
+  if (P) {   // v428 (MEJ-UNIF-001): los entrenos sin día van en el paquete sin día asignado
+    const todos = [], semana = S => { const r = {}; S.en.filter(x => !x.imp).forEach(x => { todos.push(x); const i = todos.length - 1; if (diaPlan(x) !== null) (r[diaPlan(x)] = r[diaPlan(x)] || []).push(i); }); return r; };
+    let dias = {};
+    if (P.sem.length === 1) dias = semana(P.sem[0]); else P.sem.forEach((S, w) => { dias["s" + (w + 1)] = semana(S); });
+    compartir(m.nombre, [{ mesociclo: { semanas: n0(m.semanas), progresion: n0(m.progresion), descarga: m.descarga || {}, notas: m.notas || "", dias },
+      plantillas: todos.map(x => ({ nombre: x.nombre, items: paraCompartir(x.items || []) })) }], true);
+    return;
+  }
   const listas = [m.dias || {}].concat(Object.keys(m.dias || {}).filter(k => /^s\d+$/.test(k)).map(k => m.dias[k]));
   const pids = [...new Set(listas.flatMap(d => Object.keys(d).filter(k => /^\d$/.test(k)).flatMap(k => d[k] || [])))].filter(p => db.plantillas[p] && !db.plantillas[p].borrado);
   const idx = {};
@@ -13403,15 +13768,17 @@ async function guardarMesoCompartido(c) {
   const x = c.items[0], mm = x.mesociclo;
   const mapa0 = await resolverEjerciciosCompartidos(ejerciciosDeItemsCompartidos(x.plantillas));   // confirma/vincula ANTES de escribir nada
   if (!mapa0) return;
-  const ids = x.plantillas.map(p => { const id = nuevoId(); cambiar("plantillas", { id, nombre: nombreLibre(p.nombre), items: desdeCompartido(p.items, mapa0), borrado: false }, true); return id; });
-  const mapa = d => { const r = {}; Object.keys(d || {}).filter(k => /^\d$/.test(k)).forEach(k => { r[k] = (d[k] || []).map(i => ids[i]).filter(Boolean); }); return r; };
-  const dias = mapa(mm.dias);
-  Object.keys(mm.dias || {}).filter(k => /^s\d+$/.test(k)).forEach(k => { dias[k] = mapa(mm.dias[k]); });
-  const id = nuevoId();
-  cambiar("mesociclos", { id, nombre: c.nombre, inicio: lunesSiguiente(), semanas: Math.min(26, n0(mm.semanas) || 4), dias, progresion: n0(mm.progresion), descarga: mm.descarga || {}, notas: mm.notas || "", borrado: false }, true);
+  // v428 (MEJ-UNIF-001): se guarda como plan con entrenos propios, sin crear plantillas; los que no tienen día van «sin día» en la semana 1
+  const its = x.plantillas.map(p => desdeCompartido(p.items, mapa0)), usados = new Set();
+  const semana = d => { const en = []; Object.keys(d || {}).filter(k => /^\d$/.test(k)).sort().forEach(k => (d[k] || []).forEach(i => { if (!its[i]) return; en.push(nuevoEntrenoPlan(x.plantillas[i].nombre, its[i], +k)); usados.add(i); })); return { en }; };
+  const ks = Object.keys(mm.dias || {}).filter(k => /^s\d+$/.test(k)).sort((a, b) => +a.slice(1) - +b.slice(1));
+  const sem = ks.length ? ks.map(k => semana(mm.dias[k])) : [semana(mm.dias)];
+  x.plantillas.forEach((p, i) => { if (!usados.has(i) && its[i]) sem[0].en.push(nuevoEntrenoPlan(p.nombre, its[i], null)); });
+  const n = sem.reduce((a, S) => a + S.en.length, 0), id = nuevoId();
+  cambiar("mesociclos", { id, nombre: c.nombre, inicio: lunesSiguiente(), semanas: Math.min(26, Math.max(sem.length, n0(mm.semanas) || 4)), dias: { plan: { sem } }, progresion: n0(mm.progresion), descarga: mm.descarga || {}, notas: mm.notas || "", borrado: false }, true);
   persistir();
   verPestana("plan");
-  setEstado("Mesociclo «" + c.nombre + "» guardado con " + ids.length + " plantillas. Elige la fecha y pulsa «Guardar y rellenar calendario».");
+  setEstado("Mesociclo «" + c.nombre + "» guardado con " + plural(n, "entreno", "entrenos") + " (sin crear plantillas). Elige la fecha y pulsa «Guardar y rellenar calendario».");
   abrirMeso(id);
 }
 $("mesoCompartir").addEventListener("click", () => {
@@ -15051,7 +15418,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v427" + (BETA ? " beta" : "");
+const VERSION_APP = "v428" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";
@@ -16076,18 +16443,17 @@ const REPARTO = [0, 2, 4, 1, 3, 5, 6];
 $("selPlantMeso").addEventListener("click", () => {
   const ps = plantillasSel();
   const nuevo = { texto: "Crear un mesociclo nuevo con ellas", accion: () => {
-    const id = nuevoId(), d = {};
-    ps.forEach((p, k) => { const dia = REPARTO[k % 7]; (d[dia] = d[dia] || []).push(p.id); });
-    cambiar("mesociclos", { id, nombre: "Mesociclo nuevo", inicio: lunesSiguiente(), semanas: 4, dias: d, progresion: 0, descarga: {}, notas: "", borrado: false });
+    const id = nuevoId(), en = ps.map((p, k) => nuevoEntrenoPlan(p.nombre, p.items || [], REPARTO[k % 7]));   // v428: copias, no ids de plantillas
+    cambiar("mesociclos", { id, nombre: "Mesociclo nuevo", inicio: lunesSiguiente(), semanas: 4, dias: { plan: { sem: [{ en }] } }, progresion: 0, descarga: {}, notas: "", borrado: false });
     salirSeleccion();
     abrirMeso(id);
     setEstado("Repartidas por la semana: ajusta los días, el nombre y las semanas, y pulsa «Guardar y rellenar calendario».");
   } };
   const existentes = mesosNormales().sort((a, b) => (b.inicio || "").localeCompare(a.inicio || "")).map(m => ({ texto: "Añadir a «" + m.nombre + "»…", accion: () => {
-    abrirMenu("¿Qué día de «" + m.nombre + "»?", "Se añaden las " + ps.length + " plantillas a ese día de cada semana.", NOMBRES.map((nom, i) => ({ texto: nom, accion: () => {
-      const dias2 = JSON.parse(JSON.stringify(m.dias || {}));
-      dias2[i] = (dias2[i] || []).concat(ps.map(p => p.id));
-      cambiar("mesociclos", { ...m, dias: dias2 });
+    abrirMenu("¿Qué día de «" + m.nombre + "»?", "Se añade una copia de " + (ps.length === 1 ? "la plantilla" : "las " + ps.length + " plantillas") + " a ese día de cada semana (tus plantillas no cambian).", NOMBRES.map((nom, i) => ({ texto: nom, accion: () => {
+      const plan = copiaJson(planMeso(m) || planDeAntiguo(m));   // v428: copias en el plan (un antiguo pasa a plan)
+      plan.sem.forEach(S => ps.forEach(p => S.en.push(nuevoEntrenoPlan(p.nombre, p.items || [], i))));
+      cambiar("mesociclos", { ...m, dias: { plan } });
       salirSeleccion();
       abrirMeso(m.id);
     } })));

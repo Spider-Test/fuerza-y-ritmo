@@ -3735,3 +3735,7 @@ html:has(#toast:not([hidden])) .ia-flota { display: none !important; }
 html.sin-ia .ia-global, html.sin-ia [data-asistente], html.sin-ia #iaChatAbrir, html.sin-ia .plan-sec[data-sec="ia"], html.sin-ia #iaGenerar, html.sin-ia #iaGenerarNota,
 html.sin-ia #iaInterpretar, html.sin-ia #iaPedirCambios, html.sin-ia #asiChat, html.sin-ia #docNotaIA, html.sin-ia #iaPasos [data-paso="prompt"] { display: none !important; }
 .cabecera .ia-cab + .ayuda-cab { margin-left: 0; }   /* v438: el 💬 y el «?» juntos a la derecha */
+
+/* v439: espacio usado en este dispositivo (Ajustes › Copia de seguridad) */
+.espacio-local { margin-top: 10px; font-size: .85em; }
+.espacio-local.error { color: var(--error); }

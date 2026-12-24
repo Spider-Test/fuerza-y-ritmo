@@ -46,6 +46,14 @@ const VERSION_VISIBLE = "26";   // la versión que se ve en la app (fija); la in
 // La sesión es común a las pestañas de esta versión; los datos locales pertenecen
 // a una cuenta concreta durante toda la vida de la página. Cambiar de cuenta recarga.
 let errorAlmacenamiento = false;
+// v439 (aviso de almacenamiento): qué escrituras han fallado. El aviso rojo se quita solo cuando todas vuelven a guardarse bien
+// (antes se quedaba fijo hasta cerrar la app aunque el siguiente guardado funcionara).
+const fallosAlmacen = new Set();
+let ultimoEstado = "";
+function avisoAlmacenResuelto() {
+  errorAlmacenamiento = fallosAlmacen.size > 0;
+  if (!errorAlmacenamiento) { try { setEstado(ultimoEstado || "Guardado en este dispositivo"); } catch { /* aún arrancando: no hay barra de estado */ } }
+}
 const leerGeneral = k => { try { return JSON.parse(localStorage.getItem(PREFIJO + k)); } catch { return null; } };
 const cuentaLocal = leerGeneral("sesion-v1")?.user_id || null;
 const duenoAnterior = leerGeneral("entrenos-dueno");
@@ -58,7 +66,7 @@ const leer = k => {
     if (propia !== null) return JSON.parse(propia);
     // Compatibilidad sin borrar la copia antigua: únicamente su dueño puede leerla.
     if (duenoAnterior === cuentaLocal) return leerGeneral(k);
-  } catch { errorAlmacenamiento = true; }
+  } catch { fallosAlmacen.add("leer:" + k); errorAlmacenamiento = true; }
   return null;
 };
 const escribir = (k, v) => {
@@ -69,10 +77,11 @@ const escribir = (k, v) => {
     if (global && v === null) localStorage.removeItem(PREFIJO + k);
     else localStorage.setItem(global ? PREFIJO + k : claveCuenta(k), JSON.stringify(v));
   } catch {
-    errorAlmacenamiento = true;
+    fallosAlmacen.add(k); errorAlmacenamiento = true;
     if (k === "sesion-v1") throw new Error("No se puede guardar la sesión en este dispositivo. Revisa el espacio disponible.");
     return false;
   }
+  if (fallosAlmacen.size && (fallosAlmacen.delete(k) | fallosAlmacen.delete("leer:" + k))) avisoAlmacenResuelto();   // v439
   if (!global && CLAVES_EXTRA.has(k)) marcarExtra();
   return true;
 };
@@ -129,9 +138,12 @@ function actualizarVisibilidadUsuarios() {
     }
   }
 }
-let db = leer("datos-v2") || { entrenos: leer("entrenos-v1") || {} };
+let db = leerDatos() || { entrenos: leer("entrenos-v1") || {} };   // v439: copia compacta (datos-v3) o la antigua (datos-v2)
 Object.keys(TABLAS).forEach(t => { db[t] = Object.assign(Object.create(null), db[t] || {}); });
-let cursores = leer("cursores-v4") || {};       // v4: primera lectura completa con paginación, sin borrar la copia local
+// v439: los cursores-v5 solo valen junto a la copia compacta. Si los datos vienen de la copia antigua (datos-v2), sus cursores (v4) pueden ir por
+// delante de esos datos (con el almacenamiento lleno, hasta la v438 los cursores se guardaban aunque los datos no): se empieza sin cursores y la
+// primera sincronización lo vuelve a leer todo del servidor sin borrar nada de lo local (lo pendiente de subir se conserva). Así no quedan huecos.
+let cursores = (leerDatos.compacta && leer("cursores-v5")) || {};       // v4: primera lectura completa con paginación, sin borrar la copia local
 let enEspera = leer("bloques-v1") || {};
 // Entrenos del día aún sin series (fecha -> nombres) y en qué entreno va cada ejercicio añadido sin series (fecha|id -> nombre)
 let gruposPlegados = {};   // los grupos y partes empiezan plegados en cada apertura
@@ -205,11 +217,65 @@ const guardarSesiones = () => { escribir("orden-grupos-v1", ordenGrupos); escrib
 // Nombres de las partes de un entreno: las que tienen series y las creadas vacías
 const nombresPartes = (fecha, grupo) => [...new Set(seriesDelDia(fecha).filter(s => (s.grupo || "") === grupo).map(s => s.seccion || "").concat(partesVacias[fecha + "|" + grupo] || []))];        // fecha -> ejercicios añadidos que aún no tienen series
 let porta = leer("portapapeles-v1");            // lo último copiado: {nombre, html, items}
-const guardarLocal = () => { escribir("datos-v2", db); escribir("cursores-v4", cursores); };
+// v439 (copia local compacta): la copia del dispositivo se guarda en «datos-v3» sin repetir en cada fila los valores más comunes de su tabla
+// (se guardan una vez por tabla y se reponen al leer: mismo contenido, más o menos la mitad de espacio) y sin las series borradas hace más de
+// 45 días ya sincronizadas (la papelera enseña 30; siguen en el servidor). Orden pensado para no adelantar nunca los cursores a los datos:
+// solo si se guardan los datos se guardan los cursores; la copia antigua (datos-v2 / cursores-v4) se quita cuando la nueva ya está guardada,
+// primero los cursores, así una vuelta atrás a v438 lo vuelve a descargar todo del servidor en vez de quedarse con huecos.
+const guardarLocal = () => {
+  if (!escribirDatos(db)) return;
+  if (escribir("cursores-v5", cursores)) { quitarClaveCuenta("cursores-v4"); quitarClaveCuenta("datos-v2"); }
+};
 const guardarEspera = () => escribir("bloques-v1", enEspera);
+function quitarClaveCuenta(k) { if (!cuentaLocal) return; try { localStorage.removeItem(claveCuenta(k)); } catch { /* sin almacenamiento */ } }
+function firmaValorLocal(v) { return v !== null && typeof v === "object" ? "o" + JSON.stringify(v) : typeof v + ":" + String(v); }
+function compactarDatos(d) {
+  const limite = Date.now() - 45 * 864e5, def = {}, tablas = {};
+  Object.keys(d || {}).forEach(t => {
+    const tab = d[t], ids = tab && typeof tab === "object" ? Object.keys(tab) : [];
+    if (!ids.length || ids.some(id => !tab[id] || typeof tab[id] !== "object" || Array.isArray(tab[id]))) { tablas[t] = tab; return; }
+    const vivas = ids.filter(id => { const f = tab[id]; return !(t === "series" && f.borrado === true && !f.sucio && Date.parse(f.actualizado) < limite); });
+    if (!vivas.length) { tablas[t] = {}; return; }
+    let comunes = Object.keys(tab[vivas[0]]).filter(k => k !== "id");
+    for (const id of vivas) { const f = tab[id]; comunes = comunes.filter(k => Object.prototype.hasOwnProperty.call(f, k)); if (!comunes.length) break; }
+    const dt = {}, firmas = {};
+    comunes.forEach(k => {
+      const n = new Map(); let mejor = null, max = 1;
+      vivas.forEach(id => { const x = firmaValorLocal(tab[id][k]), c = (n.get(x) || 0) + 1; n.set(x, c); if (c > max) { max = c; mejor = x; } });
+      if (mejor === null || mejor.startsWith("undefined:")) return;
+      const id0 = vivas.find(id => firmaValorLocal(tab[id][k]) === mejor);
+      dt[k] = tab[id0][k]; firmas[k] = mejor;
+    });
+    const out = {};
+    vivas.forEach(id => { const f = tab[id], r = {}; Object.keys(f).forEach(k => { if (Object.prototype.hasOwnProperty.call(firmas, k) && firmaValorLocal(f[k]) === firmas[k]) return; r[k] = f[k]; }); out[id] = r; });
+    def[t] = dt; tablas[t] = out;
+  });
+  return { v: 3, def, db: tablas };
+}
+function descompactarDatos(x) {
+  if (!x || x.v !== 3 || !x.db || typeof x.db !== "object") return x;
+  Object.keys(x.db).forEach(t => {
+    const dt = (x.def && x.def[t]) || {}, ks = Object.keys(dt), tab = x.db[t];
+    if (!ks.length || !tab || typeof tab !== "object") return;
+    const obj = {}; ks.forEach(k => { if (dt[k] !== null && typeof dt[k] === "object") obj[k] = JSON.stringify(dt[k]); });
+    Object.keys(tab).forEach(id => { const f = tab[id]; if (!f || typeof f !== "object") return; ks.forEach(k => { if (!Object.prototype.hasOwnProperty.call(f, k)) f[k] = k in obj ? JSON.parse(obj[k]) : dt[k]; }); });
+  });
+  return x.db;
+}
+function leerDatos() { const v3 = leer("datos-v3"); leerDatos.compacta = !!v3; return v3 ? descompactarDatos(v3) : leer("datos-v2"); }
+function escribirDatos(d) {
+  const c = compactarDatos(d);
+  if (escribir("datos-v3", c)) return true;
+  // Sin sitio para la copia nueva mientras sigue la antigua (la primera vez, con el almacenamiento lleno): se quita la antigua y se reintenta.
+  // Primero sus cursores: si tampoco cabe, al volver a abrir no hay copia ni cursores y se descarga todo del servidor (lo ya sincronizado no se pierde).
+  let antigua = false; try { antigua = !!cuentaLocal && localStorage.getItem(claveCuenta("datos-v2")) !== null; } catch { /* sin almacenamiento */ }
+  if (!antigua) return false;
+  quitarClaveCuenta("cursores-v4"); quitarClaveCuenta("datos-v2");
+  return escribir("datos-v3", c);
+}
 
 const estado = $("estado");
-const setEstado = (t, err) => { estado.textContent = errorAlmacenamiento ? "No se ha podido guardar todo en este dispositivo. Exporta una copia desde Ajustes antes de cerrarlo." : t; estado.classList.toggle("error", !!err || errorAlmacenamiento); };
+const setEstado = (t, err) => { ultimoEstado = t; estado.textContent = errorAlmacenamiento ? "No se ha podido guardar todo en este dispositivo. Exporta una copia desde Ajustes antes de cerrarlo." : t; estado.classList.toggle("error", !!err || errorAlmacenamiento); };
 
 // ---------- Fechas, números y tiempos ----------
 const iso = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
@@ -1437,7 +1503,7 @@ function botonDescartarFechas(cuerpo, dlg, ctx) {
           }
         });
         const siguienteDb = { ...db, series };
-        if (!escribir("datos-v2", siguienteDb)) throw new Error("No se pudo guardar el resultado en este dispositivo. Se conserva la copia de seguridad.");
+        if (!escribirDatos(siguienteDb)) throw new Error("No se pudo guardar el resultado en este dispositivo. Se conserva la copia de seguridad.");
         db = siguienteDb; versionDatos++;
         dlg.close(); mostrarFechasPendientes(); pintarTodo();
         setEstado("Descartados los cambios de " + plural(filas.length, "serie", "series") + ". Copia conservada en la exportación de Ajustes.");
@@ -11414,7 +11480,7 @@ function verPestana(cual) {
   else if (cual === "listas") mostrarSubVistaOrganizar(subVistaOrganizar);
   escribir("pestana-v1", cual);
   if (cual === "ejercicios") pintarCatalogo();
-  else if (cual === "plan") { pintarPlan(); if (esAdminAprobado() && sesion) { cargarPerfil().catch(() => {}); cargarInicios(); } }
+  else if (cual === "plan") { pintarPlan(); pintarEspacioLocal(); if (esAdminAprobado() && sesion) { cargarPerfil().catch(() => {}); cargarInicios(); } }
   else if (cual === "marcas") pintarMarcas();
   else if (cual === "listas") { if (subVistaOrganizar === "listas") pintarListas(); else if (subVistaOrganizar === "metodos") pintarMetodos(); else pintarPlan(); }
   else pintarSemana();
@@ -13822,7 +13888,38 @@ pintarRutinas();
 
 // ---------- Ajustes de este dispositivo: barra y salto de los botones − y + ----------
 const ajustes = () => ({ barra: 20, pasoKg: 2.5, ...(leer("ajustes-v1") || {}) });
+// v439: cuánto ocupa la app en el almacenamiento de este dispositivo (en iPhone el límite ronda los 5 MB y lo comparten la oficial y la beta
+// si se abren desde la misma web). Solo mide; no borra nada.
+function medirEspacioLocal() {
+  const r = { tuyo: 0, datos: 0, otras: 0, otraVersion: 0, resto: 0, total: 0 };
+  try {
+    const mia = PREFIJO + "cuenta:" + cuentaLocal + ":";
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i) || "", n = (k.length + (localStorage.getItem(k) || "").length) * 2;
+      r.total += n;
+      const deBeta = k.startsWith("beta2:");
+      if (deBeta !== BETA) r.otraVersion += n;
+      else if (cuentaLocal && k.startsWith(mia)) { r.tuyo += n; if (/:datos-v[23]$/.test(k)) r.datos += n; }
+      else if (k.startsWith(PREFIJO + "cuenta:")) r.otras += n;
+      else r.resto += n;
+    }
+  } catch { return null; }
+  return r;
+}
+function pintarEspacioLocal() {
+  const p = $("espacioLocal"); if (!p) return;
+  const r = medirEspacioLocal();
+  const tam = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+  if (!r) { p.textContent = "No se puede consultar el almacenamiento de este dispositivo."; return; }
+  const partes = ["tus datos " + tam(r.tuyo) + " (copia de entrenos " + tam(r.datos) + ")"];
+  if (r.otraVersion) partes.push((BETA ? "la versión oficial" : "la beta") + " " + tam(r.otraVersion));
+  if (r.otras) partes.push("otras cuentas " + tam(r.otras));
+  if (r.resto > 10240) partes.push("otros " + tam(r.resto));
+  p.textContent = "Espacio en este dispositivo: " + tam(r.total) + " de unos 5 MB · " + partes.join(" · ") + "." + (errorAlmacenamiento ? " Ahora mismo no se ha podido guardar todo: exporta una copia completa." : "");
+  p.classList.toggle("error", errorAlmacenamiento || r.total > 4.5 * 1048576);
+}
 function pintarAjustes() {
+  pintarEspacioLocal();   // v439
   const a = leer("ajustes-v1") || {};
   $("ajBarra").value = a.barra ? num(a.barra) : "";
   $("ajPaso").value = a.pasoKg ? num(a.pasoKg) : "";
@@ -15821,7 +15918,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v438" + (BETA ? " beta" : "");
+const VERSION_APP = "v439" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

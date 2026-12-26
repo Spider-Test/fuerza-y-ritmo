@@ -9406,8 +9406,8 @@ $("crFormulario").addEventListener("submit", ev => {
 function pintarMarcas() {
   const raiz = $("marcasCont");
   raiz.textContent = "";
+  // v442 (FASE_10 · CA-20, decisión del usuario): orden Pulsaciones, Bilbo, Carrera, Fuerza y Piscina (antes Fuerza iba antes que Bilbo y Carrera)
   marcasPulso(raiz);
-  marcasFuerza(raiz);
   marcasBilbo(raiz);
   const cont = apartadoMarcas(raiz, "carrera", "Carrera");
   const calculadora = document.createElement("button");
@@ -9443,6 +9443,7 @@ function pintarMarcas() {
   }
   if (!f) cont.append(s1, seccionCarreras());
 
+  marcasFuerza(raiz);   // v442: después de Carrera
   const piscina = apartadoMarcas(raiz, "natacion", "Piscina", marcasDe("natacion").length);
   if (!marcasDe("natacion").length) piscina.appendChild(nota("Cuando apuntes series de natación con metros y tiempo, aquí verás tus mejores marcas en 50, 100, 200, 400, 800 y 1500 m y su evolución."));
   [["carrera", "Mejores marcas de carrera", 1000, "/km", cont], ["natacion", "Mejores marcas en piscina", 100, "/100 m", piscina]].forEach(([tipo, titulo, por, suf, destino]) => {
@@ -15997,7 +15998,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v363" + (BETA ? " beta" : "");
+const VERSION_APP = "v364" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

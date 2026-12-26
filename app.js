@@ -93,7 +93,7 @@ if (BETA) { document.documentElement.classList.add("beta"); document.title = "Fu
 // Cada tabla se sincroniza por cuenta; los cambios locales en conflicto se conservan.
 // El orden importa al subir: primero ejercicios y plantillas, después las series que los usan.
 const TABLAS = {
-  ejercicios: { clave: "id", conflicto: "id", campos: ["id", "user_id", "nombre", "tipo", "video_url", "notas", "rm", "compartido", "zonas", "medidas", "regiones", "tecnica", "borrado", "actualizado"] },
+  ejercicios: { clave: "id", conflicto: "id", campos: ["id", "user_id", "nombre", "tipo", "video_url", "notas", "rm", "compartido", "zonas", "medidas", "regiones", "tecnica", "por_lado", "borrado", "actualizado"] },   // v441: por_lado (4.9 MEJ-CAT-POR-LADO), opcional
   personales: { clave: "ejercicio_id", conflicto: "user_id,ejercicio_id", campos: ["ejercicio_id", "rm", "medida", "lado", "ref_reps", "actualizado"] },   // v345: ref_reps (MEJ-RM-001), opcional
   ciclos: { clave: "id", conflicto: "id", campos: ["id", "ejercicio_id", "numero", "rm_inicio", "peso_inicial", "incremento", "reps_reset", "importadas", "cerrado", "borrado", "actualizado"] },
   plantillas: { clave: "id", conflicto: "id", campos: ["id", "nombre", "items", "borrado", "actualizado"] },
@@ -583,7 +583,10 @@ function medidaAuto(id) {
   return "peso";
 }
 // «Por lado» se elige una vez en la ficha (zancadas, plancha lateral…) y se aplica solo a todas sus series
-const ladoDe = id => !!(db.personales[id] || {}).lado;
+// v441 (4.9 MEJ-CAT-POR-LADO): en un ejercicio del CATÁLOGO, «por lado» es propiedad del ejercicio (ejercicios.por_lado: lo decide quien edita el
+// catálogo y lo ven todos); en los privados sigue siendo la preferencia de su dueño (personales.lado). Sin la columna en el servidor, como antes.
+const ladoCatalogo = id => { const e = db.ejercicios[id]; return !!(e && e.compartido && ladoCatOk()); };
+const ladoDe = id => ladoCatalogo(id) ? !!db.ejercicios[id].por_lado : !!(db.personales[id] || {}).lado;
 const medidaDe = id => MEDIDAS[(db.personales[id] || {}).medida] ? db.personales[id].medida : medidaAuto(id);
 const rmPersonal = id => n0((db.personales[id] || {}).rm) || (db.ejercicios[id] && !db.ejercicios[id].compartido ? n0(db.ejercicios[id].rm) : 0);
 function rmReferencia(id) {
@@ -1041,7 +1044,7 @@ async function api(ruta, opciones = {}, reintento = false) {
 // servidor (hoy solo las tres de ejercicios; una versión futura que añada una columna a otra tabla la declara aquí) y faltanPorTabla guarda las que
 // el servidor ha rechazado en esta carga. Se reinicia en cada carga de la app.
 let columnaMedidas = true;
-const COLUMNAS_OPCIONALES = { ejercicios: ["medidas", "regiones", "tecnica"], listas: ["orden"], personales: ["ref_reps"], series: ["pct_ref"] };   // v345: personales.ref_reps y series.pct_ref (MEJ-RM-001)   // v344: listas.orden (MEJ-LISTAS-005)
+const COLUMNAS_OPCIONALES = { ejercicios: ["medidas", "regiones", "tecnica", "por_lado"], listas: ["orden"], personales: ["ref_reps"], series: ["pct_ref"] };   // v345: personales.ref_reps y series.pct_ref (MEJ-RM-001)   // v344: listas.orden (MEJ-LISTAS-005)
 const faltanPorTabla = Object.fromEntries(Object.keys(TABLAS).map(t => [t, new Set()]));
 const columnasFaltan = faltanPorTabla.ejercicios;
 // v416 (MEJ-REC-001): tablas que pueden no existir aún en el servidor (TABLAS[t].tablaOpcional: hoy records_manuales, hasta aplicar su SQL).
@@ -1075,6 +1078,16 @@ function ponerSoporteClasif(v) {
   try { localStorage.setItem(PREFIJO + "soporte-p8", JSON.stringify(v)); } catch { /* sin almacenamiento: solo esta sesión */ }
   if (typeof aplicarClasificacionUI === "function") aplicarClasificacionUI();
 }
+// v441 (4.9 MEJ-CAT-POR-LADO): «por lado» del catálogo solo cuando el servidor tiene ejercicios.por_lado. «soporte-lado-cat» lo recuerda en este
+// dispositivo (también sin conexión); se pone a false en cuanto el servidor rechaza la columna. Sin soporte, todo como antes (personales.lado).
+let soporteLadoCat = leerGeneral("soporte-lado-cat") === true;
+const ladoCatOk = () => soporteLadoCat && !columnasFaltan.has("por_lado");
+function ponerSoporteLadoCat(v) {
+  if (soporteLadoCat === v) return;
+  soporteLadoCat = v;
+  try { localStorage.setItem(PREFIJO + "soporte-lado-cat", JSON.stringify(v)); } catch { /* sin almacenamiento: solo esta sesión */ }
+  if (typeof refrescarDetalle === "function" && $("detalle") && $("detalle").open) refrescarDetalle();
+}
 async function faltaColumnaOpcional(r, tabla = "ejercicios") {
   if (r.ok || r.status !== 400) return false;
   const txt = await r.clone().text().catch(() => "");
@@ -1086,6 +1099,7 @@ async function faltaColumnaOpcional(r, tabla = "ejercicios") {
   faltanPorTabla[tabla].add(col);
   if (tabla === "ejercicios") {
     if (col === "medidas") columnaMedidas = false;
+    else if (col === "por_lado") ponerSoporteLadoCat(false);   // v441
     else ponerSoporteClasif(false);
   } else {
     // Recuerda, en esta cuenta y dispositivo, que el servidor no tenía la columna: cuando aparezca, los valores solo-locales se suben una vez
@@ -1130,6 +1144,7 @@ async function leerTablaCompleta(tabla, desde = "", reintentos = 0) {
     if (!r.ok) return { respuesta: r, filas: [] };
     if (!siguiente) columnasQueVuelven(tabla);
     if (tabla === "ejercicios" && !columnasFaltan.has("regiones") && !columnasFaltan.has("tecnica")) ponerSoporteClasif(true);   // v263: el servidor devolvió las columnas de P8
+    if (tabla === "ejercicios" && !columnasFaltan.has("por_lado")) ponerSoporteLadoCat(true);   // v441: el servidor devolvió ejercicios.por_lado (4.9)
     const pagina = await r.json();
     if (!Array.isArray(pagina)) throw new Error("Respuesta de sincronización no válida");
     if (!pagina.length) return { respuesta: r, filas };
@@ -1791,6 +1806,7 @@ async function sincronizar() {
           if (!cursores[t] || Date.parse(f.servidor_ts) > Date.parse(cursores[t])) cursores[t] = f.servidor_ts;
         }
       }
+      if (ajustarLadoCatalogo()) cambio = true;   // v441 (4.9)
       guardarLocal();
       if (cambio) pintarTodo();
       const convertidas = convertirListasAMesos();   // v429 (MEJ-UNIF-001): tras bajar lo del servidor, las listas pasan a mesociclos y se suben en esta misma vuelta
@@ -7085,8 +7101,8 @@ function guardarNuevoEj() {
   const id = nuevoId();
   const conClasif = clasifOk();   // v263: sin soporte del servidor no se guarda clasificación
   cambiar("ejercicios", { id, user_id: sesion.user_id, nombre, tipo: b.tipo, video_url: video, notas: $("neNotas").value.trim(), compartido: comun, medidas, zonas: [], rm: 0,
-    regiones: conClasif && b.tipo === "fuerza" ? b.regiones.slice() : [], tecnica: conClasif && b.tecnica, borrado: false });
-  if ($("neLado").checked && !$("neLadoL").hidden) cambiar("personales", { ejercicio_id: id, rm: 0, medida: "", lado: true });
+    regiones: conClasif && b.tipo === "fuerza" ? b.regiones.slice() : [], tecnica: conClasif && b.tecnica, ...(comun && ladoCatOk() ? { por_lado: $("neLado").checked && !$("neLadoL").hidden } : {}), borrado: false });   // v441: en el catálogo, «por lado» va en el ejercicio
+  if ($("neLado").checked && !$("neLadoL").hidden && !(comun && ladoCatOk())) cambiar("personales", { ejercicio_id: id, rm: 0, medida: "", lado: true });
   setEstado(comun ? "«" + nombre + "» se ha añadido al catálogo común: lo verán todos los usuarios aprobados. Tus series y marcas siguen siendo solo tuyas."
                   : "«" + nombre + "» se ha creado como ejercicio personal: solo lo ves tú.");
   cerrarNuevoEj();
@@ -7920,6 +7936,10 @@ function refrescarDetalle() {
   $("detMedidaSec").hidden = tipo !== "fuerza" && tipo !== "movilidad";
   $("detMedida").hidden = tipo !== "fuerza"; $("detMedidaInfo").hidden = tipo !== "fuerza";
   $("detLado").checked = ladoDe(e.id);
+  const ladoCat = ladoCatalogo(e.id), ladoBloq = ladoCat && !puedeEditarCatalogo();   // v441 (4.9)
+  $("detLado").disabled = ladoBloq;
+  $("detLadoCat").hidden = !ladoCat;
+  $("detLadoCat").textContent = ladoBloq ? "Lo decide el catálogo común: solo el administrador o quien edita el catálogo puede cambiarlo." : "Es del catálogo común: al cambiarlo, cambia para todos los usuarios (sus series ya hechas no se tocan).";
   pintarLadoAplicar(e.id);   // MEJ-LADO-001: diferencias frente a la ficha
   if (tipo === "fuerza") {
     $("detMedida").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.m === medida)));
@@ -8275,6 +8295,27 @@ function tablaBilbo(ses) {
   caja.appendChild(t);
   return caja;
 }
+// ---------- v441 (4.9 MEJ-CAT-POR-LADO): cuando quien edita el catálogo cambia «por lado» de un ejercicio del catálogo ----------
+// En cada dispositivo, al sincronizar, las series PENDIENTES de esa cuenta pasan al nuevo valor (las HECHAS nunca se tocan; la ficha avisa si no
+// coinciden). Solo cuando el valor CAMBIA respecto al último visto en este dispositivo («lado-catalogo-v1»): la primera vez solo se anota (no se tocan
+// series que ya venían de antes, p. ej. importadas con «por lado»). Distancia no lleva «por lado» de ficha. Con Deshacer.
+function ajustarLadoCatalogo() {
+  if (!ladoCatOk()) return false;
+  const visto = leer("lado-catalogo-v1") || {}, nuevo = {}, antes = [], nombres = [];
+  Object.values(db.ejercicios).forEach(e => {
+    if (!e.compartido || e.borrado) return;
+    const v = !!e.por_lado; nuevo[e.id] = v;
+    if (!(e.id in visto) || visto[e.id] === v || esDistancia(tipoDe(e.id))) return;
+    const pend = Object.values(db.series).filter(s => s.ejercicio_id === e.id && !s.borrado && !hecha(s) && !!s.por_lado !== v);
+    if (!pend.length) return;
+    pend.forEach(s => { antes.push(["series", { ...s }]); cambiar("series", { ...s, por_lado: v }, true); });
+    nombres.push("«" + e.nombre + "»");
+  });
+  escribir("lado-catalogo-v1", nuevo);
+  if (!antes.length) return false;
+  avisoDeshacer("El catálogo ha cambiado «por lado» de " + nombres.slice(0, 2).join(" y ") + (nombres.length > 2 ? " y " + (nombres.length - 2) + " más" : "") + ": " + plural(antes.length, "serie pendiente ajustada", "series pendientes ajustadas") + " (las hechas no cambian)", antes);
+  return true;
+}
 // ---------- v271: «Se hace por lado» también en las series HECHAS ----------
 // Al cambiar la casilla, las pendientes se actualizan como siempre y, si hay hechas que no coinciden, se pide confirmación (con cuántas son) antes de
 // tocarlas. Si la ficha ya estaba como se quiere pero quedan series con otro valor, un botón en la ficha lo aplica. Solo cambia «por_lado»: reps, peso,
@@ -8307,8 +8348,15 @@ async function aplicarLadoFicha(id) {
 $("detLado").addEventListener("change", async () => {
   if (!detalleId) return;
   const id = detalleId, nuevo = $("detLado").checked;
-  const p = db.personales[id] || { ejercicio_id: id, rm: 0 };
-  cambiar("personales", { ...p, ejercicio_id: id, rm: n0(p.rm), lado: nuevo });
+  if (ladoCatalogo(id)) {   // v441 (4.9): en el catálogo cambia el ejercicio (para todos); sin permiso no se puede (la casilla ya está bloqueada)
+    const ej = db.ejercicios[id];
+    if (!puedeEditarCatalogo() || !ej) { $("detLado").checked = ladoDe(id); return; }
+    cambiar("ejercicios", { ...ej, por_lado: nuevo });
+    const visto = leer("lado-catalogo-v1") || {}; visto[id] = nuevo; escribir("lado-catalogo-v1", visto);   // este cambio ya ajusta aquí sus series
+  } else {
+    const p = db.personales[id] || { ejercicio_id: id, rm: 0 };
+    cambiar("personales", { ...p, ejercicio_id: id, rm: n0(p.rm), lado: nuevo });
+  }
   if (fichaEntreno) { pintarLadoAplicar(id); return; }   // Guardar preferencia, nunca propagar a series desde esta ruta.
   // Las series pendientes pasan a «por lado» (o dejan de serlo) sin preguntar, como siempre; las hechas, solo si se confirma
   Object.values(db.series).filter(x => x.ejercicio_id === id && !x.borrado && !hecha(x) && !!x.por_lado !== nuevo).forEach(x => cambiar("series", { ...x, por_lado: nuevo }, true));
@@ -15949,7 +15997,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v362" + (BETA ? " beta" : "");
+const VERSION_APP = "v363" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

@@ -3750,3 +3750,6 @@ html.sin-ia #iaInterpretar, html.sin-ia #iaPedirCambios, html.sin-ia #asiChat, h
 .nombre-usuario-aj .enlace { min-height: 44px; padding: 0 8px; font-size: 14px; font-weight: 600; color: var(--accent-txt); }
 .pr.u-rechazada { color: var(--error); background: color-mix(in srgb, var(--error) 14%, transparent); }
 #pendiente #pendRechazo { color: var(--fg); }
+
+/* v441 (4.9 MEJ-CAT-POR-LADO): «por lado» del catálogo común en la ficha */
+.menu-det.lado-cat { margin: 2px 0 6px; }

@@ -1147,16 +1147,22 @@ async function leerTablaCompleta(tabla, desde = "", reintentos = 0) {
 }
 
 // Perfil: las cuentas nuevas quedan pendientes hasta que el administrador las aprueba
-let ultimaCargaPerfil = 0;
+let ultimaCargaPerfil = 0, servidorConNombreUsuario = null;   // v440: null = aún no se sabe; false = el servidor no tiene la fase A de 4.8
 async function cargarPerfil() {
   const ctx = contextoSesion(), carga = ++ultimaCargaPerfil;
   const vigente = () => { comprobarSesion(ctx); return carga === ultimaCargaPerfil; };
-  const campos = "user_id,email,aprobado,es_admin,edita_catalogo,creado,novedades_vistas,ultimo_acceso,ultimo_dispositivo,ultima_version";
-  const r = await api("/rest/v1/perfiles?select=" + campos + "&user_id=eq." + encodeURIComponent(ctx.usuario) + "&limit=1");
+  // v440 (4.8 MEJ-REG-001, fase A): + nombre_usuario y rechazado. Si el servidor aún no los tiene (400), se lee como antes y no se ofrecen.
+  const conNombre = servidorConNombreUsuario !== false;   // una vez visto que no los tiene, en esta sesión ya no se piden (se reintenta al abrir la app)
+  let campos = "user_id,email,aprobado,es_admin,edita_catalogo,creado,novedades_vistas,ultimo_acceso,ultimo_dispositivo,ultima_version" + (conNombre ? ",nombre_usuario,rechazado" : "");
+  let r = await api("/rest/v1/perfiles?select=" + campos + "&user_id=eq." + encodeURIComponent(ctx.usuario) + "&limit=1");
+  if (r.status === 400 && conNombre) {
+    servidorConNombreUsuario = false; campos = campos.replace(",nombre_usuario,rechazado", "");
+    r = await api("/rest/v1/perfiles?select=" + campos + "&user_id=eq." + encodeURIComponent(ctx.usuario) + "&limit=1");
+  } else if (r.ok && conNombre) servidorConNombreUsuario = true;
   if (!r.ok) throw new Error("perfil " + r.status);
   const lista = await r.json(), mio = Array.isArray(lista) && lista.find(p => p.user_id === ctx.usuario);
   if (!vigente()) return perfil;
-  perfil = mio ? { aprobado: mio.aprobado, es_admin: mio.es_admin, edita_catalogo: mio.edita_catalogo, email: mio.email, novedades_vistas: mio.novedades_vistas || "" } : { aprobado: false, es_admin: false, edita_catalogo: false, email: sesion.email };
+  perfil = mio ? { aprobado: mio.aprobado, es_admin: mio.es_admin, edita_catalogo: mio.edita_catalogo, email: mio.email, novedades_vistas: mio.novedades_vistas || "", nombre_usuario: mio.nombre_usuario || "", rechazado: mio.rechazado === true } : { aprobado: false, es_admin: false, edita_catalogo: false, email: sesion.email, nombre_usuario: "", rechazado: false };
   const nuevosUsuarios = [];
   actualizarVisibilidadUsuarios();   // oculta y vacía «Usuarios» en cuanto cambia el perfil; se muestra solo si es admin aprobado
   if (esAdminAprobado()) {
@@ -1181,6 +1187,7 @@ async function cargarPerfil() {
   if (esAdminAprobado() && !$("vistaPlan").hidden) pintarPlan(); else actualizarVisibilidadUsuarios();
   avisoUsuarios();
   pintarAvisoNovedades();
+  pintarNombreUsuario();   // v440
   return perfil;
 }
 
@@ -9514,7 +9521,7 @@ function pintarPlan() {
       const fila = document.createElement("div");
       fila.className = "usuario";
       fila.innerHTML = '<span class="u-info"><span class="u-email"></span><span class="u-fecha"></span></span><span class="u-estado"></span>';
-      fila.querySelector(".u-email").textContent = u.email || "(sin email)";
+      fila.querySelector(".u-email").textContent = (u.nombre_usuario ? "@" + u.nombre_usuario + " · " : "") + (u.email || "(sin email)");   // v440
       fila.querySelector(".u-fecha").textContent = "Registrado el " + fechaCorta(iso(new Date(u.creado))) + (u.es_admin ? " · administrador" : "");
       // Solo datos de acceso: cuándo usó la app y desde dónde (nunca qué entrena)
       const acc = document.createElement("span");
@@ -9536,9 +9543,15 @@ function pintarPlan() {
         b.type = "button";
         b.className = u.aprobado ? "nav-btn" : "anadir";
         b.textContent = u.aprobado ? "Quitar acceso" : "Aprobar";
-        b.addEventListener("click", () => cambiarPerfil(u.user_id, { aprobado: !u.aprobado }, !u.aprobado ? "Usuario aprobado" : "Acceso retirado"));
-        if (!u.aprobado) { const p = document.createElement("span"); p.className = "pr"; p.textContent = "PENDIENTE"; est.appendChild(p); }
+        // v440 (4.8): al aprobar se quita también el rechazo; «Quitar acceso» deja la cuenta pendiente (no rechazada)
+        b.addEventListener("click", () => cambiarPerfil(u.user_id, u.aprobado ? { aprobado: false } : servidorConNombreUsuario ? { aprobado: true, rechazado: false } : { aprobado: true }, !u.aprobado ? "Usuario aprobado" : "Acceso retirado"));
+        if (!u.aprobado) { const p = document.createElement("span"); p.className = "pr" + (u.rechazado ? " u-rechazada" : ""); p.textContent = u.rechazado ? "RECHAZADA" : "PENDIENTE"; est.appendChild(p); }
         est.appendChild(b);
+        if (!u.aprobado && !u.rechazado && servidorConNombreUsuario) {
+          const x = document.createElement("button"); x.type = "button"; x.className = "nav-btn u-rechazar"; x.textContent = "Rechazar";
+          x.addEventListener("click", () => cambiarPerfil(u.user_id, { aprobado: false, rechazado: true }, "Solicitud rechazada (puedes aprobarla más tarde)"));
+          est.appendChild(x);
+        }
         if (u.aprobado) {
           const l = document.createElement("label");
           l.className = "permiso";
@@ -9758,7 +9771,7 @@ async function cambiarPerfil(uid, cambios, aviso) {
   pintarPlan();
 }
 function avisoUsuarios() {
-  const n = esAdminAprobado() ? usuarios.filter(u => !u.aprobado).length : 0;
+  const n = esAdminAprobado() ? usuarios.filter(u => !u.aprobado && !u.rechazado).length : 0;   // v440: las rechazadas no cuentan como pendientes
   $("tabPlan").querySelector("span").textContent = n ? "Ajustes · " + n : "Ajustes";
   $("tabPlan").classList.toggle("con-aviso", n > 0);
 }
@@ -11504,14 +11517,76 @@ $("modoBtn").addEventListener("click", () => {
   if (accesoEnCurso) return;
   creando = !creando;
   $("loginBtn").textContent = creando ? "Crear cuenta" : "Entrar";
+  $("nombreUsuarioCampo").hidden = !creando; $("nombreUsuarioEstado").textContent = "";   // v440 (4.8)
   $("modoBtn").textContent = creando ? "Ya tengo cuenta" : "¿Primera vez? Crear cuenta";
   $("password").autocomplete = creando ? "new-password" : "current-password";
   $("loginTexto").textContent = creando
-    ? "Elige tu email y una contraseña de al menos 6 caracteres. Tu cuenta quedará pendiente hasta que el administrador la apruebe."
+    ? "Elige un nombre de usuario, tu email y una contraseña de al menos 6 caracteres. Tu cuenta quedará pendiente hasta que el administrador la apruebe."
     : "Entra con tu email y tu contraseña. Solo hace falta una vez en cada dispositivo.";
   $("loginError").textContent = "";
   pintarEsperaAcceso();
 });
+// ---------- v440 (4.8 MEJ-REG-001, fase A): nombre de usuario único ----------
+// El cliente solo avisa antes; el servidor valida de verdad (formato, nombres reservados y único sin distinguir mayúsculas ni acentos).
+// Nunca bloquea: si el servidor no tiene aún la fase A (404), el alta sigue como antes y el nombre se ignora.
+const RE_NOMBRE_USUARIO = /^[A-Za-z0-9ÁÉÍÓÚÜÑáéíóúüñ._-]{3,20}$/;
+const TEXTO_NOMBRE_USUARIO = {
+  formato: "El nombre de usuario debe tener de 3 a 20 letras o números (también . _ -), sin espacios.",
+  reservado: "Ese nombre de usuario está reservado. Elige otro.",
+  ocupado: "Ese nombre de usuario ya está cogido. Elige otro.",
+  "sin sesion": "Vuelve a entrar para elegir el nombre.",
+  "sin perfil": "Tu cuenta aún no está lista. Prueba en un momento."
+};
+async function consultarNombreUsuario(n, signal) {
+  if (!RE_NOMBRE_USUARIO.test(n)) return "formato";
+  const r = await fetch(SUPA + "/rest/v1/rpc/comprobar_nombre_usuario", { method: "POST", signal, headers: { apikey: CLAVE, "Content-Type": "application/json" }, body: JSON.stringify({ p: n }) });
+  if (r.status === 404) return "sin-servidor";
+  if (!r.ok) throw new Error("No se ha podido comprobar el nombre de usuario. Revisa la conexión y vuelve a probar.");
+  const v = await r.json().catch(() => "");
+  return typeof v === "string" && v ? v : "libre";
+}
+let temporizadorNombreUsuario, consultaNombreUsuario = 0;
+$("nombreUsuario").addEventListener("input", () => {
+  clearTimeout(temporizadorNombreUsuario);
+  const n = $("nombreUsuario").value.trim(), yo = ++consultaNombreUsuario, est = $("nombreUsuarioEstado");
+  est.className = "nombre-usuario-estado"; est.textContent = ""; $("loginError").textContent = "";
+  if (!n) return;
+  if (!RE_NOMBRE_USUARIO.test(n)) { est.textContent = n.length < 3 ? "" : TEXTO_NOMBRE_USUARIO.formato; est.classList.add("mal"); return; }
+  temporizadorNombreUsuario = setTimeout(async () => {
+    try {
+      const v = await consultarNombreUsuario(n);
+      if (yo !== consultaNombreUsuario) return;
+      if (v === "libre") { est.textContent = "✓ Disponible"; est.classList.add("bien"); }
+      else if (v !== "sin-servidor") { est.textContent = TEXTO_NOMBRE_USUARIO[v] || ""; est.classList.add("mal"); }
+    } catch {}
+  }, 450);
+});
+// Elegir o cambiar el nombre (cuentas existentes, pendientes o ya dentro). Devuelve true si se guardó.
+async function elegirNombreUsuario() {
+  if (!sesion || !servidorConNombreUsuario) return false;
+  let valor = perfil && perfil.nombre_usuario || "", ayuda = "De 3 a 20 letras o números (también . _ -), sin espacios. Es único: nadie más podrá usarlo. Solo lo ve el administrador.";
+  for (;;) {
+    const n = await pedirNombre(valor ? "Tu nombre de usuario" : "Elige tu nombre de usuario", valor, ayuda);
+    if (!n) return false;
+    if (!RE_NOMBRE_USUARIO.test(n)) { valor = n; ayuda = TEXTO_NOMBRE_USUARIO.formato; continue; }
+    try {
+      const r = await api("/rest/v1/rpc/poner_nombre_usuario", { method: "POST", body: JSON.stringify({ p: n }) });
+      if (!r.ok) throw new Error();
+      const v = await r.json().catch(() => "");
+      if (v === "ok") { if (perfil) { perfil.nombre_usuario = n; escribir("perfil-v1", perfil); } pintarNombreUsuario(); setEstado("Nombre de usuario guardado: @" + n); return true; }
+      valor = n; ayuda = TEXTO_NOMBRE_USUARIO[v] || "No se ha podido guardar. Prueba con otro nombre.";
+    } catch { setEstado("No se ha podido guardar el nombre de usuario. Revisa la conexión.", true); return false; }
+  }
+}
+function pintarNombreUsuario() {
+  const caja = $("nombreUsuarioAj"); if (!caja) return;
+  const nom = perfil && perfil.nombre_usuario;
+  caja.hidden = !servidorConNombreUsuario || !perfil;
+  caja.classList.toggle("falta", !nom);
+  $("nombreUsuarioTxt").textContent = nom ? "Tu nombre de usuario: @" + nom : "Aún no tienes nombre de usuario. Elige uno (no es obligatorio).";
+  $("nombreUsuarioBtn").textContent = nom ? "Cambiar" : "Elegir nombre";
+}
+$("nombreUsuarioBtn").addEventListener("click", () => elegirNombreUsuario());
 const traducir = m => /invalid login/i.test(m) ? "Email o contraseña incorrectos."
   : /already registered|already exists/i.test(m) ? "Ya existe una cuenta con ese email. Pulsa «Ya tengo cuenta» y entra."
   : /at least 6|password should/i.test(m) ? "La contraseña debe tener al menos 6 caracteres."
@@ -11522,14 +11597,19 @@ $("loginForm").addEventListener("submit", async e => {
   e.preventDefault();
   if (accesoEnCurso) return;
   if (segundosEsperaAcceso()) { $("loginError").textContent="Demasiados intentos seguidos. Espera a que termine el contador."; pintarEsperaAcceso(); return; }
-  const email = $("email").value.trim(), password = $("password").value, alta = creando;
+  const email = $("email").value.trim(), password = $("password").value, alta = creando, nombreUsuario = $("nombreUsuario").value.trim();
+  if (alta && !RE_NOMBRE_USUARIO.test(nombreUsuario)) { $("loginError").textContent = TEXTO_NOMBRE_USUARIO.formato; $("nombreUsuario").focus(); return; }   // v440 (4.8)
   if (!email || password.length < 6) { $("loginError").textContent = "Escribe tu email y una contraseña de al menos 6 caracteres."; return; }
   accesoEnCurso = true; pintarEsperaAcceso(); $("loginError").textContent = "";
   const controlador = new AbortController(), tiempo = setTimeout(() => controlador.abort(), 25000);
   try {
+    if (alta) {   // v440: antes de crear la cuenta se comprueba en el servidor que el nombre está libre (el servidor lo vuelve a validar al crearla)
+      const estado = await consultarNombreUsuario(nombreUsuario, controlador.signal);
+      if (estado !== "libre" && estado !== "sin-servidor") { $("nombreUsuarioEstado").textContent = ""; throw new Error(TEXTO_NOMBRE_USUARIO[estado] || TEXTO_NOMBRE_USUARIO.ocupado); }
+    }
     const accesoPrevio = localStorage.getItem(PREFIJO + "sesion-v1"), generacionAcceso = generacionSesion;
     const ruta = alta ? "/auth/v1/signup" : "/auth/v1/token?grant_type=password";
-    const r = await fetch(SUPA + ruta, { method: "POST", signal:controlador.signal, headers: { apikey: CLAVE, "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
+    const r = await fetch(SUPA + ruta, { method: "POST", signal:controlador.signal, headers: { apikey: CLAVE, "Content-Type": "application/json" }, body: JSON.stringify(alta ? { email, password, data: { nombre_usuario: nombreUsuario } } : { email, password }) });
     const j = await r.json().catch(() => ({}));
     if (generacionSesion !== generacionAcceso || localStorage.getItem(PREFIJO + "sesion-v1") !== accesoPrevio) throw new Error("La sesión ha cambiado en otra pestaña. Vuelve a abrir la aplicación.");
     if (r.status === 429) { registrarLimiteAcceso(r.headers.get("Retry-After")); throw new Error("El servidor ha limitado los intentos de acceso. Espera a que termine el contador antes de volver a probar."); }
@@ -11664,9 +11744,14 @@ $("salirBtn").addEventListener("click", () => {
 });
 function mostrarPendiente() {
   $("login").hidden = true; $("app").hidden = true; $("pendiente").hidden = false;
-  $("pendEmail").textContent = sesion.email || "";
+  // v440 (4.8): «solicitud no aprobada» si el administrador la rechazó; el nombre de usuario se puede elegir también aquí
+  const rech = !!(perfil && perfil.rechazado), nom = perfil && perfil.nombre_usuario;
+  $("pendEmail").textContent = (nom ? "@" + nom + " · " : "") + (sesion.email || "");
+  $("pendTexto").hidden = rech; $("pendRechazo").hidden = !rech;
+  $("pendNombre").hidden = rech || !servidorConNombreUsuario || !!nom;
 }
-$("pendReintentar").addEventListener("click", () => { $("pendAviso").textContent = "Comprobando…"; sincronizar().then(() => { $("pendAviso").textContent = perfil && perfil.aprobado ? "" : "Tu cuenta sigue pendiente."; }); });
+$("pendReintentar").addEventListener("click", () => { $("pendAviso").textContent = "Comprobando…"; sincronizar().then(() => { $("pendAviso").textContent = perfil && perfil.aprobado ? "" : perfil && perfil.rechazado ? "Tu solicitud sigue sin aprobar." : "Tu cuenta sigue pendiente."; if (!$("pendiente").hidden) mostrarPendiente(); }); });
+$("pendNombre").addEventListener("click", async () => { if (await elegirNombreUsuario()) mostrarPendiente(); });
 $("pendSalir").addEventListener("click", () => cerrarSesion("", true));
 // ---------- Último acceso (solo lo ve el administrador): se anota como mucho una vez cada 10 minutos ----------
 function dispositivo() {
@@ -15864,7 +15949,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v361" + (BETA ? " beta" : "");
+const VERSION_APP = "v362" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

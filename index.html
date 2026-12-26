@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v361">
+<link rel="stylesheet" href="estilos.css?v=v362">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -46,6 +46,8 @@
   <p id="loginTexto">Entra con tu email y tu contraseña. Solo hace falta una vez en cada dispositivo.</p>
   <form id="loginForm" novalidate>
     <div>
+      <label id="nombreUsuarioCampo" hidden>Nombre de usuario <input id="nombreUsuario" autocomplete="nickname" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" enterkeyhint="next"></label>
+      <p id="nombreUsuarioEstado" class="nombre-usuario-estado" aria-live="polite"></p>
       <label>Email <input id="email" type="email" autocomplete="username" inputmode="email" required></label>
       <label>Contraseña <input id="password" type="password" autocomplete="current-password" minlength="6" required></label>
       <div id="loginError" role="alert"></div>
@@ -58,7 +60,9 @@
 
 <section id="pendiente" hidden>
   <h1>Fuerza y Ritmo</h1>
-  <p>Tu cuenta <b id="pendEmail"></b> está pendiente de aprobación. Cuando el administrador la apruebe, podrás usar la app.</p>
+  <p id="pendTexto">Tu cuenta <b id="pendEmail"></b> está pendiente de aprobación. Cuando el administrador la apruebe, podrás usar la app.</p>
+  <p id="pendRechazo" hidden>Tu solicitud de acceso no ha sido aprobada. Si crees que es un error, habla con el administrador.</p>
+  <button class="enlace" id="pendNombre" type="button" hidden>Elegir nombre de usuario</button>
   <button class="primario" id="pendReintentar" type="button">Comprobar de nuevo</button>
   <p id="pendAviso" role="status"></p>
   <button class="enlace" id="pendSalir" type="button">Cerrar sesión</button>
@@ -278,6 +282,7 @@
       <div id="listaUsuarios"></div>
     </section>
     <div class="cuenta-acc" id="cuentaAcc" role="group" aria-label="Cuenta" hidden>
+      <div class="nombre-usuario-aj" id="nombreUsuarioAj" hidden><span id="nombreUsuarioTxt"></span> <button type="button" class="enlace" id="nombreUsuarioBtn">Elegir nombre</button></div>
       <button type="button" class="enlace" id="sugPie">Enviar sugerencia</button>
       <button type="button" class="enlace" id="claveBtn">Cambiar contraseña</button>
       <button type="button" class="enlace" id="salirBtn">Cerrar sesión</button>
@@ -1336,6 +1341,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v361"></script>
+<script src="app.js?v=v362"></script>
 </body>
 </html>

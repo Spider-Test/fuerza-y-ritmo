@@ -3737,3 +3737,16 @@ html.sin-ia #iaInterpretar, html.sin-ia #iaPedirCambios, html.sin-ia #asiChat, h
 /* v439: espacio usado en este dispositivo (Ajustes › Copia de seguridad) */
 .espacio-local { margin-top: 10px; font-size: .85em; }
 .espacio-local.error { color: var(--error); }
+
+/* v440 (4.8 MEJ-REG-001, fase A): nombre de usuario en el alta y en Ajustes, solicitud rechazada */
+#login label[hidden] { display: none; }
+#login .nombre-usuario-estado { margin: -6px 0 0; font-size: 13px; }
+#login .nombre-usuario-estado:empty { display: none; }
+#login .nombre-usuario-estado.bien { color: var(--accent-txt); }
+#login .nombre-usuario-estado.mal { color: var(--error); }
+.cuenta-acc > .nombre-usuario-aj { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 6px; text-align: center; font-size: 14px; line-height: 1.35; color: var(--muted-txt); padding: 6px 10px; border-radius: 10px; }
+.cuenta-acc > .nombre-usuario-aj[hidden] { display: none; }
+.cuenta-acc > .nombre-usuario-aj.falta { background: var(--gold-soft); color: var(--fg); }
+.nombre-usuario-aj .enlace { min-height: 44px; padding: 0 8px; font-size: 14px; font-weight: 600; color: var(--accent-txt); }
+.pr.u-rechazada { color: var(--error); background: color-mix(in srgb, var(--error) 14%, transparent); }
+#pendiente #pendRechazo { color: var(--fg); }

@@ -3753,3 +3753,18 @@ html.sin-ia #iaInterpretar, html.sin-ia #iaPedirCambios, html.sin-ia #asiChat, h
 
 /* v441 (4.9 MEJ-CAT-POR-LADO): «por lado» del catálogo común en la ficha */
 .menu-det.lado-cat { margin: 2px 0 6px; }
+
+/* v443 (MEJ-PRUEBAS-001): pruebas personalizadas (ficha, Marcas y sus ventanas); solo colores y tamaños ya usados en la app */
+.pruebas-ficha[hidden], #dlgPruebaDef .campo[hidden], #dlgPruebaDef .fila[hidden], #dlgPrueba [hidden] { display: none; }
+.prueba-tag { color: var(--accent); background: var(--accent-soft, var(--gold-soft)); }
+#dlgPrueba .d-cuerpo, #dlgPruebaDef .d-cuerpo, #dlgPruebaRes .d-cuerpo { gap: 10px; }
+.prueba-prot { padding: 0; font-weight: 600; color: var(--fg); }
+#pvNotas { padding: 0; }
+.marcas-sec.t-pruebas h3, .marcas-sec.t-pruebas .sec-n { color: var(--accent); }
+.prueba-mejor-txt { margin: 0; font-size: 16px; font-weight: 700; }
+.rec-man-item.prueba-mejor { border-color: var(--gold); }
+.rec-man-item.prueba-fuera .rec-man-txt { color: var(--muted-txt); }
+div.rec-man-item { cursor: default; }
+.prueba-nota { padding: 0; font-size: 13px; }
+#pdNotas { min-height: 64px; }
+#pruebaNuevaMarcas { align-self: flex-start; margin-top: 8px; }

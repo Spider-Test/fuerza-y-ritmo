@@ -103,9 +103,10 @@ const TABLAS = {
   molestias: { clave: "id", conflicto: "id", campos: ["id", "zona", "descripcion", "inicio", "estado", "borrado", "actualizado"] },
   listas: { clave: "id", conflicto: "id", campos: ["id", "nombre", "items", "siguiente", "orden", "borrado", "actualizado"], opcional: true },   // v344: «orden» (MEJ-LISTAS-005), opcional: ver COLUMNAS_OPCIONALES
   carreras: { clave: "id", conflicto: "id", campos: ["id", "nombre", "fecha", "lugar", "distancia", "tiempo", "chip", "pos_general", "total_general", "categoria", "pos_categoria", "total_categoria", "desnivel_pos", "fc_media", "notas", "enlace", "previsto", "borrado", "actualizado"] },
-  records_manuales: { clave: "id", conflicto: "id", campos: ["id", "ejercicio_id", "fecha", "peso", "reps", "distancia", "tiempo", "notas", "borrado", "actualizado"], tablaOpcional: true }   // v416 (MEJ-REC-001): récords apuntados a mano desde la ficha; tabla que puede no existir aún en el servidor
+  records_manuales: { clave: "id", conflicto: "id", campos: ["id", "ejercicio_id", "fecha", "peso", "reps", "distancia", "tiempo", "notas", "prueba_id", "borrado", "actualizado"], tablaOpcional: true },   // v443: prueba_id (MEJ-PRUEBAS-001), opcional
+  pruebas: { clave: "id", conflicto: "id", campos: ["id", "nombre", "ejercicio_id", "criterio", "peso", "reps", "distancia", "tiempo", "notas", "borrado", "actualizado"], tablaOpcional: true }   // v416 (MEJ-REC-001): récords apuntados a mano desde la ficha; tabla que puede no existir aún en el servidor
 };
-const DEFECTOS = { pct_ref: "", ref_reps: 0, medida: "", lado: false, extra: {}, seccion: "", por_lado: false, nota: "", letra_nueva: false, max_tiempo: false, max_reps: false, rango_min: 0, rango_max: 0, fecha: null, lugar: "", categoria: "", enlace: "", fc_hist: [], tipo: "fuerza", hecha: true, grupo: "", meso_id: "", bloque_id: "", ciclo_id: "", importadas: [], cerrado: false, compartido: false, medidas: [], regiones: [], tecnica: false, items: [], dias: {}, descarga: {}, zonas: [], calentamiento: false, inicio: null, zona: "", descripcion: "", estado: "activa", nombre: "", video_url: "", notas: "", html: "", texto: "", sensacion: "", borrado: false };
+const DEFECTOS = { prueba_id: null, pct_ref: "", ref_reps: 0, medida: "", lado: false, extra: {}, seccion: "", por_lado: false, nota: "", letra_nueva: false, max_tiempo: false, max_reps: false, rango_min: 0, rango_max: 0, fecha: null, lugar: "", categoria: "", enlace: "", fc_hist: [], tipo: "fuerza", hecha: true, grupo: "", meso_id: "", bloque_id: "", ciclo_id: "", importadas: [], cerrado: false, compartido: false, medidas: [], regiones: [], tecnica: false, items: [], dias: {}, descarga: {}, zonas: [], calentamiento: false, inicio: null, zona: "", descripcion: "", estado: "activa", nombre: "", video_url: "", notas: "", html: "", texto: "", sensacion: "", borrado: false };
 let sesion = leer("sesion-v1");                 // {access_token, refresh_token, expires_at, user_id, email}
 let perfil = leer("perfil-v1");                 // {aprobado, es_admin, email}
 let usuarios = perfil?.es_admin && perfil?.aprobado ? (leer("usuarios-v1") || []) : [];        // solo para el administrador (se guarda para no verla vacía al abrir)
@@ -808,7 +809,11 @@ const seriesDe = id => (indiceSeries().porEj[id] || []).slice();   // solo lo he
 // v416 (MEJ-REC-001): récords apuntados a mano desde la ficha (tabla records_manuales). NO son series: no salen en el día, el volumen, las sesiones,
 // la gráfica ni las estadísticas semanales. SÍ son la marca a batir (aviso «¡Nuevo récord!» y PR del historial: una serie solo es récord si supera
 // también los manuales) y cuentan en los récords y el 1RM estimado de la ficha y de Marcas, con la etiqueta «Manual». Movilidad no tiene récords.
-const recsManuales = id => tipoDe(id) === "movilidad" ? [] : vivos("records_manuales").filter(r => r.ejercicio_id === id).sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")));
+// v443 (MEJ-PRUEBAS-001): un récord manual enlazado a una prueba viva es un resultado de esa prueba: se ve en la prueba, no como récord suelto
+// (si la prueba se borra y el récord se restaura solo, vuelve a verse como récord manual normal)
+const pruebaViva = id => { const p = id && db.pruebas ? db.pruebas[id] : null; return p && !p.borrado ? p : null; };
+const recSuelto = r => !(r.prueba_id && pruebaViva(r.prueba_id));
+const recsManuales = id => tipoDe(id) === "movilidad" ? [] : vivos("records_manuales").filter(r => r.ejercicio_id === id && recSuelto(r)).sort((a, b) => String(a.fecha || "").localeCompare(String(b.fecha || "")));
 const comoSerie = r => ({ id: r.id, ejercicio_id: r.ejercicio_id, fecha: r.fecha || "", orden: -1e9, peso: n0(r.peso), reps: n0(r.reps), distancia: n0(r.distancia), tiempo: n0(r.tiempo),
   hecha: true, calentamiento: false, por_lado: false, pct: 0, ciclo_id: "", manual: true });
 const manualesComoSeries = id => recsManuales(id).map(comoSerie);
@@ -1044,7 +1049,7 @@ async function api(ruta, opciones = {}, reintento = false) {
 // servidor (hoy solo las tres de ejercicios; una versión futura que añada una columna a otra tabla la declara aquí) y faltanPorTabla guarda las que
 // el servidor ha rechazado en esta carga. Se reinicia en cada carga de la app.
 let columnaMedidas = true;
-const COLUMNAS_OPCIONALES = { ejercicios: ["medidas", "regiones", "tecnica", "por_lado"], listas: ["orden"], personales: ["ref_reps"], series: ["pct_ref"] };   // v345: personales.ref_reps y series.pct_ref (MEJ-RM-001)   // v344: listas.orden (MEJ-LISTAS-005)
+const COLUMNAS_OPCIONALES = { ejercicios: ["medidas", "regiones", "tecnica", "por_lado"], listas: ["orden"], personales: ["ref_reps"], series: ["pct_ref"], records_manuales: ["prueba_id"] };   // v443: records_manuales.prueba_id (MEJ-PRUEBAS-001)   // v345: personales.ref_reps y series.pct_ref (MEJ-RM-001)   // v344: listas.orden (MEJ-LISTAS-005)
 const faltanPorTabla = Object.fromEntries(Object.keys(TABLAS).map(t => [t, new Set()]));
 const columnasFaltan = faltanPorTabla.ejercicios;
 // v416 (MEJ-REC-001): tablas que pueden no existir aún en el servidor (TABLAS[t].tablaOpcional: hoy records_manuales, hasta aplicar su SQL).
@@ -1059,12 +1064,23 @@ function ponerSoporteRec(v) {
   try { localStorage.setItem(PREFIJO + "soporte-rec", JSON.stringify(v)); } catch { /* sin almacenamiento: solo esta sesión */ }
   if (typeof refrescarDetalle === "function" && $("detalle") && $("detalle").open) refrescarDetalle();
 }
+// v443 (MEJ-PRUEBAS-001): pruebas personalizadas (tabla pruebas + records_manuales.prueba_id). «soporte-pruebas» recuerda, en este dispositivo,
+// que la última lectura de la tabla funcionó (así se ve también sin conexión). Sin la tabla o sin la columna, todo como antes y no se ofrecen.
+let soportePruebas = leerGeneral("soporte-pruebas") === true;
+const pruebasOk = () => soportePruebas && recOk() && !tablasAusentes.has("pruebas") && !faltanPorTabla.records_manuales.has("prueba_id");
+function ponerSoportePruebas(v) {
+  if (soportePruebas === v) return;
+  soportePruebas = v;
+  try { localStorage.setItem(PREFIJO + "soporte-pruebas", JSON.stringify(v)); } catch { /* sin almacenamiento: solo esta sesión */ }
+  if (typeof refrescarDetalle === "function" && $("detalle") && $("detalle").open) refrescarDetalle();
+}
 async function faltaTablaOpcional(r, tabla) {
   if (r.ok || !TABLAS[tabla].tablaOpcional || (r.status !== 404 && r.status !== 400)) return false;
   const txt = await r.clone().text().catch(() => "");
   if (!/PGRST205|42P01/.test(txt) && !(/could not find the table|does not exist/i.test(txt) && txt.includes(tabla))) return false;
   tablasAusentes.add(tabla);
   if (tabla === "records_manuales") ponerSoporteRec(false);
+  if (tabla === "pruebas") ponerSoportePruebas(false);   // v443
   return true;
 }
 const camposDe = t => faltanPorTabla[t].size ? TABLAS[t].campos.filter(c => !faltanPorTabla[t].has(c)) : TABLAS[t].campos;
@@ -1800,7 +1816,7 @@ async function sincronizar() {
         let lectura = await leerTablaCompleta(t, desde), r = lectura.respuesta;
         if (!r.ok && await faltaTablaOpcional(r, t)) continue;   // v416: el servidor aún no tiene esta tabla (records_manuales): se sigue con el resto
         if (!r.ok) throw new Error("No se pudo leer " + t + " (" + r.status + "). Los cambios siguen pendientes.");
-        if (TABLAS[t].tablaOpcional) { tablasAusentes.delete(t); if (t === "records_manuales") ponerSoporteRec(true); }
+        if (TABLAS[t].tablaOpcional) { tablasAusentes.delete(t); if (t === "records_manuales") ponerSoporteRec(true); if (t === "pruebas") ponerSoportePruebas(true); }
         for (const f of lectura.filas) {
           if (mezclar(t, f)) cambio = true;
           if (!cursores[t] || Date.parse(f.servidor_ts) > Date.parse(cursores[t])) cursores[t] = f.servidor_ts;
@@ -7979,6 +7995,7 @@ function refrescarDetalle() {
   const deMano = x => x && x.manual ? "Manual · " : "";   // v416 (MEJ-REC-001): la marca ganadora es un récord apuntado a mano
   const conSes = st.sesiones.length > 0;   // v416: sin series hechas (solo récords manuales) no se pintan Sesiones ni totales
   pintarRecsManuales(e, tipo);
+  pintarPruebasFicha(e, tipo);   // v443 (MEJ-PRUEBAS-001)
   if (!st.lista.length && !(st.man || []).length) {
     rec.innerHTML = '<p class="vacio-lista">Aún no hay series hechas. Añádelas desde un día de la semana con «+ Ejercicio»' + (recOk() && tipo !== "movilidad" ? ' o apunta una marca con «+ Añadir récord»' : '') + '.</p>';
     $("detGraficaTit").textContent = "Progreso";
@@ -8186,6 +8203,258 @@ $("rmBorrar").addEventListener("click", () => {
   $("dlgRecord").close();
   refrescarDetalle();
   avisoDeshacer("Récord manual borrado (está en la papelera)", [["records_manuales", antes], ["fn", () => { if (detalleId === id) refrescarDetalle(); }]]);
+});
+// ---------- v443 (MEJ-PRUEBAS-001, CA-21): pruebas personalizadas («Press banca 19 reps», 60 kg, gana el menor tiempo) ----------
+// Cada prueba (tabla pruebas, solo tuya) fija un PROTOCOLO: ejercicio, carga, objetivo (repeticiones o distancia; o tiempo fijo en «más
+// repeticiones») y un criterio de mejor marca. Resultados: los apuntados a mano en la prueba (records_manuales con prueba_id) y las series
+// HECHAS del mismo ejercicio que cumplen exactamente el protocolo (de cada día, la mejor). Lo que no cumple el protocolo (p. ej. un resultado
+// apuntado antes de cambiar la carga) se enseña, pero no compite: no se comparan protocolos distintos. No crea series ni toca estadísticas.
+const CRITERIOS_PRUEBA = { menor_tiempo: "Menor tiempo", mas_reps: "Más repeticiones", mas_peso: "Más carga", mas_tiempo: "Más tiempo" };
+const igualN = (a, b) => Math.abs(n0(a) - n0(b)) < 0.001;
+const fmtTPrueba = t => n0(t) < 60 ? num(Math.round(n0(t) * 10) / 10) + " s" : fmtTiempoCampo(t);
+const pruebasVivas = () => vivos("pruebas").filter(p => ejercicioVivo(p.ejercicio_id)).sort((a, b) => String(a.nombre).localeCompare(String(b.nombre), "es"));
+function cumplePrueba(p, x) {
+  const peso = n0(x.peso), reps = n0(x.reps), dist = n0(x.distancia), t = n0(x.tiempo);
+  if (p.criterio === "menor_tiempo") return igualN(peso, p.peso) && t > 0 && (n0(p.reps) > 0 ? reps === n0(p.reps) && !(dist > 0) : igualN(dist, p.distancia) && dist > 0);
+  if (p.criterio === "mas_reps") return igualN(peso, p.peso) && reps > 0 && !(dist > 0) && (n0(p.tiempo) > 0 ? igualN(t, p.tiempo) : !(t > 0));
+  if (p.criterio === "mas_peso") return peso > 0 && reps === n0(p.reps) && !(dist > 0) && !(t > 0);
+  if (p.criterio === "mas_tiempo") return igualN(peso, p.peso) && t > 0 && !(reps > 0) && !(dist > 0);
+  return false;
+}
+const valorPrueba = (p, x) => p.criterio === "mas_reps" ? n0(x.reps) : p.criterio === "mas_peso" ? n0(x.peso) : n0(x.tiempo);
+const fmtValorPrueba = (p, v) => p.criterio === "mas_reps" ? v + (v === 1 ? " rep" : " reps") : p.criterio === "mas_peso" ? num(v) + " kg" : fmtTPrueba(v);
+const mejorQue = (p, a, b) => p.criterio === "menor_tiempo" ? a < b : a > b;
+function protocoloPrueba(p, conEjercicio) {
+  const partes = [];
+  if (conEjercicio) partes.push(nombreEj(p.ejercicio_id) || "Ejercicio");
+  if (p.criterio !== "mas_peso") partes.push(n0(p.peso) > 0 ? num(p.peso) + " kg" : "sin carga");
+  if (p.criterio === "mas_peso" || (p.criterio === "menor_tiempo" && n0(p.reps) > 0)) partes.push(n0(p.reps) + (n0(p.reps) === 1 ? " rep" : " reps"));
+  if (p.criterio === "menor_tiempo" && !(n0(p.reps) > 0)) partes.push(fmtDist(p.distancia));
+  if (p.criterio === "mas_reps" && n0(p.tiempo) > 0) partes.push("en " + fmtTPrueba(p.tiempo));
+  partes.push("gana " + CRITERIOS_PRUEBA[p.criterio].toLowerCase());
+  return partes.join(" · ");
+}
+function resultadosPrueba(p) {
+  const out = vivos("records_manuales").filter(r => r.prueba_id === p.id)
+    .map(r => ({ fecha: r.fecha, v: valorPrueba(p, r), ok: cumplePrueba(p, r) && valorPrueba(p, r) > 0, manual: true, r }));
+  const porDia = {};
+  seriesVivas().filter(s => s.ejercicio_id === p.ejercicio_id && hecha(s) && !s.calentamiento && s.fecha && cumplePrueba(p, s) && valorPrueba(p, s) > 0).forEach(s => {
+    const v = valorPrueba(p, s), m = porDia[s.fecha];
+    if (!m || mejorQue(p, v, m.v)) porDia[s.fecha] = { fecha: s.fecha, v, ok: true, manual: false, s };
+  });
+  return out.concat(Object.values(porDia)).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)) || (a.manual ? -1 : 1));
+}
+function mejorPrueba(p) {
+  let m = null;
+  resultadosPrueba(p).filter(x => x.ok).forEach(x => { if (!m || mejorQue(p, x.v, m.v) || (igualN(x.v, m.v) && x.fecha < m.fecha)) m = x; });
+  return m;
+}
+function refrescarPruebas() {
+  if ($("dlgPrueba").open && pruebaAbierta) { if (pruebaViva(pruebaAbierta)) pintarPrueba(); else $("dlgPrueba").close(); }
+  pintarTodo();
+}
+// Marcas › Pruebas
+function marcasPruebas(cont) {
+  if (!pruebasOk()) return;
+  const ps = pruebasVivas();
+  const caja = apartadoMarcas(cont, "pruebas", "Pruebas", ps.length);
+  if (!ps.length) caja.appendChild(nota("Crea tus propias pruebas: por ejemplo «Press banca 19 reps» con 60 kg, gana el menor tiempo. Cuentan los resultados que apuntes en la prueba y las series hechas que la cumplan (mismo ejercicio, misma carga y objetivo)."));
+  else caja.appendChild(tablaSimple(["Prueba", "Protocolo", "Mejor", "Fecha"], ps.map(p => {
+    const m = mejorPrueba(p);
+    return { celdas: [p.nombre, protocoloPrueba(p, true), m ? fmtValorPrueba(p, m.v) : "—", m ? fechaCorta(m.fecha) : ""], alPulsar: () => abrirPrueba(p.id) };
+  })));
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "nav-btn"; b.id = "pruebaNuevaMarcas"; b.textContent = "+ Nueva prueba";
+  b.addEventListener("click", () => abrirPruebaDef(null, null));
+  caja.appendChild(b);
+  if (ps.length) caja.appendChild(nota("Toca una prueba para ver su historial, apuntar un resultado o cambiarla."));
+}
+// Ficha del ejercicio › sus pruebas
+function pintarPruebasFicha(e, tipo) {
+  const caja = $("detPruebas"), lista = $("detPruebasLista");
+  const sop = pruebasOk() && tipo !== "movilidad";
+  caja.hidden = !sop;
+  lista.textContent = "";
+  if (!sop) return;
+  pruebasVivas().filter(p => p.ejercicio_id === e.id).forEach(p => {
+    const m = mejorPrueba(p), li = document.createElement("li"), b = document.createElement("button");
+    b.type = "button"; b.className = "rec-man-item";
+    b.innerHTML = '<span class="rec-man-tag prueba-tag">Prueba</span><span class="rec-man-txt"></span><span class="rec-man-f"></span>';
+    b.querySelector(".rec-man-txt").textContent = p.nombre + " · " + (m ? fmtValorPrueba(p, m.v) : "sin resultados");
+    b.querySelector(".rec-man-f").textContent = m ? fechaCorta(m.fecha) : "";
+    b.setAttribute("aria-label", "Prueba " + p.nombre + ": " + (m ? "mejor " + fmtValorPrueba(p, m.v) + ", " + fechaCorta(m.fecha) : "sin resultados") + ". Toca para abrirla");
+    b.addEventListener("click", () => abrirPrueba(p.id));
+    li.appendChild(b); lista.appendChild(li);
+  });
+}
+$("detPruebaNueva").addEventListener("click", () => { if (detalleId && pruebasOk()) abrirPruebaDef(null, detalleId); });
+// Ventana de una prueba: protocolo, mejor marca e historial
+let pruebaAbierta = null;
+function abrirPrueba(id) {
+  if (!pruebaViva(id)) return;
+  pruebaAbierta = id;
+  pintarPrueba();
+  if (!$("dlgPrueba").open) $("dlgPrueba").showModal();
+}
+function pintarPrueba() {
+  const p = pruebaViva(pruebaAbierta);
+  if (!p) return;
+  $("pvTit").textContent = p.nombre;
+  $("pvProt").textContent = protocoloPrueba(p, true);
+  $("pvNotas").textContent = p.notas || ""; $("pvNotas").hidden = !p.notas;
+  const res = resultadosPrueba(p), m = mejorPrueba(p);
+  $("pvMejor").textContent = m ? "Mejor marca: " + fmtValorPrueba(p, m.v) + " · " + fechaCorta(m.fecha) + (m.manual ? " (apuntada)" : " (serie)") : "Aún no hay resultados que cumplan la prueba.";
+  const ul = $("pvLista");
+  ul.textContent = "";
+  res.forEach(x => {
+    const li = document.createElement("li"), el = document.createElement(x.manual ? "button" : "div");
+    if (x.manual) { el.type = "button"; el.addEventListener("click", () => abrirPruebaRes(p, x.r)); }
+    el.className = "rec-man-item" + (x.ok ? "" : " prueba-fuera") + (m && x === m ? " prueba-mejor" : "");
+    el.innerHTML = '<span class="rec-man-tag"></span><span class="rec-man-txt"></span><span class="rec-man-f"></span>';
+    el.querySelector(".rec-man-tag").textContent = x.manual ? "Apuntado" : "Serie";
+    el.querySelector(".rec-man-txt").textContent = (x.ok ? fmtValorPrueba(p, x.v) : (x.manual ? textoRecord(x.r) : "") + " · otro protocolo: no compite") + (x.manual && x.r.notas ? " · " + x.r.notas : "");
+    el.querySelector(".rec-man-f").textContent = fechaCorta(x.fecha);
+    if (x.manual) el.setAttribute("aria-label", "Resultado apuntado: " + el.querySelector(".rec-man-txt").textContent + ", " + fechaCorta(x.fecha) + ". Toca para cambiarlo o borrarlo");
+    li.appendChild(el); ul.appendChild(li);
+  });
+  $("pvVacio").hidden = res.length > 0;
+}
+$("pvApuntar").addEventListener("click", () => { const p = pruebaViva(pruebaAbierta); if (p) abrirPruebaRes(p, null); });
+$("pvEditar").addEventListener("click", () => { const p = pruebaViva(pruebaAbierta); if (p) abrirPruebaDef(p, p.ejercicio_id); });
+// Crear o cambiar una prueba
+let pruebaEdit = null;
+function verCamposPrueba() {
+  const c = $("pdCrit").value;
+  $("pdPesoL").hidden = c === "mas_peso";
+  $("pdRepsL").hidden = !(c === "menor_tiempo" || c === "mas_peso");
+  $("pdDistL").hidden = c !== "menor_tiempo";
+  $("pdTiempoL").hidden = c !== "mas_reps";
+  $("pdRepsEtq").textContent = c === "mas_peso" ? "Repeticiones" : "Repeticiones objetivo";
+  [$("pdPesoL"), $("pdDistL")].forEach(l => { l.parentElement.hidden = [...l.parentElement.children].every(x => x.hidden); });
+  $("pdAyuda").textContent = { menor_tiempo: "Pon las repeticiones O la distancia que hay que completar con esa carga; gana quien las completa en menos tiempo.",
+    mas_reps: "Con esa carga (0 si es sin carga); si pones un tiempo fijo, gana quien hace más repeticiones en ese tiempo.",
+    mas_peso: "Con ese número exacto de repeticiones, gana la mayor carga.", mas_tiempo: "Aguantar el máximo con esa carga (0 si es sin carga)." }[c];
+}
+$("pdCrit").addEventListener("change", verCamposPrueba);
+function abrirPruebaDef(p, ejId) {
+  pruebaEdit = p ? { ...p } : null;
+  const sel = $("pdEj"), lista = usoEjercicios().lista.filter(e => tipoDe(e.id) !== "movilidad");
+  const actual = p ? p.ejercicio_id : ejId;
+  if (actual && !lista.some(e => e.id === actual) && ejercicioVivo(actual)) lista.unshift(ejercicioVivo(actual));
+  sel.textContent = "";
+  const o0 = document.createElement("option"); o0.value = ""; o0.textContent = "Elige el ejercicio…"; sel.appendChild(o0);
+  lista.forEach(e => { const o = document.createElement("option"); o.value = e.id; o.textContent = e.nombre; sel.appendChild(o); });
+  sel.value = actual || "";
+  $("pdTit").textContent = p ? "Cambiar prueba" : "Nueva prueba";
+  $("pdNombre").value = p ? p.nombre : "";
+  $("pdCrit").value = p ? p.criterio : "menor_tiempo";
+  $("pdPeso").value = p && n0(p.peso) > 0 ? num(p.peso) : "";
+  $("pdReps").value = p && n0(p.reps) > 0 ? String(n0(p.reps)) : "";
+  $("pdDist").value = p && n0(p.distancia) > 0 ? n0(p.distancia) + " m" : "";
+  $("pdTiempo").value = p && n0(p.tiempo) > 0 ? fmtTiempoCampo(p.tiempo) : "";
+  $("pdNotas").value = p ? p.notas || "" : "";
+  $("pdAviso").textContent = "";
+  $("pdCambio").hidden = !(p && resultadosPrueba(p).length);
+  $("pdBorrar").hidden = !p;
+  verCamposPrueba();
+  $("dlgPruebaDef").showModal();
+  if (!p) $("pdNombre").focus();
+}
+$("pdGuardar").addEventListener("click", () => {
+  const aviso = x => { $("pdAviso").textContent = x; };
+  const nombre = $("pdNombre").value.trim().replace(/\s+/g, " "), ej = $("pdEj").value, crit = $("pdCrit").value, vis = k => !$(k + "L").hidden;
+  if (!nombre) { aviso("Ponle un nombre a la prueba."); $("pdNombre").focus(); return; }
+  if (nombre.length > 80) { aviso("El nombre es muy largo (80 caracteres como mucho)."); $("pdNombre").focus(); return; }
+  if (!ej || !ejercicioVivo(ej)) { aviso("Elige el ejercicio."); $("pdEj").focus(); return; }
+  if (!CRITERIOS_PRUEBA[crit]) { aviso("Elige cómo se gana."); return; }
+  const tP = vis("pdPeso") ? $("pdPeso").value.trim() : "", tR = vis("pdReps") ? $("pdReps").value.trim() : "", tD = vis("pdDist") ? $("pdDist").value.trim() : "", tT = vis("pdTiempo") ? $("pdTiempo").value.trim() : "";
+  const peso = tP ? parseFloat(tP.replace(",", ".")) : 0, reps = tR ? (/^\d{1,4}$/.test(tR) ? +tR : NaN) : 0;
+  const dist = tD ? leerDistRecord(tD, tipoDe(ej)) : 0, tiempo = tT ? leerTiempoRecord(tT, true) : 0;
+  if (isNaN(peso) || peso < 0 || peso > 2000) { aviso("La carga no es válida: pon los kg (por ejemplo 60 o 62,5)."); $("pdPeso").focus(); return; }
+  if (isNaN(reps)) { aviso("Las repeticiones deben ser un número entero."); $("pdReps").focus(); return; }
+  if (isNaN(dist)) { aviso("La distancia no es válida: 30 m, 400 m, 1 km…"); $("pdDist").focus(); return; }
+  if (isNaN(tiempo) || tiempo < 0) { aviso("El tiempo no es válido: segundos (60) o minutos y segundos (1:00)."); $("pdTiempo").focus(); return; }
+  if (crit === "menor_tiempo" && !((reps > 0) !== (dist > 0))) { aviso("Pon las repeticiones o la distancia que hay que completar (solo una de las dos)."); $(reps > 0 ? "pdDist" : "pdReps").focus(); return; }
+  if (crit === "mas_peso" && !(reps > 0)) { aviso("Pon el número de repeticiones."); $("pdReps").focus(); return; }
+  const antes = pruebaEdit ? { ...db.pruebas[pruebaEdit.id] } : null;
+  const fila = { ...(antes || {}), id: pruebaEdit ? pruebaEdit.id : nuevoId(), nombre, ejercicio_id: ej, criterio: crit,
+    peso: crit === "mas_peso" ? 0 : Math.round(peso * 100) / 100, reps: crit === "menor_tiempo" || crit === "mas_peso" ? reps : 0,
+    distancia: crit === "menor_tiempo" ? dist : 0, tiempo: crit === "mas_reps" ? Math.round(tiempo * 10) / 10 : 0,
+    notas: $("pdNotas").value.trim().slice(0, 500), borrado: false };
+  delete fila.sucio; delete fila.conflicto;
+  cambiar("pruebas", fila);
+  $("dlgPruebaDef").close();
+  abrirPrueba(fila.id);
+  refrescarPruebas();
+  avisoDeshacer((antes ? "Prueba cambiada: " : "Prueba creada: ") + nombre, [["pruebas", antes || { ...fila, borrado: true }], ["fn", refrescarPruebas]]);
+});
+$("pdBorrar").addEventListener("click", () => {
+  if (!pruebaEdit) return;
+  const p = db.pruebas[pruebaEdit.id], ap = vivos("records_manuales").filter(r => r.prueba_id === p.id);
+  confirmar("¿Borrar la prueba «" + p.nombre + "»?", (ap.length ? "Se borra con sus " + ap.length + (ap.length === 1 ? " resultado apuntado" : " resultados apuntados") + ". " : "") + "Queda 30 días en la papelera. Tus series no se tocan.").then(ok => {
+    if (!ok) return;
+    const deshacer = [];
+    [["pruebas", p]].concat(ap.map(r => ["records_manuales", r])).forEach(([t, f]) => { const a = { ...f }; delete a.sucio; delete a.conflicto; deshacer.push([t, a]); cambiar(t, { ...a, borrado: true }, true); });
+    persistir();
+    $("dlgPruebaDef").close();
+    if ($("dlgPrueba").open) $("dlgPrueba").close();
+    pintarTodo();
+    avisoDeshacer("Prueba borrada (está en la papelera)", deshacer.concat([["fn", refrescarPruebas]]));
+  });
+});
+// Apuntar (o cambiar) un resultado: el valor que mide la prueba; el resto del protocolo se copia de la prueba
+let pruebaRes = null, pruebaResP = null;
+function abrirPruebaRes(p, r) {
+  pruebaResP = p; pruebaRes = r ? { ...r } : null;
+  $("prTit").textContent = r ? "Resultado" : "Apuntar resultado";
+  $("prDet").textContent = p.nombre + ": " + protocoloPrueba(p, true) + ".";
+  const t = p.criterio === "menor_tiempo" || p.criterio === "mas_tiempo";
+  $("prValorEtq").textContent = p.criterio === "menor_tiempo" ? "Tiempo" : p.criterio === "mas_tiempo" ? "Tiempo aguantado" : p.criterio === "mas_reps" ? "Repeticiones" : "Carga (kg)";
+  $("prValor").inputMode = p.criterio === "mas_reps" ? "numeric" : "decimal";
+  $("prValor").placeholder = t ? "41,5 o 1:05,3" : p.criterio === "mas_reps" ? "25" : "100 o 102,5";
+  const v = r ? valorPrueba(p, r) : 0;
+  $("prValor").value = v > 0 ? (t ? (v >= 60 ? fmtTiempoCampo(v) : num(v)) : p.criterio === "mas_reps" ? String(v) : num(v)) : "";
+  $("prFecha").value = r ? r.fecha : iso(new Date());
+  $("prFecha").max = iso(new Date());
+  $("prNota").value = r ? r.notas || "" : "";
+  $("prAviso").textContent = "";
+  $("prBorrar").hidden = !r;
+  $("dlgPruebaRes").showModal();
+  if (!r) $("prValor").focus();
+}
+$("prGuardar").addEventListener("click", () => {
+  const p = pruebaResP && pruebaViva(pruebaResP.id), aviso = x => { $("prAviso").textContent = x; };
+  if (!p) { $("dlgPruebaRes").close(); return; }
+  const txt = $("prValor").value.trim(), t = p.criterio === "menor_tiempo" || p.criterio === "mas_tiempo";
+  const v = !txt ? 0 : t ? leerTiempoRecord(txt, true) : p.criterio === "mas_reps" ? (/^\d{1,4}$/.test(txt) ? +txt : NaN) : parseFloat(txt.replace(",", "."));
+  if (isNaN(v) || !(v > 0) || (p.criterio === "mas_peso" && v > 2000)) {
+    aviso(t ? "Pon el tiempo: segundos (41,5) o minutos y segundos (1:05,3)." : p.criterio === "mas_reps" ? "Pon las repeticiones (un número entero)." : "Pon la carga en kg (por ejemplo 100 o 102,5).");
+    $("prValor").focus(); return;
+  }
+  const fecha = $("prFecha").value;
+  if (!fecha) { aviso("Pon la fecha."); $("prFecha").focus(); return; }
+  if (fecha > iso(new Date())) { aviso("La fecha no puede ser posterior a hoy."); $("prFecha").focus(); return; }
+  const antes = pruebaRes ? { ...db.records_manuales[pruebaRes.id] } : null;
+  const fila = { ...(antes || {}), id: pruebaRes ? pruebaRes.id : nuevoId(), ejercicio_id: p.ejercicio_id, fecha, prueba_id: p.id,
+    peso: p.criterio === "mas_peso" ? Math.round(v * 100) / 100 : n0(p.peso), reps: p.criterio === "mas_reps" ? v : n0(p.reps),
+    distancia: n0(p.distancia), tiempo: t ? Math.round(v * 10) / 10 : n0(p.tiempo), notas: $("prNota").value.trim().slice(0, 200), borrado: false };
+  delete fila.sucio; delete fila.conflicto;
+  const mejorAntes = mejorPrueba(p);
+  cambiar("records_manuales", fila);
+  $("dlgPruebaRes").close();
+  refrescarPruebas();
+  const m = mejorPrueba(p), nueva = !!(m && m.manual && m.r.id === fila.id && (!mejorAntes || mejorQue(p, m.v, mejorAntes.v)));
+  avisoDeshacer((nueva ? "¡Nueva mejor marca en «" + p.nombre + "»! " : (antes ? "Resultado cambiado: " : "Resultado apuntado: ")) + fmtValorPrueba(p, valorPrueba(p, fila)),
+    [["records_manuales", antes || { ...fila, borrado: true }], ["fn", refrescarPruebas]], nueva);
+});
+$("prBorrar").addEventListener("click", () => {
+  if (!pruebaRes) return;
+  const antes = { ...db.records_manuales[pruebaRes.id] };
+  delete antes.sucio; delete antes.conflicto;
+  cambiar("records_manuales", { ...antes, borrado: true });
+  $("dlgPruebaRes").close();
+  refrescarPruebas();
+  avisoDeshacer("Resultado borrado (está en la papelera)", [["records_manuales", antes], ["fn", refrescarPruebas]]);
 });
 // Bilbo en la ficha: ciclo activo con su tabla, aviso de reseteo y ciclos anteriores
 let bilboReset = false;
@@ -8890,7 +9159,7 @@ function marcasDe(tipo) {
   const lista = seriesVivas().filter(s => hecha(s) && !s.calentamiento && tipoDe(s.ejercicio_id) === tipo && n0(s.distancia) > 0 && n0(s.tiempo) > 0 && !fueraDeMarcas(s))
     .concat(tipo === "carrera" ? carrerasHechas().map(c => ({ fecha: c.fecha, distancia: n0(c.distancia), tiempo: tiempoCarrera(c), carrera: true })) : [])
     .concat(tipo === "carrera" ? marcasManuales().map(c => ({ fecha: c.fecha, distancia: n0(c.distancia), tiempo: n0(c.tiempo), manual: true })) : [])
-    .concat(vivos("records_manuales").filter(r => ejercicioVivo(r.ejercicio_id) && tipoDe(r.ejercicio_id) === tipo && n0(r.distancia) > 0 && n0(r.tiempo) > 0)
+    .concat(vivos("records_manuales").filter(r => recSuelto(r) && ejercicioVivo(r.ejercicio_id) && tipoDe(r.ejercicio_id) === tipo && n0(r.distancia) > 0 && n0(r.tiempo) > 0)
       .map(r => ({ fecha: r.fecha, distancia: n0(r.distancia), tiempo: n0(r.tiempo), manual: true })));   // v416 (MEJ-REC-001): récords manuales de la ficha (carrera y natación)   // las carreras oficiales son marcas reales
   return (tipo === "natacion" ? DIST_NADO : DIST_MARCAS).map(d => {
     let mejor = null;
@@ -9481,6 +9750,7 @@ function pintarMarcas() {
     s.append(tit, g, nota("Toca otra distancia para ver su evolución. En esta gráfica, más abajo es más rápido."));
     destino.appendChild(s);
   });
+  marcasPruebas(raiz);   // v443 (MEJ-PRUEBAS-001): al final, detrás de Piscina
 }
 
 // ---------- Plan: plantillas, mesociclos y usuarios ----------
@@ -15072,7 +15342,7 @@ function pintarCabDia(dia) {
 
 // ---------- Deshacer, deslizar y récords ----------
 let deshacerPend = null, timerAviso = null;
-const capaArriba = () => ($("detalle").open ? $("detalle") : $("dlgPlantilla").open ? $("dlgPlantilla") : $("dlgPapelera").open ? $("dlgPapelera") : $("dlgEnSeries").open ? $("dlgEnSeries") : $("dlgEnCompleto").open ? $("dlgEnCompleto") : $("dlgEntreno").open ? $("dlgEntreno") : document.body);   // v417: + «Entreno completo»   // v397 (INC-UI-011): + ficha del ejercicio, que se abre encima de las demás   // v387: + papelera   // v328: el aviso con Deshacer va en la capa más alta
+const capaArriba = () => ($("dlgPruebaRes").open ? $("dlgPruebaRes") : $("dlgPruebaDef").open ? $("dlgPruebaDef") : $("dlgPrueba").open ? $("dlgPrueba") : $("detalle").open ? $("detalle") : $("dlgPlantilla").open ? $("dlgPlantilla") : $("dlgPapelera").open ? $("dlgPapelera") : $("dlgEnSeries").open ? $("dlgEnSeries") : $("dlgEnCompleto").open ? $("dlgEnCompleto") : $("dlgEntreno").open ? $("dlgEntreno") : document.body);   // v417: + «Entreno completo»   // v397 (INC-UI-011): + ficha del ejercicio, que se abre encima de las demás   // v387: + papelera   // v328: el aviso con Deshacer va en la capa más alta
 function avisoDeshacer(texto, deshacer, pr, arriba) {   // v331: «arriba» (solo tras ✓ Hecha en la pantalla de serie) lo coloca en una zona libre y lo acorta; los demás usos no cambian
   const t = $("toast");
   deshacerSug = null;
@@ -15101,7 +15371,7 @@ $("toastBtn").addEventListener("click", () => {
 // «borrado de una vez» (filas seguidas con ≤ 1 s entre ellas, de cualquier tabla: p. ej. un mesociclo con sus series), y «Restaurar» las desmarca
 // con cambiar() (se sincroniza como cualquier cambio), con Deshacer. Sin Supabase ni borrado físico (la limpieza automática es la parte 4.14, grupo 4).
 // No incluye: entradas quitadas de una lista (no son filas propias), el texto del día ni los ciclos Bilbo internos. Ejercicios: solo los propios.
-const PAPELERA_DIAS = 30, PAPELERA_TABLAS = ["series", "ejercicios", "plantillas", "listas", "mesociclos", "molestias", "carreras", "records_manuales"];   // v416: récords manuales
+const PAPELERA_DIAS = 30, PAPELERA_TABLAS = ["series", "ejercicios", "plantillas", "listas", "mesociclos", "molestias", "carreras", "records_manuales", "pruebas"];   // v443: pruebas   // v416: récords manuales
 function gruposPapelera() {
   const desde = Date.now() - PAPELERA_DIAS * 864e5, filas = [];
   PAPELERA_TABLAS.forEach(t => Object.values(db[t] || {}).forEach(f => {
@@ -15125,6 +15395,7 @@ function describirGrupoPapelera(g) {
   if (por.plantillas) { const cal = por.plantillas.every(esPlantillaCalentamiento); nom(por.plantillas, "nombre", cal ? "Calentamiento" : "Plantilla", cal ? "calentamientos" : "plantillas"); }
   nom(por.ejercicios, "nombre", "Ejercicio", "ejercicios");
   nom(por.carreras, "nombre", "Carrera", "carreras");
+  nom(por.pruebas, "nombre", "Prueba", "pruebas");   // v443
   nom(por.molestias, "zona", "Molestia", "molestias");
   if (por.records_manuales) { const r = por.records_manuales; partes.push(r.length === 1 ? "Récord manual de «" + (nombreEj(r[0].ejercicio_id) || "ejercicio") + "»" : r.length + " récords manuales"); if (r.length === 1) detalle.push(textoRecord(r[0]) + " · " + fechaCorta(r[0].fecha)); }   // v416
   if (por.series) {
@@ -15998,7 +16269,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v364" + (BETA ? " beta" : "");
+const VERSION_APP = "v365" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

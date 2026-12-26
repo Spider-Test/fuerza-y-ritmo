@@ -27,7 +27,7 @@
   window.addEventListener("pageshow", actualizar);
 })();
 </script>
-<link rel="stylesheet" href="estilos.css?v=v364">
+<link rel="stylesheet" href="estilos.css?v=v365">
 </head>
 <body>
 <div id="barraReloj" aria-hidden="true"></div>
@@ -427,6 +427,10 @@
       <div class="rec-man" id="detRecMan" hidden>
         <ul class="rec-man-lista" id="detRecManLista" aria-label="Récords manuales"></ul>
         <button type="button" class="nav-btn" id="detRecAnadir">+ Añadir récord</button>
+      </div>
+      <div class="rec-man pruebas-ficha" id="detPruebas" hidden>
+        <ul class="rec-man-lista" id="detPruebasLista" aria-label="Pruebas de este ejercicio"></ul>
+        <button type="button" class="nav-btn" id="detPruebaNueva">+ Nueva prueba</button>
       </div>
     </section>
     <section>
@@ -1180,6 +1184,77 @@
   </div>
 </dialog>
 
+<!-- v443 (MEJ-PRUEBAS-001): pruebas personalizadas -->
+<dialog id="dlgPrueba" aria-labelledby="pvTit">
+  <form method="dialog" class="d-cab">
+    <h3 class="d-tit" id="pvTit">Prueba</h3>
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+  </form>
+  <div class="d-cuerpo">
+    <p class="menu-det prueba-prot" id="pvProt"></p>
+    <p class="menu-det" id="pvNotas" hidden></p>
+    <p class="prueba-mejor-txt" id="pvMejor" role="status"></p>
+    <ul class="rec-man-lista" id="pvLista" aria-label="Resultados de la prueba"></ul>
+    <p class="vacio-lista" id="pvVacio">Apunta tu primer resultado. También cuentan las series hechas de este ejercicio que cumplan la prueba.</p>
+    <p class="menu-det prueba-nota">Si cambias la prueba (carga u objetivo), los resultados anteriores se conservan pero ya no compiten: no se comparan protocolos distintos.</p>
+    <div class="d-botones">
+      <button type="button" class="nav-btn" id="pvEditar">Cambiar prueba</button>
+      <button type="button" class="anadir" id="pvApuntar">+ Apuntar resultado</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlgPruebaDef" aria-labelledby="pdTit">
+  <form method="dialog" class="d-cab">
+    <h3 class="d-tit" id="pdTit">Nueva prueba</h3>
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+  </form>
+  <div class="d-cuerpo">
+    <label class="campo">Nombre <input id="pdNombre" maxlength="80" placeholder="Press banca 19 reps" autocomplete="off"></label>
+    <label class="campo">Ejercicio <select id="pdEj"></select></label>
+    <label class="campo">Cómo se gana <select id="pdCrit">
+      <option value="menor_tiempo">Menor tiempo</option>
+      <option value="mas_reps">Más repeticiones</option>
+      <option value="mas_peso">Más carga</option>
+      <option value="mas_tiempo">Más tiempo</option>
+    </select></label>
+    <p class="menu-det" id="pdAyuda" style="padding:0"></p>
+    <div class="fila">
+      <label class="campo" id="pdPesoL">Carga (kg) <input id="pdPeso" inputmode="decimal" placeholder="60 (vacío = sin carga)" autocomplete="off"></label>
+      <label class="campo" id="pdRepsL"><span id="pdRepsEtq">Repeticiones objetivo</span> <input id="pdReps" inputmode="numeric" pattern="[0-9]*" placeholder="19" autocomplete="off"></label>
+    </div>
+    <div class="fila">
+      <label class="campo" id="pdDistL">o distancia <input id="pdDist" inputmode="decimal" placeholder="30 m" autocomplete="off"></label>
+      <label class="campo" id="pdTiempoL">Tiempo fijo (opcional) <input id="pdTiempo" inputmode="decimal" placeholder="60 o 1:00" autocomplete="off"></label>
+    </div>
+    <label class="campo">Observaciones (opcional) <textarea id="pdNotas" maxlength="500" placeholder="Banco plano, sin rebote, cronometrado desde la primera repetición…"></textarea></label>
+    <p class="menu-det" id="pdCambio" hidden style="padding:0">Esta prueba ya tiene resultados: si cambias la carga o el objetivo, los anteriores se conservan pero ya no compiten.</p>
+    <p id="pdAviso" class="aviso" role="status"></p>
+    <div class="d-botones">
+      <button type="button" class="peligro" id="pdBorrar" hidden>Borrar</button>
+      <button type="button" class="anadir" id="pdGuardar">Guardar prueba</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="dlgPruebaRes" aria-labelledby="prTit">
+  <form method="dialog" class="d-cab">
+    <h3 class="d-tit" id="prTit">Apuntar resultado</h3>
+    <button class="cerrar" aria-label="Cerrar">✕</button>
+  </form>
+  <div class="d-cuerpo">
+    <p class="menu-det" style="padding:0" id="prDet"></p>
+    <label class="campo"><span id="prValorEtq">Tiempo</span> <input id="prValor" inputmode="decimal" autocomplete="off"></label>
+    <label class="campo">Fecha <input id="prFecha" type="date"></label>
+    <label class="campo">Nota (opcional) <input id="prNota" maxlength="200" placeholder="Gimnasio, cómo te sentiste…" autocomplete="off"></label>
+    <p id="prAviso" class="aviso" role="status"></p>
+    <div class="d-botones">
+      <button type="button" class="peligro" id="prBorrar" hidden>Borrar</button>
+      <button type="button" class="anadir" id="prGuardar">Guardar resultado</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="dlgCarrera" aria-label="Carrera">
   <form method="dialog" class="d-cab">
     <h3 class="d-tit">Carrera</h3>
@@ -1342,6 +1417,6 @@
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
 
-<script src="app.js?v=v364"></script>
+<script src="app.js?v=v365"></script>
 </body>
 </html>

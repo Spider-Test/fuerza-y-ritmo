@@ -9805,6 +9805,78 @@ function pintarMarcas() {
 }
 
 // ---------- Plan: plantillas, mesociclos y usuarios ----------
+// Eliminar una plantilla (menú ⋯ y gesto de deslizar): se marca borrada (papelera 30 días) y se puede deshacer
+function eliminarPlantilla(p) {
+  const antes = db.plantillas[p.id]; if (!antes || antes.borrado) return;
+  cambiar("plantillas", { ...antes, borrado: true }); persistir(); pintarPlan(); pintarListas();
+  avisoDeshacer("Plantilla «" + p.nombre + "» eliminada", [["plantillas", { ...antes }]]);
+}
+// v444 (CA-35): deslizar una tarjeta hacia la izquierda, como en Mail del iPhone, deja ver «Eliminar» detrás; hacia la derecha (o tocar fuera,
+// o desplazar la página) se cierra. Solo en pantallas táctiles (en escritorio sigue el menú ⋯). El gesto solo empieza si el dedo va claramente
+// en horizontal (más de 10 px y 1,5 veces más que en vertical), así que el desplazamiento vertical no cambia; hay que pasar de la mitad para que
+// quede abierta; solo una fila abierta a la vez; y «Eliminar» pide confirmación. No empieza desde el borde izquierdo de la pantalla.
+const ANCHO_DESLIZ = 96;
+let deslizAbierta = null, deslizY = 0;
+function ponerDesliz(caja, abierta) {
+  const frente = caja.querySelector(".desliz-frente"), borrar = caja.querySelector(".desliz-borrar");
+  caja.classList.toggle("abierta", abierta);
+  frente.style.transform = abierta ? "translateX(" + (-ANCHO_DESLIZ) + "px)" : "";
+  borrar.tabIndex = abierta ? 0 : -1;
+  if (abierta) borrar.removeAttribute("aria-hidden"); else borrar.setAttribute("aria-hidden", "true");
+  if (abierta) { if (deslizAbierta && deslizAbierta !== caja) ponerDesliz(deslizAbierta, false); deslizAbierta = caja; deslizY = window.scrollY; }
+  else if (deslizAbierta === caja) deslizAbierta = null;
+}
+function cerrarDesliz() { if (deslizAbierta) ponerDesliz(deslizAbierta, false); }
+function deslizable(el, etiqueta, alEliminar) {
+  const caja = document.createElement("div");
+  caja.className = "desliz";
+  const borrar = document.createElement("button");
+  borrar.type = "button"; borrar.className = "desliz-borrar"; borrar.tabIndex = -1; borrar.setAttribute("aria-hidden", "true");
+  borrar.setAttribute("aria-label", etiqueta);
+  borrar.innerHTML = '<span class="desliz-ico" aria-hidden="true">🗑</span><span>Eliminar</span>';
+  borrar.addEventListener("click", e => { e.stopPropagation(); alEliminar(); });
+  el.classList.add("desliz-frente");
+  caja.append(borrar, el);
+  let g = null, tras = false;
+  el.addEventListener("pointerdown", e => {
+    g = null;
+    if (e.pointerType === "mouse" || e.button > 0 || e.clientX < 24 || el.classList.contains("seleccionable")) return;
+    if (deslizAbierta && deslizAbierta !== caja) cerrarDesliz();
+    g = { x: e.clientX, y: e.clientY, fase: 0, base: caja.classList.contains("abierta") ? -ANCHO_DESLIZ : 0, dx: 0, id: e.pointerId };
+  });
+  el.addEventListener("pointermove", e => {
+    if (!g || e.pointerId !== g.id) return;
+    const dx = e.clientX - g.x, dy = e.clientY - g.y;
+    if (g.fase === 0) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      if (Math.abs(dx) <= Math.abs(dy) * 1.5) { g = null; return; }   // es un desplazamiento vertical: no es nuestro
+      g.fase = 1; caja.classList.add("moviendo");
+      try { el.setPointerCapture(e.pointerId); } catch { /* sin captura: sigue igual */ }
+    }
+    g.dx = dx;
+    el.style.transform = "translateX(" + Math.max(-ANCHO_DESLIZ * 1.25, Math.min(0, g.base + dx)) + "px)";
+  });
+  const fin = e => {
+    if (!g || e.pointerId !== g.id) return;
+    const g0 = g; g = null;
+    caja.classList.remove("moviendo");
+    if (g0.fase !== 1) return;
+    tras = true; setTimeout(() => { tras = false; }, 350);   // el «click» que sigue al gesto no abre la plantilla
+    // si el sistema corta el gesto (pointercancel), la fila vuelve a como estaba
+    ponerDesliz(caja, e.type === "pointercancel" ? g0.base < 0 : g0.base + g0.dx < -ANCHO_DESLIZ / 2);
+  };
+  el.addEventListener("pointerup", fin);
+  el.addEventListener("pointercancel", fin);
+  el.addEventListener("click", e => {
+    if (!tras && !caja.classList.contains("abierta")) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    if (!tras) ponerDesliz(caja, false);   // abierta: tocarla la cierra
+  }, true);
+  return caja;
+}
+document.addEventListener("pointerdown", e => { if (deslizAbierta && !deslizAbierta.contains(e.target)) cerrarDesliz(); }, true);
+// Desplazar la página la cierra (más de 24 px desde que se abrió: la inercia de un desplazamiento anterior no la cierra nada más abrirla)
+document.addEventListener("scroll", () => { if (deslizAbierta && !deslizAbierta.classList.contains("moviendo") && Math.abs(window.scrollY - deslizY) > 24) cerrarDesliz(); }, { passive: true, capture: true });
 function tarjeta(titulo, lineas, alPulsar) {
   const t = document.createElement("button");
   t.type = "button";
@@ -9830,6 +9902,7 @@ function pintarPlan() {
   if ($("iaChatAbrir")) $("iaChatAbrir").hidden = !claveIA();   // v433: chat directo solo con clave de Gemini
   pintarInfoFc();   // la FC máxima cambia al importar o sincronizar: se recalcula cada vez que se abre Plan
   const lp = $("listaPlantillas");
+  if (deslizAbierta && lp.contains(deslizAbierta)) deslizAbierta = null;   // v444: al repintar, la fila abierta desaparece (se pinta cerrada)
   lp.textContent = "";
   const todas = vivos("plantillas").sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   // Buscador: por nombre o por los ejercicios que contiene, sin tildes ni mayúsculas
@@ -9846,7 +9919,9 @@ function pintarPlan() {
     const t = tarjeta(p.nombre, [resumenItems(p.items || []) + (esPlantillaCalentamiento(p) ? " · calentamiento" : ""), nombresItems(p.items || [])], () => { if (pulsacionLarga) { pulsacionLarga = false; return; } if (selPlant) marcarPlant(p.id); else abrirPlantillaVista(p.id); });   // v404 (MEJ-ENT-013): ficha de consulta; sus acciones (y «Más…» = el menú de siempre) van dentro
     if (selPlant) { t.classList.add("seleccionable"); t.setAttribute("aria-pressed", String(selPlant.has(p.id))); }
     mantenerPulsado(t, () => { if (!selPlant) { selPlant = new Set(); } selPlant.add(p.id); pintarPlan(); });
-    lp.appendChild(t);
+    // v444 (CA-35): fuera del modo «Seleccionar», deslizar a la izquierda para eliminar (con confirmación y Deshacer)
+    lp.appendChild(selPlant ? t : deslizable(t, "Eliminar la plantilla " + p.nombre, () => confirmar("¿Eliminar la plantilla «" + p.nombre + "»?", textoUsosPlantillas([p.id]) + " Queda 30 días en la papelera.", "Eliminar")
+      .then(ok => { cerrarDesliz(); if (ok) eliminarPlantilla(p); })));
   });
   pintarSeleccion(ps);
   if ($("dlgPlantilla").open) pintarPlantillaVista();   // v404
@@ -9972,11 +10047,7 @@ function menuPlantilla(p) {
       cambiar("plantillas", { ...p, nombre: final }); pintarPlan();
       if (final !== n) avisoDeshacer("«" + n + "» ya existe en una lista de esta plantilla: se ha guardado como «" + final + "»", null); } },
     // v379: la confirmación (la de siempre de las opciones de peligro) dice ahora dónde se usa, y se puede deshacer (antes: «No se puede deshacer.», sin decir dónde)
-    { texto: "Eliminar plantilla", peligro: true, confirmar: "Pulsa otra vez: " + textoUsosPlantillas([p.id]).replace(/\.$/, ""), accion: () => {
-      const antes = db.plantillas[p.id]; if (!antes || antes.borrado) return;
-      cambiar("plantillas", { ...antes, borrado: true }); persistir(); pintarPlan(); pintarListas();
-      avisoDeshacer("Plantilla «" + p.nombre + "» eliminada", [["plantillas", { ...antes }]]);
-    } }
+    { texto: "Eliminar plantilla", peligro: true, confirmar: "Pulsa otra vez: " + textoUsosPlantillas([p.id]).replace(/\.$/, ""), accion: () => eliminarPlantilla(p) }
   ]);
 }
 // ---- v404 (MEJ-ENT-013): ficha de consulta de una plantilla, editar sus ejercicios y series, y duplicarla ----
@@ -16323,7 +16394,7 @@ $("enRpe").addEventListener("click", () => { const d = ent.dia; salirEntreno(); 
 
 // ---------- Sugerencias: se guardan en el dispositivo y se envían en cuanto hay conexión ----------
 // VERSION_APP es interna (sube en cada publicación para que los móviles se actualicen); la que se ve es siempre la 26
-const VERSION_APP = "v443" + (BETA ? " beta" : "");
+const VERSION_APP = "v444" + (BETA ? " beta" : "");
 let sugPend = leer("sugerencias-pend-v1") || [], sugTipo = "idea", sugerencias = [];
 function abrirSug() {
   sugTipo = "idea";

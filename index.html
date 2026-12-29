@@ -1,0 +1,1544 @@
+<!doctype html>
+<!-- © 2026 Fuerza y Ritmo. Todos los derechos reservados. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="connect-src 'self' https://qtdvehlewuuljolistlw.supabase.co https://generativelanguage.googleapis.com blob: data:">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fuerza y Ritmo</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Fuerza y Ritmo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="theme-color" content="#14324a" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#11304a" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="icon" type="image/png" href="icono-180.png">
+<script id="entorno-ios">(()=>{const t=window.matchMedia("(display-mode: standalone)"),n=navigator.userAgent,e=!/Android/i.test(n)&&(/iPad|iPhone|iPod/.test(n)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),a=()=>document.documentElement.classList.toggle("ios-instalada",e&&(navigator.standalone===!0||t.matches));a(),t.addEventListener?.("change",a),window.addEventListener("pageshow",a)})();</script>
+<link rel="stylesheet" href="estilos.css?v=v380">
+<script id="tema-app">window.temaApp=(()=>{const o=(location.pathname.includes("/beta/")?"beta2:":"")+"tema-v1",a="(prefers-color-scheme: dark)",n="(prefers-color-scheme: light)",r=[];try{for(const e of document.styleSheets[0].cssRules)e.media&&e.media.mediaText.replace(/\s/g,"")===a.replace(/\s/g,"")&&r.push(e.media)}catch{}const i=[...document.querySelectorAll('meta[name="theme-color"]')],l=()=>{try{const e=localStorage.getItem(o);return e==="claro"||e==="oscuro"?e:""}catch{return""}},c=document.documentElement,s=e=>{c.classList.add("tema-cambia"),r.forEach(t=>{t.mediaText=e==="oscuro"?"all":e==="claro"?"not all":a}),i.forEach((t,m)=>{t.media=e?e==="oscuro"==!!m?"all":"not all":m?a:n}),getComputedStyle(c).color,document.body&&document.body.offsetHeight,setTimeout(()=>c.classList.remove("tema-cambia"),80)},d=e=>{let t=!0;try{e?localStorage.setItem(o,e):localStorage.removeItem(o)}catch{t=!1}return s(e),t};return s(l()),{leer:l,poner:d}})();</script>
+</head>
+<body>
+<div id="barraReloj" aria-hidden="true"></div>
+<section id="aperturaApp" class="apertura" hidden aria-hidden="true">
+<svg class="logo-apertura" viewBox="68 57 264 343" role="img" aria-label="Fuerza y Ritmo">
+<defs><linearGradient id="logoCuerpo" x1=".2" y1="0" x2=".7" y2="1"><stop offset="0" stop-color="#43c890" /><stop offset="1" stop-color="#168a58" /></linearGradient><clipPath id="logoCorte"><circle cx="200" cy="268" r="122" /></clipPath></defs>
+<path d="M126 214C104 122 126 88 168 88H232C274 88 296 122 274 214" stroke="#168a58" stroke-width="42" />
+<circle cx="200" cy="268" r="122" fill="url(#logoCuerpo)" />
+<path clip-path="url(#logoCorte)" d="M66 208Q200 166 334 208" stroke="#f7a04a" stroke-width="27" />
+<g stroke="#fff" stroke-width="17"><path d="M168 312q32 29 64 0" /><path class="logo-guino" d="M222 266q23.5-28 47 0" /></g>
+<g fill="#fff"><rect x="139" y="232" width="31" height="54" rx="15.5" /><rect class="logo-ojo" x="230" y="232" width="31" height="54" rx="15.5" /></g>
+</svg>
+</section>
+<section id="login" hidden>
+<h1>Fuerza y Ritmo</h1>
+<p id="loginTexto">Entra con tu email y tu contraseña. Solo hace falta una vez en cada dispositivo.</p>
+<form id="loginForm" novalidate>
+<div>
+<label id="nombreUsuarioCampo" hidden>Nombre de usuario <input id="nombreUsuario" autocomplete="nickname" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" enterkeyhint="next"></label>
+<p id="nombreUsuarioEstado" class="nombre-usuario-estado" aria-live="polite"></p>
+<label>Email <input id="email" type="email" autocomplete="username" inputmode="email" required></label>
+<label>Contraseña <input id="password" type="password" autocomplete="current-password" minlength="6" required></label>
+<div id="loginError" role="alert"></div>
+<button class="primario" id="loginBtn" type="submit">Entrar</button>
+<button class="enlace" id="modoBtn" type="button">¿Primera vez? Crear cuenta</button>
+<button class="enlace" id="olvideBtn" type="button">¿Has olvidado tu contraseña?</button>
+</div>
+</form>
+</section>
+<section id="pendiente" hidden>
+<h1>Fuerza y Ritmo</h1>
+<p id="pendTexto">Tu cuenta <b id="pendEmail"></b> está pendiente de aprobación. Cuando el administrador la apruebe, podrás usar la app.</p>
+<p id="pendRechazo" hidden>Tu solicitud de acceso no ha sido aprobada. Si crees que es un error, habla con el administrador.</p>
+<button class="enlace" id="pendNombre" type="button" hidden>Elegir nombre de usuario</button>
+<button class="primario" id="pendReintentar" type="button">Comprobar de nuevo</button>
+<p id="pendAviso" role="status"></p>
+<button class="enlace" id="pendSalir" type="button">Cerrar sesión</button>
+</section>
+<section id="app" hidden>
+<header class="cabecera">
+<h1>Fuerza y Ritmo</h1>
+<button type="button" class="ia-global ia-cab" id="iaCab" aria-label="Hablar con la IA" title="Hablar con la IA">💬</button>
+<button type="button" class="ayuda-global ayuda-cab" id="ayudaCab" aria-label="Ayuda" title="Ayuda">?</button>
+<button type="button" class="aj-rueda" id="tabPlan" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2V5.4M12 18.6V20.8M3.2 12H5.4M18.6 12H20.8M5.8 5.8L7.3 7.3M16.7 16.7L18.2 18.2M18.2 5.8L16.7 7.3M7.3 16.7L5.8 18.2" stroke-width="2.6"/><circle cx="12" cy="12" r="5.6"/><circle cx="12" cy="12" r="1.9" class="ic-A"/></svg><span>Ajustes</span></button>
+</header>
+<nav class="tabbar" role="tablist" aria-label="Secciones">
+<button type="button" role="tab" id="tabHoy" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.6 11.2L12 3.6L20.4 11.2"/><path d="M5.6 9.8V18.4C5.6 19.6 6.4 20.4 7.6 20.4H16.4C17.6 20.4 18.4 19.6 18.4 18.4V9.8"/><path d="M12.8 10.4L9.8 14.6H14.2L11.2 18" class="ic-a" stroke-width="2.2"/></svg><span>Hoy</span></button>
+<button type="button" role="tab" id="tabSemana" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.4" y="4.8" width="17.2" height="15.8" rx="3.6"/><path d="M8 2.6V6.4M16 2.6V6.4M3.8 9.8H20.2"/><path d="M8.4 15L10.9 17.4L15.6 12.8" class="ic-a" stroke-width="2.2"/></svg><span>Semana</span></button>
+<button type="button" role="tab" id="tabListas" aria-label="Entrenos" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.2 12H21.8"/><path d="M6 6.4V17.6M18 6.4V17.6" stroke-width="2.6"/><path d="M9.4 9.2V14.8M14.6 9.2V14.8" class="ic-a" stroke-width="2.4"/></svg><span>Entrenos</span></button>
+<button type="button" role="tab" id="tabMarcas" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.4 20.4V15.4C3.4 14.6 3.8 14.2 4.6 14.2H8.8V11.4C8.8 10.6 9.2 10.2 10 10.2H14C14.8 10.2 15.2 10.6 15.2 11.4V16.4H19.4C20.2 16.4 20.6 16.8 20.6 17.6V20.4Z"/><path d="M12.00 0.70L13.15 3.02L15.71 3.39L13.85 5.20L14.29 7.76L12.00 6.55L9.71 7.76L10.15 5.20L8.29 3.39L10.85 3.02Z" class="ic-A"/></svg><span>Marcas</span></button>
+</nav>
+<button type="button" class="kilo-flota" id="kiloFlota" aria-haspopup="dialog" aria-label="Ayuda: preguntar a la IA, tutoriales e instrucciones" title="Ayuda"><svg class="kilo" viewBox="60 40 310 450" aria-hidden="true"><use href="#kilo" x="60" y="40" width="310" height="450"/></svg><span class="kf-globo" aria-hidden="true"></span></button>
+<div id="vistaHoy">
+<header class="hoy-cab"><div><h2 id="hoyTit">Hoy</h2><p id="hoySub"></p></div><div class="hoy-cab-b"><button type="button" class="hoy-rueda hoy-lupa" id="hoyBuscar" aria-haspopup="dialog" aria-label="Buscar en toda la app" title="Buscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.6" cy="10.6" r="6.4"/><path d="M15.4 15.4L20.4 20.4" stroke-width="2.6"/></svg></button><button type="button" class="hoy-rueda" id="hoyAjustes" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2V5.4M12 18.6V20.8M3.2 12H5.4M18.6 12H20.8M5.8 5.8L7.3 7.3M16.7 16.7L18.2 18.2M18.2 5.8L16.7 7.3M7.3 16.7L5.8 18.2" stroke-width="2.6"/><circle cx="12" cy="12" r="5.6"/><circle cx="12" cy="12" r="1.9" class="ic-A"/></svg></button></div></header>
+<section class="hoy-aviso" id="hoyAviso" aria-label="Novedad" hidden><p><b>Ejercicios</b> está ahora en <b>Entrenos</b>, y <b>Ajustes</b>, en la rueda de arriba.</p><button type="button" class="nav-btn" id="hoyAvisoOk">Entendido</button></section>
+<section class="aviso-copia" id="avisoCopia" aria-label="Copia de seguridad" hidden><p id="avisoCopiaTxt"></p><div><button type="button" class="nav-btn" id="avisoCopiaNo">Más tarde</button><button type="button" class="anadir" id="avisoCopiaSi">Guardar copia</button></div></section>
+<section class="bienvenida" id="bienvenida" aria-labelledby="bienTit" hidden>
+<div class="bien-cab"><svg class="kilo" viewBox="60 40 310 450" aria-hidden="true"><use href="#kilo" x="60" y="40" width="310" height="450"/></svg><div><h2 id="bienTit">¡Hola! Soy Kilo</h2><p>Todavía no tienes ningún entreno. ¿Cómo quieres empezar?</p></div></div>
+<button type="button" class="primario" id="bienCrear">Crear mi primer entreno<span>Te voy señalando qué tocar</span></button>
+<button type="button" class="nav-btn" id="bienImportar">Importar un plan<span>Un PDF, Word, Excel, una foto o el código de un amigo</span></button>
+<button type="button" class="nav-btn" id="bienIA">Que me lo haga la IA<span>Le cuentas qué quieres y te lo prepara</span></button>
+</section>
+<div class="hoy-cont" id="hoyCont"></div>
+</div>
+<div id="vistaSemana" hidden>
+<nav class="nav" id="navSemana" aria-label="Cambiar de semana">
+<button type="button" class="nav-btn flecha" id="antBtn" aria-label="Semana anterior">‹</button>
+<div class="semana-info"><span id="rango"></span><span id="relativa"></span></div>
+<button type="button" class="nav-btn flecha" id="sigBtn" aria-label="Semana siguiente">›</button>
+<button type="button" class="nav-btn btn-hoy" id="hoyBtn" hidden>Hoy</button>
+<button type="button" class="nav-btn cal-btn" id="calBtn" aria-label="Calendario: ir a otra fecha" title="Calendario">📅</button>
+</nav>
+<div class="tira-dias" id="tiraDias" role="group" aria-label="Días de la semana"></div>
+<nav class="dia-nav" id="diaNav" aria-label="Día" hidden>
+<div class="dia-nav-sup">
+<button type="button" class="nav-btn volver" id="volverSemana">‹ Semana</button>
+<span class="dia-nav-t" id="diaNavTit"></span>
+</div>
+<div class="dia-nav-ctl">
+<button type="button" class="nav-btn flecha" id="diaAnt" aria-label="Día anterior">‹</button>
+<button type="button" class="nav-btn flecha" id="diaSig" aria-label="Día siguiente">›</button>
+<button type="button" class="nav-btn btn-hoy" id="diaHoy" hidden>Hoy</button>
+</div>
+</nav>
+<p class="meso-banda" id="mesoBanda" hidden></p>
+<div class="nota-sem" id="notaSem"></div>
+<div class="sem-resumenes">
+<details class="resumen-sem" id="resumenSem" hidden>
+<summary><span class="rs-t">Resumen de la semana</span><span class="rs-l" id="resumenLinea"></span></summary>
+<div class="records" id="resumenCont"></div>
+</details>
+<details class="resumen-sem lesiones-sem" id="molestiasSem">
+<summary><span class="rs-t">Molestias y lesiones</span><span class="rs-l" id="molestiasLinea"></span></summary>
+<section class="molestias-semana">
+<div class="sec-cab"><h3>Molestias y lesiones</h3><button type="button" class="nav-btn" id="nuevaMolestia">+ Nueva</button></div>
+<p class="menu-det nota">Anota aquí una molestia para que aparezca como aviso en los ejercicios relacionados y se tenga en cuenta al crear planes con IA.</p>
+<div class="lista-tarjetas" id="listaMolestias"></div>
+</section>
+</details>
+</div>
+<main class="semana" id="semana"></main>
+</div>
+<nav class="plan-nav organizar-nav" id="organizarNav" aria-label="Organizar entrenos" hidden>
+<button type="button" class="plan-nav-btn activa" data-organizar="listas">Listas</button>
+<button type="button" class="plan-nav-btn" data-organizar="entrenos">Entrenos</button>
+<button type="button" class="plan-nav-btn" data-organizar="mesos">Mesociclos</button>
+<button type="button" class="plan-nav-btn" id="tabEjercicios" aria-pressed="false">Ejercicios</button>
+</nav>
+<div class="org-acc" id="orgAcc" role="group" aria-label="Importar o crear" hidden>
+<button type="button" class="nav-btn" id="impTodo" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5v11M7.5 10.2l4.5 4.6 4.5-4.6M4.5 16.5v2.2a1.8 1.8 0 0 0 1.8 1.8h11.4a1.8 1.8 0 0 0 1.8-1.8v-2.2"/></svg>Importar</button>
+<button type="button" class="anadir" id="crearTodo" aria-haspopup="dialog">+ Crear</button>
+</div>
+<div id="vistaListas" hidden>
+<div class="barra listas-barra"><h2 class="listas-tit">Listas de entrenos</h2><span class="sec-botones"><button type="button" class="nav-btn ia-btn" data-asistente="">✨ Con IA</button><button type="button" class="nav-btn" id="nuevaLista">+ Nueva lista</button></span></div>
+<div id="listasCont"></div>
+</div>
+<div id="vistaEjercicios" hidden>
+<div id="ejPanelEj">
+<div class="barra">
+<input id="filtroEj" type="search" placeholder="Buscar ejercicio" aria-label="Buscar ejercicio" autocomplete="off">
+<button type="button" class="nav-btn" id="nuevoEj">+ Nuevo</button>
+</div>
+<div class="filtro-clasif" id="filtroClasif" role="group" aria-label="Filtrar por clasificación" hidden></div>
+<div id="catalogo"></div>
+</div>
+</div>
+<div id="vistaMetodos" hidden>
+<div id="metPlan" hidden>
+<div class="met-cab"><button type="button" class="nav-btn" id="metVolver">‹ Mesociclos</button></div>
+<h2 class="listas-tit" id="metTit"></h2>
+<p class="menu-det" id="metSub"></p>
+<div class="tabs seg met-sel" id="metSel" role="group" aria-label="Hoy o plan completo">
+<button type="button" data-metv="hoy" aria-pressed="true">Hoy</button>
+<button type="button" data-metv="plan" aria-pressed="false">Plan</button>
+</div>
+<div id="metHoy"></div>
+<div id="metPlanCont" hidden></div>
+</div>
+</div>
+<header class="aj-cab" id="ajCab" hidden><button type="button" class="nav-btn" id="ajVolver">‹ Volver</button><h2>Ajustes</h2></header>
+<div id="vistaPlan" hidden>
+<section class="plan-sec sec-fija" data-sec="plantillas" aria-label="Entrenos guardados">
+<div class="barra plant-barra"><input id="buscarPlantilla" type="search" placeholder="Buscar" aria-label="Buscar entreno guardado por nombre o ejercicio" autocomplete="off"><button type="button" class="nav-btn" id="plantFiltrar" aria-expanded="false" aria-controls="plantTipo" hidden>Filtrar</button></div>
+<div class="tabs filtro-tipo" id="plantTipo" role="group" aria-label="Filtrar por modalidad" hidden><button type="button" data-tipo="" aria-pressed="true">Todas</button><button type="button" data-tipo="fuerza" class="t-fuerza" aria-pressed="false">Fuerza</button><button type="button" data-tipo="carrera" class="t-carrera" aria-pressed="false">Carrera</button><button type="button" data-tipo="natacion" class="t-natacion" aria-pressed="false">Natación</button><button type="button" data-tipo="movilidad" class="t-movilidad" aria-pressed="false">Movilidad</button></div>
+<div class="tabs seg plant-apartado" id="plantApartado" role="group" aria-label="Entrenos, calentamientos o partes"><button type="button" data-apartado="entreno" aria-pressed="true">Entrenos <span>0</span></button><button type="button" data-apartado="calentamiento" aria-pressed="false">Calentamientos <span>0</span></button><button type="button" data-apartado="parte" aria-pressed="false">Partes <span>0</span></button></div>
+<div class="sel-barra" id="selPlantBarra" hidden><span id="selPlantN"></span><button type="button" class="enlace" id="selPlantTodas">Seleccionar todas</button><button type="button" class="nav-btn" id="selPlantCancelar">Cancelar</button></div>
+<div class="lista-tarjetas" id="listaPlantillas"></div>
+<button type="button" class="enlace sel-varios" id="selPlantEntrar">Seleccionar varios</button>
+</section>
+<section class="plan-sec sec-fija" data-sec="mesociclos" aria-label="Tus mesociclos">
+<div class="lista-tarjetas" id="listaMesos"></div>
+<div class="lista-tarjetas" id="listaProgramas"></div>
+<details class="mesos-fin" id="mesosFin" hidden><summary>Terminados<span id="mesosFinN"></span></summary><div class="lista-tarjetas" id="listaMesosFin"></div></details>
+<button type="button" class="enlace sel-varios" id="selMesoEntrar" hidden>Seleccionar varios</button>
+</section>
+<section class="plan-sec sec-fija" data-sec="planes" aria-labelledby="planesTit">
+<h3 class="prog-sub" id="planesTit">Planes ya hechos</h3>
+<div class="lista-tarjetas" id="metodosProgramas"></div>
+<div class="lista-tarjetas" id="listaRutinas"></div>
+<p class="aviso-estim">Ejemplos generales para empezar, no un plan médico ni personalizado. Al usarlos se copian a tus plantillas y los cambias a tu gusto.</p>
+<p class="menu-det nota" id="metProx"></p>
+</section>
+<section class="plan-sec sec-fija aj-siempre" data-sec="ajustes">
+<h3>Lo de siempre</h3>
+<div class="campo aj-tema"><span id="ajTemaEt">Tema</span>
+<div class="tabs seg" id="ajTema" role="group" aria-labelledby="ajTemaEt"><button type="button" data-tema="" aria-pressed="true">Automático</button><button type="button" data-tema="claro" aria-pressed="false">Claro</button><button type="button" data-tema="oscuro" aria-pressed="false">Oscuro</button></div>
+</div>
+<div class="fila">
+<label class="campo">Peso de la barra (kg) <input id="ajBarra" inputmode="decimal" placeholder="20"></label>
+<label class="campo">Botones − y + de peso (kg) <input id="ajPaso" inputmode="decimal" placeholder="2,5"></label>
+</div>
+<label class="permiso"><input type="checkbox" id="ajPitidos" checked> Pitidos al acabar el descanso (3, 2, 1 y uno largo)</label>
+<div class="botonera"><button type="button" class="nav-btn" id="ajPitProbar">🔊 Probar los pitidos</button></div>
+<p class="menu-det nota">No paran tu música. En el iPhone no suenan en modo silencio ni con la pantalla bloqueada.</p>
+</section>
+<section class="plan-sec" data-sec="iaclave">
+<h3>IA con tu propia clave</h3>
+<p class="vacio-lista">Con tu clave de Gemini (Google), la IA lee e interpreta los documentos y las fotos que importas y crea planes desde «+ Crear → Con la IA», sin copiar ni pegar. Siempre ves el resultado antes de guardarlo.</p>
+<button type="button" class="nav-btn" id="iaClaveTuto" data-tuto="gemini">▶ Ver cómo se hace (vídeo corto)</button>
+<label class="permiso ia-activa"><input type="checkbox" id="iaActiva" checked> Usar la IA en la app (si lo quitas, se ocultan todos sus botones en este dispositivo)</label>
+<p class="ia-clave-estado" id="iaClaveEstado" role="status"></p>
+<label class="campo">Clave de Gemini <input id="iaClaveInput" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Pega aquí tu clave"></label>
+<div class="botonera"><button type="button" class="anadir" id="iaClaveGuardar">Guardar y comprobar</button><button type="button" class="nav-btn" id="iaClaveBorrar" hidden>Borrar clave</button></div>
+<p class="aviso" id="iaClaveAviso" role="status"></p>
+<details class="ia-clave-ayuda"><summary>Cómo conseguir una clave gratis (2 minutos)</summary>
+<ol>
+<li>Abre <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> y entra con tu cuenta de Google.</li>
+<li>Pulsa «Create API key» (crear clave de API).</li>
+<li>Copia la clave (empieza por «AIza» o «AQ.»), pégala aquí arriba y pulsa «Guardar y comprobar».</li>
+</ol>
+<p>El nivel gratuito tiene un límite de peticiones al día, de sobra para importar planes de vez en cuando. Si lo superas, espera o activa la facturación en tu cuenta de Google (pagas tú, por uso). Una suscripción de ChatGPT Plus o Gemini Advanced no sirve como clave.</p>
+</details>
+<p class="menu-det nota">Privacidad: la clave se guarda solo en este dispositivo, para tu cuenta; no se sube a la nube, no va en las copias de seguridad y se borra al cerrar sesión. Al usarla se envía a Google el documento o el texto del prompt (que puede incluir tus 1RM, marcas y molestias si los tienes), nunca tu nombre ni tu correo. En el nivel gratuito, Google puede usar lo enviado para mejorar sus productos.</p>
+</section>
+<section class="plan-sec" data-sec="copia">
+<h3>Copia de seguridad</h3>
+<p class="vacio-lista">Descarga todos tus datos. La copia completa (JSON) sirve para restaurarlos; los CSV se abren con Excel o Numbers.</p>
+<div class="botonera">
+<button type="button" class="nav-btn" id="expJson">Copia completa (JSON)</button>
+<button type="button" class="nav-btn" id="expCsv">Series (CSV)</button>
+<button type="button" class="nav-btn" id="expDias">Días y notas (CSV)</button>
+<label class="nav-btn">Restaurar copia…<input type="file" id="impJson" accept="application/json,.json" hidden></label>
+</div>
+<p class="vacio-lista espacio-local" id="espacioLocal"></p>
+</section>
+<section class="plan-sec" data-sec="ayuda">
+<h3>Ayuda y papelera</h3>
+<p class="vacio-lista">Consulta cómo usar la semana, los ejercicios, los entrenamientos y las marcas.</p>
+<button type="button" class="nav-btn ayuda-btn ayuda-ajustes-btn" id="ayudaBtn" aria-label="Instrucciones de uso" title="Abrir instrucciones completas">Abrir instrucciones completas</button>
+<p class="vacio-lista">Lo que has borrado en los últimos 30 días (series, entrenos, plantillas, listas, mesociclos…). Puedes restaurarlo.</p>
+<button type="button" class="nav-btn" id="papeleraBtn">Abrir la papelera</button>
+</section>
+<section class="plan-sec" data-sec="avanzado">
+<h3>Avanzado</h3>
+<label class="campo">Tamaño en el ordenador <select id="ajTam"><option value="">Automático (según la pantalla)</option><option value="90">Más pequeño</option><option value="100">Normal</option><option value="110">Grande</option><option value="125">Muy grande</option></select></label>
+<label class="campo">Distancias en <select id="ajUnidad"><option value="auto">Automático (metros y km desde 3 km)</option><option value="m">Metros</option><option value="km">Kilómetros</option></select></label>
+<label class="campo">Al importar, una vuelta más lenta que este ritmo (min/km) es recuperación <input id="ajRitmoRec" inputmode="decimal" placeholder="8:00"></label>
+<label class="campo">Cómo se calcula tu FC máxima
+<select id="ajFcModo"><option value="auto">Automática (con tus archivos FIT y TCX)</option><option value="edad">Por tu edad (Tanaka)</option><option value="manual">La pongo a mano</option></select>
+</label>
+<label class="campo" id="ajFcMaxL" hidden>FC máxima (ppm) <input id="ajFcMax" inputmode="numeric" pattern="[0-9]*"></label>
+<p class="menu-det nota" id="ajFcInfo"></p>
+<div class="fila">
+<label class="campo">Edad (para estimar la FC máxima sin datos) <input id="ajEdad" inputmode="numeric" pattern="[0-9]*"></label>
+<label class="campo">FC en reposo (opcional, zonas por reserva) <input id="ajFcReposo" inputmode="numeric" pattern="[0-9]*"></label>
+</div>
+<label class="campo">Series importadas con mucho desnivel (pendiente media de más del 4 %) <select id="ajDesnivel"><option value="excluir">No cuentan para las marcas por distancia</option><option value="contar">Cuentan, con su ritmo ajustado</option></select></label>
+</section>
+<section class="plan-sec" data-sec="sugerencias" id="bloqueSug" hidden>
+<div class="sec-cab"><h3 id="sugTit">Sugerencias</h3><button type="button" class="nav-btn" id="sugRecargar">Actualizar</button></div>
+<div id="listaSug"></div>
+</section>
+<section class="plan-sec" data-sec="usuarios" id="bloqueUsuarios" hidden>
+<h3>Usuarios</h3>
+<p class="vacio-lista">Las cuentas nuevas no pueden ver ni guardar nada hasta que las apruebes.</p>
+<div id="listaUsuarios"></div>
+</section>
+<div class="cuenta-acc" id="cuentaAcc" role="group" aria-label="Cuenta" hidden>
+<div class="nombre-usuario-aj" id="nombreUsuarioAj" hidden><span id="nombreUsuarioTxt"></span> <button type="button" class="enlace" id="nombreUsuarioBtn">Elegir nombre</button></div>
+<button type="button" class="enlace" id="sugPie">Enviar sugerencia</button>
+<button type="button" class="enlace" id="claveBtn">Cambiar contraseña</button>
+<button type="button" class="enlace" id="salirBtn">Cerrar sesión</button>
+</div>
+</div>
+<div id="vistaMarcas" hidden>
+<button type="button" class="nav-btn mes-abrir" id="mesAbrir" aria-haspopup="dialog">Resumen del mes</button>
+<div id="marcasCont"></div>
+<details class="aviso-pleg"><summary>ⓘ Cómo se calculan tus marcas</summary><p>Tus récords de fuerza (por zonas del cuerpo), carrera y piscina. Las estimaciones de carrera son orientativas, calculadas con tus entrenamientos completos (fórmulas de Daniels y Riegel). No sustituyen a una prueba real ni a un entrenador.</p></details>
+</div>
+<div class="pie">
+<span id="estado" role="status"></span>
+</div>
+</section>
+<dialog id="selector" aria-label="Elegir ejercicio">
+<form method="dialog" class="d-cab">
+<input id="buscarEj" type="search" placeholder="Busca o escribe un ejercicio nuevo" aria-label="Ejercicio" autocomplete="off" enterkeyhint="go">
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="tabs filtro-tipo filtro-grupos" id="selTipo" role="group" aria-label="Tipo de entreno">
+<button type="button" data-tipo="" aria-pressed="true">Todos</button>
+<button type="button" data-tipo="fuerza" class="t-fuerza" aria-pressed="false">Fuerza</button>
+<button type="button" data-tipo="core" class="t-core" aria-pressed="false">Core</button>
+<button type="button" data-tipo="iso" class="t-iso" aria-pressed="false">Isométricos</button>
+<button type="button" data-tipo="carrera" class="t-carrera" aria-pressed="false">Carrera</button>
+<button type="button" data-tipo="natacion" class="t-natacion" aria-pressed="false">Natación</button>
+<button type="button" data-tipo="movilidad" class="t-movilidad" aria-pressed="false">Movilidad</button>
+</div>
+<div class="filtro-clasif" id="selClasif" role="group" aria-label="Filtrar por clasificación" hidden></div>
+<div id="listaEj"></div>
+</dialog>
+<dialog id="dlgNuevoEj" aria-labelledby="neTit">
+<div class="d-form ne-form">
+<h3 id="neTit">Nuevo ejercicio</h3>
+<input id="neNombre" aria-label="Nombre del ejercicio" autocomplete="off" enterkeyhint="done">
+<p id="neConflicto" class="aviso-estim" role="status" hidden></p>
+<div id="neUsar" class="ne-usar" hidden></div>
+<div class="tabs seg" id="neTipo" role="group" aria-label="Tipo de ejercicio">
+<button type="button" data-tipo="fuerza" aria-pressed="false">Fuerza</button>
+<button type="button" data-tipo="carrera" aria-pressed="false">Carrera</button>
+<button type="button" data-tipo="natacion" aria-pressed="false">Natación</button>
+<button type="button" data-tipo="movilidad" aria-pressed="false">Movilidad</button>
+</div>
+<div id="neGrupoSec">
+<p class="menu-det">Márcalo si es de alguno de estos</p>
+<div class="md-chips"><button type="button" class="chip chip-op clasif" id="neCore" aria-pressed="false">Core</button><button type="button" class="chip chip-op clasif" id="neIso" aria-pressed="false">Isométrico (se aguanta)</button></div>
+</div>
+<div id="neClasifSec" hidden>
+<div id="neRegionFila"><p class="menu-det">Región (opcional)</p><div class="md-chips" id="neRegion" role="group" aria-label="Región del cuerpo"></div></div>
+</div>
+<details id="neMas" class="ne-mas"><summary>Más opciones</summary>
+<div class="ne-mas-c">
+<div id="neMagSec" hidden>
+<p class="menu-det">Qué se puede medir</p>
+<div class="md-chips" id="neMag" role="group" aria-label="Magnitudes que admite el ejercicio"></div>
+</div>
+<label class="permiso" id="neLadoL"><input type="checkbox" id="neLado"> Se hace por lado (izquierda y derecha)</label>
+<div class="md-chips" id="neTecFila"><button type="button" class="chip chip-op clasif" id="neTecnica" aria-pressed="false">Técnica</button></div>
+<input id="neVideo" type="url" inputmode="url" placeholder="Enlace del vídeo de la técnica (opcional)" aria-label="Enlace del vídeo" autocomplete="off">
+<textarea id="neNotas" rows="2" placeholder="Notas de técnica (opcional): agarre, tempo, respiración…" aria-label="Notas de técnica"></textarea>
+<label class="permiso" id="neComunL" hidden><input type="checkbox" id="neComun"> En el catálogo común (lo ven todos los usuarios aprobados)</label>
+</div>
+</details>
+<p id="neDonde" class="menu-det"></p>
+<div class="d-botones">
+<button type="button" class="nav-btn" id="neCancelar">Cancelar</button>
+<button type="button" class="anadir" id="neGuardar">Guardar y añadir</button>
+</div>
+</div>
+</dialog>
+<dialog id="detalle" aria-label="Ejercicio">
+<form method="dialog" class="d-cab">
+<input id="detNombre" aria-label="Nombre del ejercicio" autocomplete="off">
+<button class="cerrar" aria-label="Cerrar" autofocus>✕</button>
+</form>
+<div class="d-cuerpo">
+<section class="det-tuyo" id="detLoTuyo" aria-label="Lo tuyo" hidden><p class="dt-r" id="detLoTuyoR"></p><p class="dt-u" id="detLoTuyoU"></p><span class="dt-ir"><button type="button" class="enlace" id="detLoTuyoVer">Todos los récords</button><button type="button" class="enlace" id="detLoTuyo1rm">Mi 1RM</button></span></section>
+<p id="detAvisoLectura" class="aviso-estim" hidden>Ficha en modo consulta: se abre desde el entrenamiento y aquí no se edita. Al cerrarla vuelves a la misma serie.</p>
+<label id="detCompSec" class="permiso" hidden><input type="checkbox" id="detComp"> En el catálogo común (lo ven todos los usuarios aprobados)</label>
+<section id="detProgresoSec">
+<h3 id="detGraficaTit">Progreso</h3>
+<div id="detGrafica"></div>
+</section>
+<section id="detHistorialSec">
+<h3>Últimas sesiones</h3>
+<ol class="historial" id="detHistorial"></ol>
+<button type="button" class="enlace" id="detHistMas" hidden></button>
+</section>
+<section id="detRmSec">
+<h3 id="detRmTit">1RM de referencia</h3>
+<p class="menu-det" id="detRmEtq" hidden>1RM de lastre (kg)</p>
+<div class="fila rm-fila"><input id="detRm" inputmode="decimal" placeholder="kg" aria-label="1RM de referencia en kg"><span id="detRmEst" class="menu-det"></span></div>
+<div id="detRefRepsBloque" hidden><p class="menu-det">Máx. repeticiones</p><div class="fila rm-fila"><input id="detRefReps" inputmode="numeric" placeholder="reps" aria-label="Máximo de repeticiones de referencia"><span id="detRefRepsEst" class="menu-det"></span></div></div>
+<button type="button" class="nav-btn rm-calc-btn" id="detRmCalcBtn" aria-expanded="false" aria-controls="detRmCalc">Calcular desde una serie…</button>
+<div class="rm-calc" id="detRmCalc" role="group" aria-label="Calcular el 1RM desde una serie" hidden>
+<p class="menu-det">Escribe el peso y las repeticiones de una serie que hayas hecho (hasta el fallo o casi). No se guarda nada hasta que pulses «Usar como 1RM».</p>
+<div class="fila rm-calc-campos"><label class="campo">Peso (kg) <input id="detRmCalcKg" inputmode="decimal" autocomplete="off"></label><label class="campo">Repeticiones <input id="detRmCalcReps" inputmode="numeric" autocomplete="off"></label></div>
+<p class="menu-det rm-calc-res" id="detRmCalcRes" role="status"></p>
+<div class="fila"><button type="button" class="nav-btn" id="detRmCalcCancelar">Cancelar</button><button type="button" class="anadir" id="detRmCalcUsar" disabled>Usar como 1RM</button></div>
+</div>
+</section>
+<section id="detBilboSec">
+<h3>Bilbo</h3>
+<div id="detBilbo"></div>
+</section>
+<section>
+<h3>Vídeo de la técnica</h3>
+<div id="detEmbed"></div>
+<div class="fila">
+<input id="detVideo" type="url" inputmode="url" placeholder="Enlace de YouTube… (detrás puedes poner 1:30-2:15)" aria-label="Enlace del vídeo" autocomplete="off">
+<a id="detBuscar" class="nav-btn" target="_blank" rel="noopener">Buscar en YouTube</a>
+</div>
+<textarea id="detNotas" placeholder="Notas de técnica: agarre, respiración, lo que no debes olvidar…" aria-label="Notas de técnica"></textarea>
+</section>
+<section>
+<h3>Récords</h3>
+<div class="records" id="detRecords"></div>
+<ul class="marcas" id="detMarcas"></ul>
+<div class="rec-man" id="detRecMan" hidden>
+<ul class="rec-man-lista" id="detRecManLista" aria-label="Récords manuales"></ul>
+<button type="button" class="nav-btn" id="detRecAnadir">+ Añadir récord</button>
+</div>
+<div class="rec-man pruebas-ficha" id="detPruebas" hidden>
+<ul class="rec-man-lista" id="detPruebasLista" aria-label="Pruebas de este ejercicio"></ul>
+<button type="button" class="nav-btn" id="detPruebaNueva">+ Nueva prueba</button>
+</div>
+</section>
+<details id="detAvisoComun" class="aviso-pleg" hidden><summary>ⓘ Ejercicio del catálogo común</summary><p>Solo lo editan el administrador y quien él autorice. Tus series y tu 1RM son solo tuyos.</p></details>
+<details id="detAjustes" class="det-catalogo">
+<summary><span class="dc-tit">Ajustes del ejercicio</span><span class="dc-res">Cómo se mide, por lado y discos de la barra</span></summary>
+<div class="dc-cuerpo">
+<section id="detMedidaSec" hidden>
+<h3>Cómo se hace y cómo mides tu progreso</h3>
+<div class="tabs seg" id="detMedida" role="group" aria-label="Cómo se mide el progreso">
+<button type="button" data-m="peso" aria-pressed="false">Peso (1RM)</button>
+<button type="button" data-m="reps" aria-pressed="false">Reps máx.</button>
+<button type="button" data-m="tiempo" aria-pressed="false">Isométrico (tiempo)</button>
+</div>
+<p class="menu-det" id="detMedidaInfo"></p>
+<label class="permiso"><input type="checkbox" id="detLado"> Se hace por lado (izquierda y derecha): todas sus series salen «por lado»</label>
+<p class="menu-det lado-cat" id="detLadoCat" hidden></p>
+<div class="lado-aplicar" id="detLadoAviso" hidden><p class="menu-det" id="detLadoTxt"></p><button type="button" class="nav-btn" id="detLadoAplicar">Aplicar la configuración de la ficha</button></div>
+<label class="permiso"><input type="checkbox" id="detBarra"> Se hace con barra: mostrar los discos por lado</label>
+</section>
+</div>
+</details>
+<details id="detCatalogo" class="det-catalogo">
+<summary><span class="dc-tit">Datos del catálogo</span><span class="dc-res" id="detCatResumen"></span></summary>
+<div class="dc-cuerpo">
+<section>
+<h3>Tipo</h3>
+<div class="tabs seg" id="detTipo" role="group" aria-label="Tipo de ejercicio">
+<button type="button" data-tipo="fuerza" aria-pressed="false">Fuerza</button>
+<button type="button" data-tipo="carrera" aria-pressed="false">Carrera</button>
+<button type="button" data-tipo="natacion" aria-pressed="false">Natación</button>
+<button type="button" data-tipo="movilidad" aria-pressed="false">Movilidad</button>
+</div>
+</section>
+<section id="detMagSec" hidden>
+<h3>Qué se puede medir</h3>
+<div class="md-chips" id="detMag" role="group" aria-label="Magnitudes que admite el ejercicio"></div>
+<p class="menu-det nota" id="detMagNota"></p>
+</section>
+<section id="detClasifSec" hidden>
+<h3>Clasificación</h3>
+<div id="detRegionFila">
+<p class="menu-det">Región (para encontrarlo; un ejercicio compuesto puede ser Torso y Pierna)</p>
+<div class="md-chips" id="detRegion" role="group" aria-label="Región del cuerpo"></div>
+</div>
+<div class="md-chips"><button type="button" class="chip chip-op clasif" id="detCore" aria-pressed="false">Core</button><button type="button" class="chip chip-op clasif" id="detTecnica" aria-pressed="false">Técnica</button></div>
+<p class="menu-det nota" id="detClasifNota"></p>
+</section>
+<section id="detZonasSec">
+<h3>Zonas que trabaja</h3>
+<div class="md-chips" id="detZonas"></div>
+<p class="menu-det nota" id="detZonasNota"></p>
+</section>
+</div>
+</details>
+<button type="button" id="detBorrar" class="peligro">Eliminar ejercicio</button>
+</div>
+</dialog>
+<dialog id="menu" aria-labelledby="menuTit">
+<form method="dialog" class="d-cab">
+<h3 id="menuTit" class="d-tit"></h3>
+<button class="cerrar" aria-label="Cerrar" autofocus>✕</button>
+</form>
+<p id="menuDet" class="menu-det"></p>
+<div id="menuExtra" class="menu-extra" hidden></div>
+<div id="menuOpciones" class="menu-op"></div>
+</dialog>
+<dialog id="dlgTexto" aria-labelledby="txtTit">
+<form method="dialog" class="d-form">
+<h3 id="txtTit"></h3>
+<textarea id="txtInput" rows="3" maxlength="300" aria-label="Descripción" placeholder="Tempo 3-2-1-2 · banda roja · EEP 2"></textarea>
+<p id="txtAyuda" class="menu-det"></p>
+<div class="d-botones">
+<button type="button" class="nav-btn peligro-txt" data-cerrar="quitar">Quitar</button>
+<button type="button" class="nav-btn" data-cerrar="">Cancelar</button>
+<button value="ok" class="anadir" data-enter>Guardar</button>
+</div>
+</form>
+</dialog>
+<dialog id="dlgFechaPlant" aria-label="Elegir fecha">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit">Añadir a una fecha</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo">
+<p class="menu-det" id="fpResumen" style="padding:0"></p>
+<label class="campo">Fecha <input id="fpFecha" type="date" min="1000-01-01" max="9999-12-31" aria-describedby="fpElegida"></label>
+<p class="eb-nota" id="fpElegida" role="status"></p>
+<p class="aviso" id="fpAviso" role="status"></p>
+<div class="d-botones">
+<button type="button" class="nav-btn" id="fpCancelar">Cancelar</button>
+<button type="button" class="anadir" id="fpAnadir" disabled>Añadir</button>
+</div>
+</div>
+</dialog>
+<dialog id="dlgRitmos" aria-labelledby="crTitulo">
+<form method="dialog" class="d-cab">
+<h3 id="crTitulo" class="d-tit">Calculadora de ritmos</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<form id="crFormulario" class="d-form" novalidate>
+<label class="campo">Operación
+<select id="crOperacion"><option value="ritmo">Calcular ritmo: distancia + tiempo total</option><option value="tiempo">Calcular tiempo total: distancia + ritmo</option><option value="distancia">Calcular distancia: tiempo total + ritmo</option></select>
+</label>
+<div id="crDistanciaCampo">
+<label class="campo" for="crDistancia">Distancia</label>
+<div class="cr-distancia"><input id="crDistancia" inputmode="decimal" autocomplete="off" placeholder="Ej.: 400 o 0,4" aria-describedby="crDistanciaAyuda"><label class="campo">Unidad <select id="crUnidad"><option value="m">metros (m)</option><option value="km">kilómetros (km)</option></select></label></div>
+<p id="crDistanciaAyuda" class="menu-det">Solo el número, con coma o punto decimal. Ej.: 400 m o 0,4 km con su unidad seleccionada.</p>
+</div>
+<div id="crTiempoCampo" class="campo" role="group" aria-labelledby="crTiempoEtiqueta" aria-describedby="crTiempoAyuda">
+<span id="crTiempoEtiqueta">Tiempo total</span>
+<div class="cr-ritmo"><input id="crTiempoH" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="2" enterkeyhint="next" placeholder="0" aria-label="Horas"><span class="cr-dospuntos" aria-hidden="true">:</span><input id="crTiempoMin" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="2" enterkeyhint="next" placeholder="00" aria-label="Minutos"><span class="cr-dospuntos" aria-hidden="true">:</span><input id="crTiempoSeg" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="2" enterkeyhint="done" placeholder="00" aria-label="Segundos"></div>
+<span id="crTiempoAyuda" class="menu-det">Horas, minutos y segundos; minutos y segundos de 00 a 59. Ej.: 0 : 30 : 00 = 30 minutos.</span>
+</div>
+<div id="crRitmoCampo" class="campo" role="group" aria-labelledby="crRitmoEtiqueta" aria-describedby="crRitmoAyuda">
+<span id="crRitmoEtiqueta">Ritmo (min/km)</span>
+<div class="cr-ritmo"><input id="crRitmoMin" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="2" enterkeyhint="next" placeholder="0" aria-label="Minutos"><span class="cr-dospuntos" aria-hidden="true">:</span><input id="crRitmoSeg" inputmode="numeric" pattern="[0-9]*" autocomplete="off" maxlength="2" enterkeyhint="done" placeholder="00" aria-label="Segundos"></div>
+<span id="crRitmoAyuda" class="menu-det">Solo minutos y segundos por km; segundos de 00 a 59. Ej.: 4 y 30 = 4:30. No es el tiempo total.</span>
+</div>
+<div class="cr-salida"><strong id="crResultadoEtiqueta"></strong><output id="crResultado" aria-live="polite">—</output></div>
+<p id="crAviso" role="status" class="menu-det"></p>
+<div class="d-botones"><button type="button" class="nav-btn" data-cerrar="">Cerrar</button><button type="submit" class="anadir" data-enter>Calcular</button></div>
+</form>
+</dialog>
+<dialog id="dlgNombre" aria-labelledby="nomTit">
+<form method="dialog" class="d-form">
+<h3 id="nomTit"></h3>
+<input id="nomInput" aria-label="Nombre" autocomplete="off" enterkeyhint="done">
+<p id="nomAyuda" class="menu-det"></p>
+<div class="d-botones">
+<button type="button" class="nav-btn" data-cerrar="">Cancelar</button>
+<button value="ok" class="anadir" data-enter>Guardar</button>
+</div>
+</form>
+</dialog>
+<dialog id="dlgPlantilla" aria-label="Plantilla">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit" id="plTit">Plantilla</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo" id="plCuerpo"></div>
+</dialog>
+<dialog id="dlgCalent" aria-label="Calentamiento guardado">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit" id="calTit">Calentamiento</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo" id="calCuerpo"></div>
+</dialog>
+<dialog id="dlgBloque" aria-label="Nueva superserie">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit">Nueva superserie</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo">
+<p class="menu-det" style="padding:0">Uno o varios ejercicios seguidos que se repiten. Ej.: 1000 m + rec. 300 m ×4, o Press banca + Remo ×4.</p>
+<div id="blqTramos"></div>
+<button type="button" class="add-ej" id="blqAnadir">+ Añadir ejercicio</button>
+<div class="campo"><span>Rondas (veces que se repite)</span>
+<div class="eb-rondas"><button type="button" class="nav-btn eb-paso" id="blqMenos" aria-label="Quitar una ronda">−</button><output class="eb-n" id="blqRondasN">×4</output><button type="button" class="nav-btn eb-paso" id="blqMas" aria-label="Añadir una ronda">+</button></div>
+<input id="blqRondas" type="hidden" value="4"></div>
+<div id="blqNota" class="blq-nota"></div>
+<p id="blqAviso" class="aviso" role="status"></p>
+<div class="d-botones">
+<button type="button" class="nav-btn" id="blqVacio" title="Una superserie sin ejercicios: luego arrastras ejercicios del entreno dentro con ≡">Crear vacío</button>
+<button type="button" class="anadir" id="blqCrear">Crear superserie</button>
+</div>
+</div>
+</dialog>
+<dialog id="dlgEditBloque" aria-label="Editar superserie" data-orden-libre>
+<form method="dialog" class="d-cab">
+<h3 class="d-tit">Editar superserie</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo" id="ebCuerpo"></div>
+</dialog>
+<dialog id="dlgMesoDias" aria-label="Poner el mesociclo en el calendario">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit">Poner en el calendario</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo">
+<label class="campo">Empieza la semana del <input id="mdInicio" type="date"></label>
+<h3 class="md-preg" id="mdPreg">¿Qué días entrenas?</h3>
+<div class="md-dias" id="mdDias" role="group" aria-labelledby="mdPreg"></div>
+<p class="nota" id="mdNota" role="status"></p>
+<div class="md-vista" id="mdVista"></div>
+<div class="meso-pie">
+<p class="aviso" id="mdAviso" role="status"></p>
+<div class="d-botones"><button type="button" class="anadir" id="mdOk">Guardar y rellenar calendario</button></div>
+</div>
+</div>
+</dialog>
+<dialog id="dlgMeso" aria-label="Mesociclo">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit">Mesociclo</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo">
+<label class="campo">Nombre <input id="mesoNombre" placeholder="Ej.: Fuerza · bloque 1" autocomplete="off"></label>
+<div class="fila">
+<label class="campo">Empieza (opcional) <input id="mesoInicio" type="date"></label>
+<label class="campo">Semanas <input id="mesoSemanas" type="number" min="1" max="26" inputmode="numeric"></label>
+</div>
+<section>
+<h3>Tus entrenos</h3>
+<div id="mesoDias"></div>
+</section>
+<details class="meso-mas" id="mesoMas">
+<summary><span class="meso-mas-t">Subir peso, descarga y notas</span><span class="meso-mas-r" id="mesoMasRes"></span></summary>
+<div class="meso-mas-c">
+<label class="campo">Progresión de peso por semana (kg) <input id="mesoProg" inputmode="decimal" placeholder="Ej.: 2,5 (déjalo vacío si no quieres)"></label>
+<section>
+<h3>Semana de descarga</h3>
+<label class="permiso"><input type="checkbox" id="mesoDescUltima"> La última semana es de descarga</label>
+<div class="fila">
+<label class="campo">Y además cada… semanas <input id="mesoDescCada" type="number" min="2" max="12" inputmode="numeric" placeholder="Ej.: 4 (vacío = no)"></label>
+<label class="campo">Reducción (%) <input id="mesoDescPct" inputmode="decimal" placeholder="30"></label>
+</div>
+<label class="campo">Qué se reduce
+<select id="mesoDescModo">
+<option value="carga">Peso, % del RM y distancia</option>
+<option value="series">Número de series</option>
+</select>
+</label>
+</section>
+<label class="campo">Notas <textarea id="mesoNotas" placeholder="Objetivo del bloque, RPE, semana de descarga…"></textarea></label>
+</div>
+</details>
+<details class="meso-mas" id="mesoOpc">
+<summary><span class="meso-mas-t">Más opciones</span></summary>
+<div class="meso-mas-c meso-opc">
+<button type="button" class="nav-btn" id="mesoALista">Añadir a una lista…</button>
+<button type="button" class="nav-btn" id="mesoCompartir">Compartir con un amigo…</button>
+<button type="button" class="nav-btn" id="mesoQuitar">Quitar del calendario lo que falta por hacer</button>
+<button type="button" class="peligro" id="mesoBorrar">Eliminar mesociclo</button>
+</div>
+</details>
+<div class="meso-pie">
+<p id="mesoAviso" class="aviso" role="status"></p>
+<div class="d-botones">
+<button type="button" class="nav-btn" id="mesoVolverImportacion" hidden>Volver al documento sin guardar</button>
+<button type="button" class="nav-btn" id="mesoGuardar">Guardar</button>
+<button type="button" class="anadir" id="mesoAplicar">Poner en el calendario</button>
+</div>
+</div>
+</div>
+</dialog>
+<dialog id="dlgDom" aria-labelledby="domTit">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit" id="domTit">Mejora tus dominadas</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo">
+<p class="menu-det" id="domMetodo"></p>
+<p class="menu-det nota" id="domBloqueo" hidden>El plan ya está en marcha: el máximo, el % y el inicio ya no se cambian. Los descansos por defecto valen para las semanas que aún no están en Semana; para cambiar una semana concreta, abre tu plan en Mesociclos y toca «Plan».</p>
+<div class="fila">
+<label class="campo">Tu máximo de dominadas seguidas <input id="domMax" type="number" min="3" max="100" step="1" inputmode="numeric" placeholder="Ej.: 18" autocomplete="off"></label>
+<label class="campo">Empieza la semana del <input id="domInicio" type="date"></label>
+</div>
+<p class="menu-det nota">Repeticiones estrictas seguidas, sin peso: es un máximo de repeticiones, no un 1RM.</p>
+<div class="fila">
+<label class="campo">Cada serie (% del máximo) <input id="domPct" type="number" min="40" max="60" step="5" inputmode="numeric"></label>
+<label class="campo">Redondeo <select id="domRed"><option value="abajo">Hacia abajo (recomendado)</option><option value="cerca">Al más cercano</option></select></label>
+</div>
+<p class="dom-cuenta" id="domCuenta" role="status"></p>
+<div class="fila">
+<label class="campo">Día de descanso <select id="domDesc1"></select></label>
+<label class="campo">Otro día de descanso <select id="domDesc2"></select></label>
+</div>
+<label class="campo">Empiezas en <select id="domNivel"></select></label>
+<section>
+<h3>Vista previa</h3>
+<div class="dom-vista" id="domVista"></div>
+<p class="menu-det nota" id="domVistaNota"></p>
+</section>
+<p id="domAviso" class="aviso" role="status"></p>
+<div class="d-botones">
+<button type="button" class="nav-btn" id="domGuardar">Guardar plan</button>
+<button type="button" class="anadir" id="domPoner">Guardar y poner en Semana</button>
+</div>
+<div class="d-botones"><button type="button" class="peligro" id="domBorrar" hidden>Eliminar plan</button></div>
+</div>
+</dialog>
+<dialog id="dlgRpe" aria-labelledby="rpeTit">
+<form method="dialog" class="d-cab">
+<h3 id="rpeTit" class="d-tit">Esfuerzo</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo">
+<section>
+<h3>¿Cuánto te ha costado? (RPE)</h3>
+<div class="rpe-escala" id="rpeEscala" role="group" aria-label="Esfuerzo del 1 al 10"></div>
+<p class="menu-det nota" id="rpeTexto"></p>
+</section>
+<label class="campo">Sensaciones <textarea id="rpeNota" maxlength="300" placeholder="Piernas cargadas, dormí poco, muy bien…"></textarea></label>
+<div class="d-botones">
+<button type="button" class="nav-btn" id="rpeQuitar">Quitar</button>
+<button type="button" class="anadir" id="rpeGuardar">Guardar</button>
+</div>
+</div>
+</dialog>
+<dialog id="dlgImportar" aria-labelledby="impTodoTit">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit" id="impTodoTit">Importar</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo imp-todo con-iconos">
+<p class="menu-det">Trae un entreno, un mesociclo o una carrera. La app reconoce qué es y te lo enseña antes de guardar nada.</p>
+<button type="button" class="opcion" id="impArchivoOp" data-ic="📄">Un archivo o una foto<span class="opcion-sub">PDF, Word, Excel, texto o la foto de tu plan en papel</span></button>
+<input type="file" id="iaDocArchivo" accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xls,.ods,.fit,.gpx,.tcx,image/*,application/pdf" hidden>
+<button type="button" class="opcion" id="impTextoAbrir" data-ic="📋">Un texto copiado<span class="opcion-sub">La respuesta de tu IA, un mensaje o una web</span></button>
+<button type="button" class="opcion" id="impCodigoOp" data-ic="🔗" aria-expanded="false" aria-controls="impCodigo">El código de un amigo<span class="opcion-sub">8 letras o un enlace</span></button>
+<div class="imp-codigo" id="impCodigo" hidden><div class="barra"><input id="codigoComp" placeholder="Pega aquí el código o el enlace" aria-label="Código o enlace de un amigo" autocomplete="off" autocapitalize="characters"><button type="button" class="anadir" id="abrirComp">Abrir</button></div></div>
+<button type="button" class="opcion" id="impAbrir" data-ic="⏱">Una actividad del reloj<span class="opcion-sub">Carrera o natación: Garmin, COROS, Strava, Suunto, Polar…</span></button>
+<button type="button" class="enlace" id="misCompartidos">Mis enlaces compartidos</button>
+</div>
+</dialog>
+<dialog id="dlgIA" aria-label="Crear con IA">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit" id="iaTitulo">Crear con IA</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo">
+<div class="tabs seg" id="iaPasos" role="tablist" aria-label="Pasos">
+<button type="button" role="tab" data-paso="prompt" aria-selected="true">1 · Prompt</button>
+<button type="button" role="tab" data-paso="pegar" aria-selected="false">2 · Pegar respuesta</button>
+</div>
+<p class="ia-estado" id="iaEstadoIA" role="status" hidden></p>
+<div id="iaImportar" class="ia-paso" hidden>
+<p class="ia-doc" id="iaImpDoc"></p>
+<p class="aviso" id="iaImpAviso" role="status"></p>
+<div id="iaImpElige" class="ia-ops">
+<h3 class="ia-imp-t">¿Quién lo lee?</h3>
+<button type="button" class="ia-op" id="iaOpGemini"><b>✨ Gemini, aquí mismo</b><span>Con tu clave. No tienes que copiar nada: te abre el resultado.</span></button>
+<button type="button" class="ia-op" id="iaOpOtra"><b>ChatGPT, Claude u otra IA</b><span>La app te prepara el mensaje. Tú lo envías y pegas la respuesta.</span></button>
+<button type="button" class="ia-op" id="iaOpApp"><b>La app, sin IA</b><span>Solo para textos sencillos, como «Sentadilla: 4x8».</span></button>
+</div>
+<div id="iaImpLee" class="d-botones" hidden><button type="button" class="nav-btn" id="iaImpCancelar">Cancelar</button><button type="button" class="nav-btn" id="iaImpCambiar">Usar otra IA</button></div>
+<div id="iaImpOtra" hidden>
+<ol class="ia-tres" id="iaTres">
+<li><b>Envía el mensaje</b><span id="iaTresEnvia"></span>
+<div class="d-botones"><button type="button" class="anadir" id="iaImpEnviar">Enviar a mi IA…</button><a class="nav-btn ia-web" id="iaImpChatGPT" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer">Abrir ChatGPT</a><a class="nav-btn ia-web" id="iaImpGemini" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer">Abrir Gemini</a></div></li>
+<li><b>Copia su respuesta</b><span>Cuando termine de escribir, toca el icono de copiar que sale encima del plan y vuelve aquí.</span></li>
+<li><b>Pégala aquí</b><span>La app la lee y te la enseña antes de guardar nada.</span>
+<div class="d-botones"><button type="button" class="anadir" id="iaImpPegar">Pegar la respuesta</button></div></li>
+</ol>
+<details class="ia-mano"><summary>¿Algo no funciona? Hazlo a mano</summary>
+<div class="d-botones"><button type="button" class="nav-btn" id="iaImpCopiar">Copiar el mensaje</button><button type="button" class="nav-btn" id="iaImpMano">Pegar o escribir yo</button><button type="button" class="nav-btn" id="iaImpVolver">Elegir otra opción</button></div>
+</details>
+</div>
+</div>
+<div id="iaPrompt" class="ia-paso">
+<p class="ia-doc-nota" id="iaDocNota" hidden></p>
+<label class="campo">¿Qué quieres?
+<select id="iaModo"><option value="plan">Plan de varias semanas o mesociclo</option><option value="sesion">Entreno suelto (una sesión)</option></select>
+</label>
+<div class="fila" id="iaRefCaja">
+<label class="campo">Basado en (opcional) <select id="iaRef"><option value="">Nada: desde cero</option></select></label>
+<label class="campo" id="iaRefModoL" hidden>¿Cómo?
+<select id="iaRefModo">
+<option value="variantes">Mismo esquema, con variantes de ejercicios</option>
+<option value="progresar">Seguir progresando con los mismos ejercicios</option>
+<option value="nuevo">Otro enfoque, sin repetir los principales</option>
+</select>
+</label>
+</div>
+<div id="iaCamposPlan">
+<div class="fila">
+<label class="campo">Objetivo
+<select id="iaObjetivo">
+<option value="fuerza">Fuerza</option>
+<option value="hipertrofia">Hipertrofia</option>
+<option value="1k">Carrera 1 km</option>
+<option value="2k">Carrera 2 km</option>
+<option value="5k">Carrera 5 km</option>
+<option value="10k">Carrera 10 km</option>
+<option value="media">Media maratón (21,1 km)</option>
+<option value="maraton">Maratón (42,2 km)</option>
+<option value="combinado">Fuerza + carrera</option>
+</select>
+</label>
+<label class="campo">Días por semana <input id="iaDias" type="number" min="1" max="7" value="3" inputmode="numeric"></label>
+</div>
+<label class="permiso"><input type="checkbox" id="iaSinDias"> Sin días fijos: los hago cuando quiera</label>
+<div class="fila" id="iaCamposCarrera" hidden>
+<label class="campo">Marca objetivo (opcional) <input id="iaMarca" placeholder="1:45:00" autocomplete="off"></label>
+<label class="campo">Fecha de la carrera (opcional) <input id="iaFechaCarrera" type="date"></label>
+</div>
+<label class="campo">Semanas <input id="iaSemanas" type="number" min="1" max="26" value="6" inputmode="numeric"></label>
+<label class="campo">Objetivo concreto <input id="iaMeta" placeholder="Bajar de 25 min en 5 km, subir mi sentadilla…" autocomplete="off"></label>
+</div>
+<div id="iaCamposSesion" hidden>
+<div class="fila">
+<label class="campo">Tipo de sesión
+<select id="iaSesTipo">
+<option value="pierna">Pierna</option><option value="torso">Torso</option><option value="pecho">Pecho</option><option value="espalda">Espalda</option>
+<option value="hombro">Hombro y brazos</option><option value="completo">Cuerpo completo</option><option value="empuje">Empuje</option><option value="tiron">Tirón</option>
+<option value="series">Carrera: series</option><option value="umbral">Carrera: umbral</option><option value="rodaje">Carrera: rodaje</option><option value="tirada">Carrera: tirada larga</option>
+<option value="natacion">Natación</option><option value="movilidad">Movilidad y estiramientos</option><option value="combinado">Combinado (fuerza + carrera)</option><option value="otro">Otro…</option>
+</select>
+</label>
+<label class="campo">Duración
+<select id="iaDuracion"><option>30</option><option>45</option><option selected>60</option><option>90</option></select>
+</label>
+</div>
+<label class="campo" id="iaSesOtroL" hidden>¿Qué sesión? <input id="iaSesOtro" placeholder="Core y movilidad, cuestas, técnica de crol…" autocomplete="off"></label>
+<label class="campo">Intensidad
+<select id="iaIntensidad"><option>suave (RPE 5-6)</option><option selected>moderada (RPE 7)</option><option>dura (RPE 8-9)</option></select>
+</label>
+</div>
+<label class="campo">Nivel
+<select id="iaNivel"><option>principiante</option><option selected>intermedio</option><option>avanzado</option></select>
+</label>
+<label class="campo">Material <input id="iaMaterial" placeholder="Gimnasio completo, mancuernas en casa, pista…" autocomplete="off"></label>
+<label class="campo">Limitaciones <input id="iaLimites" placeholder="Molestias de rodilla, 45 min por sesión…" autocomplete="off"></label>
+<label class="campo">Prompt para la IA <textarea id="iaTexto" readonly rows="7"></textarea></label>
+<div class="d-botones"><span class="menu-det nota" id="iaCopiarAviso" role="status"></span><button type="button" class="nav-btn" id="iaCompartir" hidden>Enviar a mi IA…</button><a class="nav-btn ia-web" id="iaAbrirChatGPT" href="https://chatgpt.com/" target="_blank" rel="noopener noreferrer" hidden>Abrir ChatGPT</a><a class="nav-btn ia-web" id="iaAbrirGemini" href="https://gemini.google.com/app" target="_blank" rel="noopener noreferrer" hidden>Abrir Gemini</a><button type="button" class="anadir" id="iaCopiar">Copiar prompt</button><button type="button" class="anadir ia-generar" id="iaGenerar" hidden>✨ Crear con mi IA</button></div>
+<p class="menu-det nota" id="iaGenerarNota" hidden>«✨ Crear con mi IA» envía a Gemini, con tu clave, el texto del prompt de arriba.</p>
+<p class="aviso-estim">Las rutinas que propone una IA son sugerencias generales, no un plan médico ni personalizado. Revísalas y adáptalas a cómo te encuentres.</p>
+</div>
+<div id="iaPegar" class="ia-paso" hidden>
+<label class="campo">Texto del entreno · puedes editarlo <textarea id="iaRespuesta" rows="9" placeholder="Pega aquí el plan o la respuesta de tu IA"></textarea></label>
+<p class="aviso" id="iaError" role="status"></p>
+<div class="d-botones"><button type="button" class="nav-btn" id="iaDocumentoAyuda" hidden>Usar otra IA…</button><button type="button" class="nav-btn ia-generar" id="iaInterpretar" hidden>✨ Leer con Gemini</button><button type="button" class="anadir" id="iaRevisar">Revisar entreno</button></div>
+</div>
+<div id="iaVistaCaja" class="ia-paso" hidden>
+<h3 id="iaVistaTit" class="ia-tit"></h3>
+<p class="nota ia-nuevos" id="iaNuevos" role="status" hidden></p>
+<div id="iaVista" class="ia-vista"></div>
+<p class="menu-det nota" id="iaAvisoDias" role="status"></p>
+<details id="iaDiaOp" class="ia-guardar" hidden>
+<summary>Añadir entreno</summary>
+<div class="ia-guardar-campos">
+<label class="campo" id="iaDiaSesionL">Sesión <select id="iaDiaSesion"></select></label>
+<label class="campo">Nombre del entreno <input id="iaNombreSesion" maxlength="60" required></label>
+<label class="campo">Dónde guardarlo
+<select id="iaDestino"><option value="calendario">En el calendario</option><option value="plantilla">Como plantilla</option><option value="ambos">Calendario y plantilla</option></select>
+</label>
+<label class="campo" id="iaFechaCaja">Día del entreno <input id="iaDiaFecha" type="date" required></label>
+<p id="iaDestinoNota" class="nota"></p>
+<button type="button" class="anadir" id="iaAnadirDia">Guardar y abrir calendario</button>
+</div>
+</details>
+<details class="ia-otras"><summary>Otras opciones</summary>
+<div class="ia-acciones">
+<button type="button" class="nav-btn" id="iaPlantillas" hidden>Guardar todas como plantillas</button>
+<button type="button" class="nav-btn" id="iaLista">Guardar en una lista</button>
+<button type="button" class="nav-btn" id="iaMeso" hidden>Abrir editor de mesociclo</button>
+<button type="button" class="nav-btn" id="iaVolverTexto">Volver al texto del documento</button>
+</div>
+</details>
+</div>
+</div>
+<div id="iaGuardarBarra" hidden>
+<p id="iaMensaje" class="aviso" role="alert"></p>
+<button type="button" class="nav-btn" id="iaPedirCambios" hidden>💬 Pedir cambios a la IA</button>
+<button type="button" class="anadir" id="iaContinuar">Elegir destino y guardar…</button>
+</div>
+</dialog>
+<dialog id="dlgVideo" aria-labelledby="videoTit">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit" id="videoTit">Vídeo de ayuda</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo video-cuerpo">
+<video id="videoAyuda" controls playsinline preload="none"></video>
+<p class="video-error" id="videoError" role="status" hidden>No se ha podido cargar el vídeo. Comprueba la conexión; mientras tanto, aquí tienes los pasos.</p>
+<button type="button" class="anadir" id="tutoProbar">Probarlo ahora</button>
+<details id="tutoPasosCaja" class="tuto-pasos"><summary>Los pasos por escrito</summary><ol id="tutoPasos"></ol></details>
+</div>
+</dialog>
+<dialog id="dlgAsistente" aria-labelledby="asiTit">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit" id="asiTit">✨ Añadir con IA</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo asistente">
+<div id="asiElegir">
+<p>La IA te hará las preguntas una a una y te dará el resultado en el formato de la app. Funciona con ChatGPT, Claude, Gemini u otra IA: la app te prepara el mensaje y tú lo pegas allí.</p>
+<button type="button" class="asi-op" data-asi="entreno"><b>🏋️ Un entrenamiento</b><span>Una sesión para un día o una plantilla</span></button>
+<button type="button" class="asi-op" data-asi="meso"><b>📅 Un mesociclo</b><span>Un plan de varias semanas</span></button>
+<button type="button" class="asi-op" data-asi="duda"><b>❓ Una duda sobre la app</b><span>Pregunta cómo se hace algo</span></button>
+</div>
+<div id="asiPaso" hidden>
+<ol class="asi-pasos" id="asiPasos"></ol>
+<label class="campo" id="asiRefL">Tener en cuenta <select id="asiRef"></select></label>
+<label class="campo">Prompt para la IA (puedes cambiarlo) <textarea id="asiTexto" rows="7"></textarea></label>
+<p class="menu-det nota" id="asiChatNota" hidden>Con tu clave de Gemini (Ajustes → IA con tu propia clave) puedes chatear aquí mismo, sin copiar y pegar.</p>
+<p class="menu-det nota" id="asiAviso" role="status"></p>
+<div class="d-botones"><button type="button" class="nav-btn" id="asiVolver">‹ Otra opción</button><button type="button" class="nav-btn" id="asiPegar">Pegar la respuesta</button><button type="button" class="anadir" id="asiCopiar">Copiar prompt</button></div>
+<div class="d-botones"><button type="button" class="anadir" id="asiChat" hidden>💬 Chatear aquí con mi IA</button></div>
+<button type="button" class="enlace" id="iaAbrir">Prefiero rellenar un formulario</button>
+</div>
+<div id="asiChatCaja" class="asi-chat" hidden>
+<div class="chat-msgs" id="asiMsgs" aria-live="polite"></div>
+<p class="menu-det nota" id="asiChatEstado" role="status"></p>
+<button type="button" class="nav-btn" id="asiReintentar" hidden>Reintentar</button>
+<div class="tuto-lista" id="asiTutoError" aria-live="polite"></div>
+<label class="campo">Tu mensaje <textarea id="asiEntrada" rows="2"></textarea></label>
+<button type="button" class="enlace" id="asiComoVoy" hidden>📈 ¿Cómo voy? (manda tus últimas 4 semanas)</button>
+<button type="button" class="enlace" id="asiTutos">🎓 Ver los tutoriales</button>
+<button type="button" class="enlace" id="asiSugerencia">📨 Mandar como sugerencia o fallo…</button>
+<p class="menu-det nota">La conversación va a Google con tu clave de Gemini y se borra al cerrar esta ventana.</p>
+<div class="d-botones"><button type="button" class="nav-btn" id="asiChatVolver">‹ Volver al prompt</button><button type="button" class="nav-btn" id="asiReiniciar">Empezar de nuevo</button><button type="button" class="anadir" id="asiEnviar">Enviar</button></div>
+</div>
+</div>
+</dialog>
+<dialog id="dlgAyuda" aria-label="Instrucciones de uso">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit">Instrucciones de uso</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo ayuda">
+<div class="ayuda-busca"><input id="ayudaBuscar" type="search" placeholder="¿Qué quieres hacer?" aria-label="Buscar en la ayuda: escribe qué quieres hacer" autocomplete="off" enterkeyhint="search"></div>
+<div class="tuto-lista" id="tutoHallados" aria-live="polite"></div>
+<p class="ayuda-sin" id="ayudaSin" role="status" hidden>No hay temas que coincidan.</p>
+<details class="ayuda-videos" open><summary>Tutoriales</summary>
+<p>Mira cómo se hace, o pulsa «Probarlo ahora» y te voy señalando qué tocar mientras lo haces tú. Los vídeos necesitan conexión. También puedes pedírselos a la IA: «ponme el vídeo de…».</p>
+<div class="tuto-lista" id="tutoLista"></div>
+<p class="nota">Voz de los vídeos: elevenlabs.io</p>
+</details>
+<p>Toca cada apartado para verlo. Puedes volver aquí cuando quieras desde <b>Ajustes → Ayuda y papelera</b>. ¿Echas algo en falta o algo no va bien? Envíanos una sugerencia:</p>
+<button type="button" class="nav-btn sug-btn" id="sugAyuda">💬 Enviar una sugerencia o avisar de un fallo</button>
+<button type="button" class="nav-btn sug-btn" data-asistente="duda">✨ Preguntar una duda a una IA</button>
+<details><summary>La semana y el texto del día</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="semana">▶ Tutorial: planificar la semana</button></p>
+<p><b>Tema claro u oscuro:</b> la app sigue al dispositivo. Para dejarlo fijo, ve a <b>Ajustes → Tema</b>.</p>
+<p><b>Series iguales:</b> al ver el día, las series con las mismas repeticiones y el mismo peso salen juntas, con un círculo para marcar cada una. Para cambiar solo una, pulsa <b>Editar</b>: ahí sale cada una en su fila.</p>
+<p><b>Hoy:</b> la app se abre aquí. Si tienes entreno, lo ves y lo empiezas de un toque. Con <b>Ver entreno completo</b> lo lees entero antes de empezar, con todas sus series, pesos e instrucciones; toca un ejercicio para abrir su ficha y su vídeo. Si no hay nada previsto, puedes repetir uno anterior, elegir uno guardado, crear uno nuevo o marcar descanso (el descanso solo se apunta en este dispositivo). Cuando terminas, ves el resumen, tus récords del día y dices cómo ha ido: <b>Fácil</b> se guarda como esfuerzo 3 de 10, <b>Bien</b> como 5 y <b>Duro</b> como 8. En <b>Lo próximo</b>, <b>Hacer hoy</b> pasa a hoy el siguiente entreno.</p>
+<p>En el móvil, las secciones están abajo: <b>Hoy</b>, <b>Semana</b>, <b>Entrenos</b> y <b>Marcas</b>. <b>Ejercicios</b> está dentro de <b>Entrenos</b>, y <b>Ajustes</b>, en la rueda de arriba de <b>Hoy</b>. En el ordenador las secciones van arriba, centradas, y Ajustes está siempre a la derecha. En pantallas grandes todo se amplía un poco para aprovechar el ancho; en <b>Ajustes → Avanzado → Tamaño en el ordenador</b> eliges otro tamaño si lo prefieres.</p>
+<p>La <b>Semana</b> muestra una <b>tira con los días</b> de la semana y, debajo, solo el día elegido. Cada día de la tira lleva un punto (verde si todas sus series están hechas, gris si hay series pendientes, sin punto si no hay ninguna) y, debajo, la primera línea de lo que hayas escrito en su espacio de texto. Cambia de día tocando la tira o <b>deslizando a los lados</b>.</p>
+<p>Cada día tiene un espacio para escribir lo que quieras. Se guarda solo. Mientras escribes aparece el botón <b>N</b> de negrita.</p>
+<p>Cambia de semana con las flechas ‹ ›; <b>Hoy</b> te devuelve a la semana actual. El anillo de cada día muestra cuántas series llevas hechas de las planificadas.</p>
+<p><b>Ver y Editar.</b> La Semana se abre en modo <b>Ver</b>: ves el plan limpio, sin menús ⋯ ni botones de añadir, y puedes plegar, cambiar de día, empezar el entreno y marcar series como hechas. Para cambiar el plan, pulsa <b>✎ Editar</b> en la cabecera del día (aparecen ⋯, «+ Añadir» y el texto del día se puede escribir); al terminar, pulsa <b>Listo</b>. Si en Ver tocas algo que solo se cambia editando, el aviso trae un botón <b>Editar</b>. La app recuerda en este dispositivo el último modo que usaste.</p>
+<p><b>Un día sin nada:</b> pulsa <b>+ Añadir entreno</b>, o <b>↻ Repetir uno anterior</b> para copiar uno de los últimos que hiciste, con sus series y pesos y todo pendiente. También está en <b>+ Añadir</b>. Se puede deshacer.</p>
+</details>
+<details><summary>Poco tiempo, objetivo, mes y buscador</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="tiempo">▶ Tutorial: tengo poco tiempo</button> <button type="button" class="nav-btn" data-tuto="objetivo">▶ Tutorial: objetivo de la semana</button> <button type="button" class="nav-btn" data-tuto="buscar">▶ Tutorial: buscar en toda la app</button></p>
+<p><b>Tengo poco tiempo:</b> en <b>Hoy</b>, si tu entreno dura 25 minutos o más, pulsa <b>⏱ Tengo poco tiempo</b> y elige los minutos. La app deja lo principal, quita series de lo de después y tacha lo que hoy no cabe. Solo cambia el entreno de hoy: con <b>Volver al entreno entero</b> recuperas lo que faltaba. Los minutos son aproximados: cuentan tus descansos y unos segundos por serie.</p>
+<p><b>Objetivo de la semana:</b> en <b>Hoy</b>, debajo de tu semana, pulsa <b>Ponerme un objetivo</b> y elige cuántos días quieres entrenar. Verás cuántos llevas, tu racha y tus últimas ocho semanas. Descansar no rompe la racha: solo cuenta llegar a tus días. Si lo cambias, las semanas de antes se cuentan con el objetivo que tenías. Se guarda en este dispositivo.</p>
+<p><b>Resumen del mes:</b> arriba, en <b>Marcas</b>. Ves los días que has entrenado, tus kilos, kilómetros y récords, comparados con el mes anterior. Mientras el mes no acaba, se compara con los mismos días del anterior. Con las flechas pasas a otros meses. Abajo, con <b>Resumen descargable</b>, te lo guardas de la semana, del mes o del año, en HTML o PDF.</p>
+<p><b>Buscar:</b> la lupa de <b>Hoy</b> busca a la vez en tus ejercicios, tus entrenos, tus plantillas, mesociclos y listas, y en los tutoriales. No hacen falta tildes ni el nombre entero.</p>
+</details>
+<details><summary>Papelera</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="datos">▶ Tutorial: tus datos a salvo</button></p>
+<p>En <b>Ajustes → Ayuda y papelera</b> ves lo que has borrado en los últimos 30 días (series, ejercicios propios, plantillas, calentamientos, listas, mesociclos, molestias y carreras), agrupado por lo que se borró de una vez. <b>Restaurar</b> lo devuelve a su sitio; si te equivocas, pulsa <b>Deshacer</b>. Si restauras series de un ejercicio que también borraste, se restaura el ejercicio. No incluye los entrenos quitados de una lista ni el texto del día.</p>
+</details>
+<details><summary>Tu cuenta y tu contraseña</summary>
+<p><b>Cambiar la contraseña:</b> abajo del todo, junto a «Cerrar sesión», pulsa <b>Cambiar contraseña</b>, escríbela dos veces y guarda. En tus otros dispositivos sigues con la sesión abierta.</p>
+<p><b>Si la has olvidado:</b> en la pantalla de entrada escribe tu email y pulsa <b>¿Has olvidado tu contraseña?</b>. Te llegará un correo (mira también en spam) con un enlace: ábrelo en el móvil o el ordenador donde quieras entrar, y la app te pedirá la contraseña nueva. El enlace caduca al cabo de un rato y solo sirve una vez.</p>
+</details>
+<details><summary>Varios entrenos el mismo día</summary>
+<p>Si doblas (por ejemplo, gimnasio por la mañana y carrera por la tarde), pulsa <b>+ Añadir → Entreno nuevo</b> debajo del día y ponle nombre («Tarde», «Carrera»…). Se crea vacío, aunque no hayas hecho aún el primero. Con varios entrenos, toca el nombre de cada uno (▸/▾) para plegarlo o desplegarlo.</p>
+<p>Cada entreno va en su propia caja con su nombre, su progreso y sus botones <b>+ Ejercicio</b> y <b>+ Superserie</b>, que añaden a ese entreno. El primero se llama «Entreno 1» hasta que le pongas nombre en su ⋯ («Cambiar nombre del entreno»). En el ⋯ también puedes subirlo o bajarlo, copiarlo, guardarlo como plantilla o quitarlo. Un ejercicio ya apuntado se pasa de uno a otro con su ⋯ → «Mover a otra sesión».</p>
+</details>
+<details><summary>Partes de un entreno</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="organizar">▶ Tutorial: organizar un entreno</button></p>
+<p>Son opcionales: si no creas ninguna, el entreno va todo seguido, como siempre. Para dividirlo, pulsa <b>+ Parte</b> (debajo del día, o en la caja de cada entreno si tienes varios) y ponle nombre: «Calentamiento», «Parte principal», «Fuerza», «Series», «Vuelta a la calma»…</p>
+<p>Cada parte tiene su <b>color</b> (cabecera y un fondo suave en sus ejercicios), su progreso y sus botones <b>+ Ejercicio</b> y <b>+ Superserie</b>. Dentro de una parte puedes poner superseries ×N, por ejemplo 4 × (400 m + trote 200 m) en «Parte principal».</p>
+<p>En el <b>⋯ de la parte</b> la subes o bajas, le cambias el nombre, la quitas (sus ejercicios quedan sin parte) o la borras con sus ejercicios. Un ejercicio o superserie se pasa a otra parte arrastrándolo con su asa ≡.</p>
+<p><b>Arrastrar a una parte:</b> coge un ejercicio o una superserie por su asa <b>≡</b> y suéltalo <b>encima de la cabecera</b> de una parte (se ilumina): entra en ella, al final, como una app en una carpeta. También puedes arrastrarlo entre los ejercicios de otra parte. Si una parte se queda sin nada, se queda vacía para volver a llenarla.</p>
+<p>Cada parte es una caja de su color con sus ejercicios dentro. Toca su nombre (▸/▾) para plegarla o desplegarla; la app lo recuerda en cada dispositivo. Los ejercicios y superseries se numeran como en las hojas de entrenamiento: cada parte empieza una letra (A1, A2…; luego B1, B2…) y, con el ⋯ de un ejercicio o una superserie → «Empezar letra nueva aquí», separas superseries dentro de una parte (C1, C2, D1…). Si una parte tiene varias letras, cada una va en su desplegable (toca ▸ B, ▸ C…).</p>
+</details>
+<details><summary>Calendario y unidades</summary>
+<p>El botón <b>📅</b>, junto a las fechas de la semana, abre el calendario del mes: cada día con entrenamiento lleva un punto (relleno si lo hiciste entero, a medias o vacío si estaba planificado). Cambia de mes con ‹ › y toca un día para ir a su semana con ese día abierto.</p>
+<p>El botón verde <b>Hoy</b> aparece cuando estás en otra semana o en otro día: te lleva a hoy.</p>
+<p>En <b>Ajustes → Avanzado → Distancias en</b> eliges metros, kilómetros o automático (metros y, desde 3 km, kilómetros). Cambia cómo se ven y en qué unidad escribes los campos de distancia; los botones − y + suben 100 m (o 0,1 km). En cualquier campo puedes escribir la unidad: «5 km», «5,2km» o «400 m».</p>
+</details>
+<details><summary>Añadir ejercicios y series</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="rm">▶ Tutorial: series al % del RM</button></p>
+<p>Pulsa <b>+ Ejercicio</b> en un día, busca el ejercicio o escribe uno nuevo. Arriba puedes filtrar por Fuerza, Core, Isométricos, Carrera, Natación o Movilidad. Al escribir se busca en todos: primero sale lo del filtro y debajo, lo demás. Al tocar uno, su entreno se abre solo para escribir la primera serie.</p>
+<p><b>Progreso por peso, reps o tiempo, y por lado:</b> en la ficha de cada ejercicio eliges si se hace <b>por lado</b> (todas sus series lo llevan) y, en fuerza, cómo se mide: Peso (1RM), Reps máx. o Isométrico (tiempo): en los isométricos el selector solo ofrece Tiempo y Máx. tiempo. Por defecto lo deduce del nombre («lastradas» → peso; dominadas, fondos → reps; plancha, false grip → tiempo). En los de peso corporal no sale la casilla de kg; para el lastre usa el ejercicio «… lastradas».</p>
+<p><b>Cómo se mide (fuerza):</b> encima de la casilla de repeticiones, el botón <b>Reps ▾</b> deja elegir <b>Repeticiones</b>, <b>Repeticiones con tiempo</b>, <b>% de tus repeticiones máximas</b> (en ejercicios que se miden por repeticiones, como las dominadas), <b>Tiempo</b> (isométricos: «45» = 45 s, también «1,30»), <b>Máx. repeticiones</b> o <b>Máx. tiempo</b> (la serie queda «máx» sin número). Al hacer una serie «máx», tócala (o usa el modo entreno) y apunta las repeticiones o los segundos que salieron. Marca <b>Por lado</b> si se hace a cada lado («30 s por lado»).</p>
+<p><b>Repeticiones y tiempo a la vez:</b> para dominadas negativas o repeticiones con pausa, toca <b>Reps ▾ → Repeticiones con tiempo</b>. Sale otra casilla, <b>Seg/rep</b>: con 4 repeticiones y 10 segundos se guarda «4 reps × 10 s», y los segundos son los de cada repetición. Estas series no cuentan para el 1RM ni para el máximo de repeticiones: tienen su propio récord. En texto: «4x4x10s» (series x repeticiones x segundos).</p>
+<p><b>% de repeticiones máximas:</b> toca <b>Reps ▾ → % de tus repeticiones máximas</b>. El porcentaje va en su casilla (<b>% máx.</b>), al lado de las repeticiones y separado del peso, y la app te propone cuántas hacer. En texto: «3x8 @80% reps máx». En texto, al máximo: «3xmáx» o «3xmáx tiempo».</p>
+<p><b>Fuerza:</b> kg × repeticiones. El botón <b>kg</b>, encima del peso, cambia a <b>%</b> del 1RM (pon tu 1RM en la ficha del ejercicio).</p>
+<p><b>Movilidad:</b> repeticiones o tiempo (un número solo son segundos: «45»; también «2 min» o «1,30»). Marca <b>Por lado</b> si se hace a cada lado. No cuenta récords; el resumen de la semana suma sus minutos (por lado cuenta los dos).</p>
+<p><b>Carrera y natación:</b> metros y tiempo. El botón <b>m</b> cambia a <b>min</b> si prefieres apuntar solo el tiempo.</p>
+<p>Los botones <b>−</b> y <b>+</b> suben o bajan el peso, las repeticiones, los metros (100 m) o el tiempo (5 s). En <b>Ajustes</b> eliges cuántos kilos sube cada toque (2,5 por defecto) y el peso de la barra; se guardan en cada dispositivo.</p>
+<p><b>Series y OK:</b> en fuerza, el número de <b>series</b> va junto al nombre del ejercicio; debajo, las <b>repeticiones</b> y el <b>peso</b>, cada casilla con su selector encima (<b>Reps ▾</b>: tiempo, repeticiones con tiempo, máx…; <b>kg</b> o <b>%</b>); y abajo, Por lado, el descanso y OK. Se guarda como «3 × 10 (100 kg)» y pulsa <b>OK</b>. Se crean todas de golpe y el ejercicio se pliega, limpio: «Press banca · 60 kg × 8 · ×4» con su progreso. Hoy y en días futuros quedan pendientes para marcarlas una a una; en días pasados se apuntan como hechas.</p>
+<p><b>Ventana de reps:</b> «10-12» en las repeticiones (en el móvil, «10,12») planifica una ventana; al marcar la serie te pide las que hiciste.</p>
+<p><b>Deshacer (ordenador):</b> Ctrl+Z / ⌘Z deshace y Ctrl+Y / ⌘⇧Z rehace.</p>
+<p><b>Superserie vacía:</b> «+ Superserie» → «Crear vacío», y luego arrastra ejercicios encima de su título.</p>
+<p><b>Superseries y circuitos:</b> toca una serie de una ronda para cambiarla; con <b>kg/%</b> eliges kilos o % del 1RM y con «Igual en las otras rondas pendientes» se aplica a todas. Los descansos van en la serie de antes: en el ⋯ de la superserie → «Editar superserie…», ajusta el de entre ejercicios, entre rondas o al terminar la superserie.</p>
+<p><b>Una fila por serie:</b> con 2 o más series sale una fila por cada una (2, 3, 4…) con sus reps y sus kilos, para pirámides o series descendentes. La 1 es la de arriba; las demás la copian hasta que las cambias. Las series ya hechas se ven en gris y se editan tocándolas.</p>
+<p><b>Editar el ejercicio entero:</b> toca su nombre (o <b>⋯ → Editar</b>). Puedes cambiar los valores de todas las series pendientes a la vez, el número <b>×N</b> (añade o quita series pendientes; si hubiera que quitar series hechas, te lo pregunta) o <b>cambiar el ejercicio</b> por otro del mismo tipo (por ejemplo, sentadilla → prensa) manteniendo las series. <b>OK</b> lo vuelve a plegar; tocar el nombre otra vez lo cierra sin guardar. Todo se puede deshacer.</p>
+<p><b>El mismo ejercicio dos veces:</b> «+ Ejercicio» con uno que ya está crea otra tarjeta, «Press banca (2)», con sus propias series.</p>
+<p>Para quitar un ejercicio entero de un día, <b>⋯ → Eliminar ejercicio y sus series</b>: pide pulsar otra vez para confirmar y se puede deshacer.</p>
+<p>Si una serie sale distinta, tócala y edítala sola. <b>+ Serie</b> añade una suelta diferente (por ejemplo, una extra con otro peso). El vídeo, los récords y el historial están en la ficha: <b>⋯ → Ver ficha del ejercicio</b>.</p>
+</details>
+<details><summary>Catálogo de ejercicios</summary>
+<p>El catálogo se divide en <b>Fuerza</b>, <b>Core</b>, <b>Isométricos</b>, <b>Carrera</b>, <b>Natación</b> y <b>Movilidad</b>, cada una desplegable con su número de ejercicios; la app recuerda cuáles dejas abiertas. Al buscar, se abren las que tienen resultados y se ocultan las vacías. Arriba, <b>Los que más usas</b> abre de un toque tus cinco ejercicios más frecuentes.</p>
+<p><b>Core e Isométricos:</b> siguen siendo ejercicios de fuerza, pero con su propio apartado. La app los reconoce por el nombre (plancha, crunch, press Pallof, colgarse de la barra…) y un ejercicio puede estar en los dos, como la plancha. Para cambiarlo, abre su ficha: <b>Core</b> está en «Datos del catálogo → Clasificación», e <b>Isométrico (tiempo)</b> en «Ajustes del ejercicio». Los isométricos se apuntan en segundos.</p>
+<p><b>+ Nuevo</b> pide solo el nombre, el tipo y la zona; lo demás (vídeo, notas, por lado…) está en «Más opciones» y se puede completar luego en la ficha.</p>
+<p>En <b>Entrenos → Ejercicios</b> está el catálogo. Los marcados como <b>común</b> los ven todos los usuarios; los editan el administrador y quien él autorice, y solo el administrador puede borrarlos. Los que creas tú son privados.</p>
+<p>Tu 1RM, tus series y tus entrenamientos son siempre tuyos: nadie más los ve.</p>
+</details>
+<details><summary>Cómo escribir tiempos y descansos</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="carrera">▶ Tutorial: carrera y natación</button></p>
+<p><b>Tiempo:</b> 3,40 o 3:40 son 3 min 40 s; un número solo son minutos (40 = 40 min); 1:02:30 es 1 h 2 min 30 s.</p>
+<p><b>Descanso:</b> 2 = 2 minutos; 90 = 90 segundos (hasta 15 se entiende como minutos); 1,30 = 1 min 30 s.</p>
+<p><b>Recuperación en metros:</b> escribe 300 m (por ejemplo, trotando entre series).</p>
+</details>
+<details><summary>Series planificadas</summary>
+<p>Las series que añades en días futuros (o que vienen de plantillas y mesociclos) quedan <b>planificadas</b>, en gris y con un círculo.</p>
+<p>Toca el círculo para marcarla como hecha tal cual. Si hiciste otra cosa, toca la serie, corrige los datos y guárdala. También puedes corregir después una serie ya hecha tocándola.</p>
+<p>Para borrar una serie usa su botón de borrar; durante 5 segundos aparece abajo <b>Deshacer</b>. Ya no se marcan ni se borran series deslizándolas. Si consigues un récord, te lo celebra.</p>
+<p>¿Marcaste una serie por error? Toca su número (o el ✓ en las superseries), o tócala y elige <b>↺ Marcar como pendiente</b>. Vuelve a planificada y deja de contar para récords, volumen y marcas. En el modo entreno tienes el mismo botón (vuelve con <b>‹ Anterior</b> si ya pasaste a la siguiente).</p>
+</details>
+<details><summary>Modo entreno</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="entrenar">▶ Tutorial: entrenar y marcar series</button></p>
+<p>En el día de hoy (o en un día abierto) pulsa <b>Empezar entreno</b>: verás en grande cada serie, con los discos que van por lado y el ritmo objetivo en carrera.</p>
+<p>Ajusta lo que hiciste y pulsa <b>Hecha</b>: pasa a la siguiente (respetando las superseries ronda a ronda) y empieza la cuenta atrás del descanso, que puedes saltar o alargar. Los últimos segundos suenan como un cronómetro de box: tres pitidos cortos y uno largo. Se silencian con <b>🔊</b>, al lado del reloj, o en Ajustes. No paran tu música; en el iPhone no suenan en modo silencio ni con la pantalla bloqueada.</p>
+<p><b>Siguiente ejercicio:</b> debajo de la serie ves cuál viene luego, para ir preparándolo. Mientras descansas se queda a la vista, encima del cronómetro.</p>
+<p><b>Última vez:</b> en las series de trabajo ves qué hiciste la última vez con ese ejercicio.</p>
+<p><b>Prueba con…</b> te propone el peso: un poco más si completaste todo, o el mismo si te quedaste corto, fue muy duro o tienes una molestia. Con <b>Usar</b> se escribe en la casilla; si no, no cambia nada. No sale en las series con % del 1RM, en Bilbo ni cuando el peso lo pone tu mesociclo.</p>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="subir">▶ Tutorial: subir peso y comparar</button></p>
+<p><b>¿Subimos el peso?</b> Si llevas dos días o más completando todas tus series con el mismo peso, la app te lo pregunta. <b>Subir</b> lo cambia en las series que te quedan de ese ejercicio; <b>Hoy no</b> deja de preguntarlo hasta otro día. Si llevas tres sesiones sin mejorar, te propone bajar alrededor de un 10 % para volver a subir.</p>
+<p><b>Comparar:</b> al terminar un entreno ves cómo ha ido frente a la última vez que lo hiciste (en los últimos 90 días): los kilos en total y, en cada ejercicio, si has subido peso, repeticiones o tiempo. También queda en <b>Hoy</b> el resto del día.</p>
+<p>Al marcar la última serie sale el final del entreno: <b>Terminar</b> lo cierra, <b>Apuntar esfuerzo y sensaciones</b> guarda cómo te ha ido y <b>Ver las series</b> te deja repasarlas o corregirlas.</p>
+<p>En carrera, el campo de tiempo muestra como ejemplo el objetivo de esa serie; escribe tu tiempo real (3:52 o 3,52).</p>
+<p>El temporizador solo existe dentro de este modo; fuera de él nunca salta nada.</p>
+</details>
+<details><summary>Superseries ×N</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="superseries">▶ Tutorial: crear una superserie</button></p>
+<p><b>+ Superserie</b> crea uno o varios tramos que se repiten, por ejemplo 1000 m + recuperación 300 m ×4, o Press banca + Remo ×4. Se muestran ronda a ronda.</p>
+<p><b>Descripción:</b> «+ Descripción», debajo de las casillas del ejercicio o en su ⋯ (y en el ⋯ de una superserie), guarda indicaciones como el tempo, la banda, el EEP/RIR o pausas. Sale debajo del ejercicio (tócala para cambiarla o quitarla) y en el modo entreno. En texto: «nota: …» al final de la línea del ejercicio.</p>
+<p><b>Cada ejercicio de una superserie</b> tiene su ⋯ en la primera ronda: ver su ficha, su descripción o quitarlo de la superserie.</p>
+<p><b>Editar una superserie:</b> en su ⋯ → «Editar superserie…» puedes añadir o quitar ejercicios y rondas, ajustar los descansos y editar los valores de las series pendientes. Los ejercicios nuevos permiten escribir sus valores antes de guardar. Las series hechas conservan sus valores. También puedes arrastrar un ejercicio suelto por su asa ≡ y soltarlo encima del título de la superserie: entra con una serie en cada ronda.</p>
+<p><b>Agrupar series ya apuntadas:</b> mantén pulsada una serie (o ⋯ del día o de la sesión → <b>Seleccionar series para agrupar en superserie</b>), toca las que quieras y pulsa <b>Agrupar en superserie</b>. Si hay un patrón que se repite (por ejemplo 1000 m + trote 300 m, cuatro veces) te propone la superserie ×4; también puedes juntarlas en una sola ronda o en el orden en que las tocaste. Se conservan valores, hechas y pendientes, tiempos, desnivel y pulsaciones, y se puede deshacer. <b>⋯ de la superserie → Desagrupar</b> lo vuelve a dejar en series sueltas.</p>
+<p><b>Al importar</b> una carrera, en la vista previa marca las casillas de las vueltas y pulsa <b>Agrupar las marcadas en superserie ×N</b>; «Quitar agrupación» lo deshace antes de guardar.</p>
+</details>
+<details><summary>Cambiar el orden</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="organizar">▶ Tutorial: organizar un entreno</button></p>
+<p>Primero pulsa <b>✎ Editar</b> en la cabecera del día y luego, en los tres puntos <b>⋯</b> del día o de un entreno, <b>Reordenar arrastrando</b>. Al terminar, pulsa <b>Hecho</b>.</p>
+<p>Arrastra el asa <b>≡</b> para mover una serie dentro de su ejercicio, un ejercicio o una superserie dentro de su sesión, o una sesión entera dentro del día (por ejemplo, subir un calentamiento que añadiste al final). Mientras arrastras ves el resultado; el asa no interfiere con deslizar ni con el desplazamiento.</p>
+<p>Los ejercicios que aún no tienen series también se mueven, y al añadirles la primera serie se quedan donde los pusiste. Con <b>Mover a otra sesión…</b> (menú ⋯) pasas un ejercicio o una superserie a otra sesión del día o a «Sin sesión».</p>
+<p>En una sesión puedes usar <b>Subir</b> y <b>Bajar</b> de su menú ⋯; con teclado, las flechas sobre el asa ≡ mueven ejercicios y superseries. Para pasar algo a otro entreno del día, usa su ⋯ → «Mover a otro entreno del día». Durante 5 segundos aparece <b>Deshacer</b>. El nuevo orden se usa también en el modo entreno y al guardar como plantilla.</p>
+</details>
+<details><summary>Plantillas y mesociclos: guardar y repetir entrenos</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="plantillas">▶ Tutorial: plantillas y mesociclos</button></p>
+<p><b>Guardar un entreno:</b> en la Semana pulsa <b>✎ Editar</b>, abre el ⋯ del entreno y elige <b>Guardar como plantilla…</b> o <b>Guardar en un mesociclo…</b>.</p>
+<p><b>Usarlo:</b> en <b>Entrenos</b>, <b>Hacer hoy</b> la pone en el día de hoy de un toque. Para otro día, toca la plantilla y pulsa <b>Añadir a un día…</b> (salen hoy, mañana y los días siguientes; para otro, «Elegir otra fecha…»). En su ficha también puedes editarla, duplicarla y, en «Más…», compartirla, cambiarle el nombre o eliminarla. En el móvil, deslízala hacia la izquierda para eliminarla: no se borra de tus mesociclos ni de los días donde ya la pusiste.</p>
+<p><b>Tres apartados:</b> <b>Entrenos</b> (completos), <b>Calentamientos</b> y <b>Partes</b> (core, vuelta a la calma…). La app las coloca sola; si alguna no está en su sitio, tócala → «Más…» → «Cambiar de apartado…». Con <b>Poner hoy</b>, un calentamiento va al principio de tu entreno de hoy y una parte, al final. El buscador mira en los tres, por nombre y por ejercicio. Si tienes entrenos de varios deportes, <b>Filtrar</b> te deja ver solo los de uno.</p>
+<p><b>Listas antiguas:</b> las listas de entrenos ahora son mesociclos sin fecha. Las que tenías siguen guardadas como respaldo en <b>Mesociclos → Listas antiguas</b>, por si quieres volver a mostrarlas.</p>
+</details>
+<details><summary>Plantillas, copiar y pegar</summary>
+<p><b>Mover a otro día:</b> ⋯ de un entreno → «📅 Mover a otro día…», o ⋯ del día → «📅 Mover el entreno a otro día…». Se lleva sus series, los ejercicios aún sin series y sus partes; con Deshacer.</p>
+<p><b>Copiar y pegar un entrenamiento:</b> en el ⋯ del día, «Copiar día» (o en el ⋯ de un entreno, «Copiar entreno»). Después, en el ⋯ del día donde lo quieras, «📋 Pegar … en este día». Lo pegado entra pendiente y se puede deshacer.</p>
+<p>En los menús <b>⋯</b> del día y del entreno ves lo de siempre (copiar, mover, guardar como plantilla y compartir); el resto está en <b>Más opciones</b>. En el del día puedes copiar el día, pegar lo último copiado, añadir una plantilla, guardar los ejercicios como plantilla o compartirlos con un amigo.</p>
+<p>Si los ejercicios tienen nombre de sesión (por ejemplo «Pierna»), su menú ⋯ copia, guarda o comparte solo esa sesión. Puedes tener varias sesiones el mismo día.</p>
+</details>
+<details><summary>Discos y calentamiento</summary>
+<p>En los ejercicios con barra verás qué discos van <b>por lado</b> (barra de 20 kg; se cambia en Ajustes). En la ficha del ejercicio, en «Ajustes del ejercicio», puedes marcar si se hace con barra.</p>
+<p>Hoy, antes de la primera serie de un ejercicio con peso, la app te propone un <b>calentamiento</b> (barra × 10, 50 % × 5, 70 % × 3, 85 % × 1). <b>Añadir</b> lo pone delante como series de calentamiento, que no cuentan para récords ni volumen; <b>No</b> deja de proponerlo ese día.</p>
+</details>
+<details><summary>Método Bilbo</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="bilbo">▶ Tutorial: método Bilbo</button></p>
+<p>Una sola serie al fallo, con poco peso y muchas repeticiones, subiendo un poco en cada sesión. Se activa en la <b>ficha del ejercicio → Bilbo</b>: pones tu 1RM (empiezas con la mitad), cuántos kilos subes y con cuántas repeticiones paras. Después, en la Semana, marca <b>Serie Bilbo</b> al añadir el ejercicio. Tus ciclos están en <b>Marcas → Bilbo</b>.</p>
+</details>
+<details><summary>Mejora tus dominadas</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="dominadas">▶ Tutorial: mejora tus dominadas</button></p>
+<p>En <b>Entrenos → Mesociclos → Planes ya hechos</b>. Escribes tu máximo de dominadas seguidas y la app te hace un plan de varias semanas, con sus días de descanso y un test al final. En <b>Hoy</b> dices cómo llegas y apuntas las series; en <b>Plan</b> ves todas las semanas.</p>
+</details>
+<details><summary>Molestias y lesiones</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="sensaciones">▶ Tutorial: esfuerzo y molestias</button></p>
+<p>En <b>Semana → Molestias y lesiones</b>, junto al resumen semanal, anotas la zona, qué notas y desde cuándo; puedes marcarla como resuelta cuando pase. Los ejercicios relacionados muestran un aviso ⚠ y la IA tiene en cuenta las molestias activas.</p>
+<p>Los ejercicios que trabajan esa zona muestran un aviso ⚠ (en la ficha de cada ejercicio puedes ajustar sus zonas) y «Crear con IA» la tiene en cuenta. No sustituye la opinión de un profesional.</p>
+</details>
+<details><summary>Mesociclos y semana de descarga</summary>
+<p>En <b>Entrenos</b> hay tres apartados: <b>Entrenos</b> (los que guardas para repetir), <b>Mesociclos</b> (tus planes de varias semanas) y <b>Ejercicios</b> (el catálogo). En los dos primeros tienes siempre arriba <b>Importar</b>, para traer lo que ya tienes, y <b>+ Crear</b>, para empezar uno a mano o con la IA.</p>
+<p>En <b>Mesociclos</b> sale primero el que estás haciendo, después los próximos y los que no has empezado; los terminados quedan recogidos en <b>Terminados</b>. Debajo tienes los <b>Planes ya hechos</b>.</p>
+<p>Para trabajar con varios entrenos guardados a la vez, <b>mantén pulsado</b> uno (o pulsa <b>Seleccionar varios</b>, al final de la lista) y marca las que quieras, también entre los resultados del buscador. Abajo aparecen las acciones: <b>Añadir a un día</b> (cada una como su sesión), <b>Mesociclo</b> (crear uno con ellas o añadirlas a uno que ya tengas), <b>Compartir</b> (un solo enlace con todas) y <b>Eliminar</b> (con confirmación y Deshacer).</p>
+<p>En <b>Entrenos → Mesociclos</b> guardas un plan de varias semanas: «Semana 1: 3 entrenos», «Semana 2: 3 entrenos»… <b>No hace falta decidir los días</b>. Ponle nombre y añade los entrenos en el orden en que los harás. Cuando quieras usarlo, pulsa <b>Poner en el calendario</b>, elige qué semana empiezas y qué días entrenas: la app los reparte en orden y puedes cambiar el día de cada uno tocándolo. Toca un entreno para desplegarlo y ver todos sus detalles (series, pesos, porcentajes, descansos y notas); otro toque lo pliega. <b>Pantalla completa</b> lo enseña en grande. Con su <b>⋯</b> lo editas, lo quitas o cambias su orden (también puedes mantenerlo pulsado y arrastrarlo). Para repetirlo más adelante, vuelve a ponerlo en el calendario con otra fecha.</p>
+<p><b>Subir kilos y descansar:</b> en <b>Subir peso, descarga y notas</b> pones cuántos kilos subes cada semana y si acabas con una semana suave. Para que una sola semana sea distinta, pulsa el <b>⋯</b> del entreno → <b>Cambiar solo una semana…</b>.</p>
+<p><b>Un solo entreno de un mesociclo:</b> en la Semana pulsa <b>✎ Editar → + Añadir → Entreno guardado → Desde el mesociclo…</b> y se pone en ese día. Si importas un plan que ya trae días, la app te los propone y puedes cambiarlos.</p>
+<p><b>Plegar las semanas:</b> toca el nombre de una semana para plegarla o abrirla; plegada enseña qué entrenos tiene. Con varias semanas, <b>Plegar todas</b> y <b>Desplegar todas</b>. La primera vez sale abierta solo la semana actual y la app recuerda cómo las dejas.</p>
+<p>La <b>semana de descarga</b> (la última, o cada N semanas) baja un 30 % el peso y la distancia, o el número de series (lo eliges tú). En la semana aparece marcada como «Descarga».</p>
+<p>Pulsa <b>Guardar y rellenar calendario</b> para que aparezcan las series planificadas.</p>
+</details>
+<details><summary>Crear con IA y rutinas tipo</summary>
+<p><b>Con la IA:</b> en <b>Entrenos</b> o en <b>Mesociclos</b>, pulsa <b>+ Crear → Con la IA</b>. Para dudas sobre la app, usa el botón redondo de Kilo. La app te prepara un prompt: pégalo en ChatGPT, Claude u otra IA y te hará las preguntas una a una (objetivo, tiempo, material, molestias…). Cuando te dé el resultado, pulsa «Pegar la respuesta» para revisarlo y guardarlo. En «Tener en cuenta» eliges qué le pasas a la IA para que lo use: lo que has entrenado las últimas 4 u 8 semanas, un mesociclo o una plantilla. El prompt incluye también los nombres de tus ejercicios, para que la IA los use y no cree duplicados; si propone uno nuevo, al pegar la respuesta puedes crearlo o elegir uno de tu catálogo. Para dudas, la IA contesta con estas mismas instrucciones. Sin clave, la app no envía nada por su cuenta: tú copias y pegas. Con tu clave de Gemini (<b>Ajustes → IA con tu propia clave</b>) chateas aquí mismo y puedes pedirle los tutoriales.</p>
+<p>¿Prefieres un formulario? Dentro de <b>Con la IA</b>, pulsa <b>Prefiero rellenar un formulario</b> y elige objetivo, días, nivel, material y limitaciones. Copia el prompt, pégalo en ChatGPT, Claude u otra IA y pega su respuesta en el paso 2. Marca <b>Sin días fijos</b> si quieres el plan sin atarlo a días.</p>
+<p>La app te muestra una vista previa y lo guarda como plantillas, en una <b>lista de entrenamientos</b> (si cambia cada semana, cada semana va en su bloque) o como mesociclo. Crea los ejercicios que falten. Si algo no encaja, te dice qué línea falla.</p>
+<p><b>Entrenamiento suelto:</b> en «¿Qué quieres?» elige «Entreno suelto», el tipo de sesión (pierna, torso, series, umbral, tirada larga, natación, «Otro»…), la duración y la intensidad. Tus molestias activas y tus ritmos van en el prompt. Al pegar la respuesta, elige el día y pulsa <b>Añadir al día</b> (y, si quieres, guárdala también como plantilla).</p>
+<p><b>Importar lo que ya tienes:</b> el botón <b>Importar</b> está arriba en <b>Entrenos</b> y en <b>Mesociclos</b>. Elige <b>Un archivo o una foto</b> (PDF, Word, Excel, CSV, texto o una foto), <b>Un texto copiado</b>, <b>El código de un amigo</b> o <b>Una actividad del reloj</b>. La app reconoce si es un entreno, un mesociclo o una actividad. Si la app lo entiende sola, te lo enseña ya. Si no, te pregunta <b>¿Quién lo lee?</b>:</p>
+<p>· <b>Gemini, aquí mismo</b>: con tu clave (Ajustes → IA con tu propia clave). No copias nada.<br>· <b>ChatGPT, Claude u otra IA</b>: 1) <b>Enviar a mi IA…</b> y eliges la app; el documento y el mensaje van ya puestos. 2) Cuando conteste, copia su respuesta. 3) Vuelve y toca <b>Pegar la respuesta</b>. En el ordenador, «Abrir ChatGPT» o «Abrir Gemini» copian el mensaje para que lo pegues allí.<br>· <b>La app, sin IA</b>: para textos sencillos como «Sentadilla: 3x10».</p>
+<p>Un entreno suelto lo revisas y eliges día; un plan por semanas abre el editor de mesociclo. No se guarda nada hasta que tú lo dices. Para un día concreto, en la Semana: <b>✎ Editar → + Añadir → Entreno guardado → Importar uno…</b>.</p>
+<p><b>Media maratón y maratón:</b> además de 5 y 10 km. Puedes poner tu marca objetivo y la fecha de la carrera (las semanas se cuentan hasta ella). El prompt incluye tus marcas previstas de Marcas (VDOT y Riegel) y pide descarga y tapering antes de la carrera. Las tiradas largas pueden llevar ritmos distintos por tramos.</p>
+<p>En <b>Entrenos → Mesociclos → Planes ya hechos</b> tienes algunas rutinas de ejemplo listas. Todo se copia a tus plantillas y lo puedes editar como cualquier otra.</p>
+<p>Son sugerencias generales, no un plan médico ni personalizado.</p>
+</details>
+<details><summary>Importar carreras y natación</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="reloj">▶ Tutorial: importar del reloj y pulsaciones</button></p>
+<p>En <b>Entrenos → Importar → Una actividad del reloj</b> subes un archivo GPX o TCX del reloj o de Strava, el CSV de actividades de Strava o Garmin, o el <b>CSV de vueltas de COROS</b> (en la app de COROS, la actividad → exportar vueltas). Cada carrera se guarda en su fecha con distancia y tiempo, y alimenta Marcas y ritmos.</p>
+<p><b>Natación:</b> con los mismos archivos (mejor el FIT del reloj). Si el archivo dice que es natación (piscina o aguas abiertas), sale como natación; si no lo dice (por ejemplo un TCX), elige <b>Guardar como natación</b> en la vista previa. Si el reloj ha apuntado mal algún largo o ha partido una serie en dos, pulsa <b>Corregir metros o unir intervalos</b>: con − y + quitas o añades un largo a cada intervalo (también donde el reloj puso 0 m: al ponerle metros pasa a ser serie); para juntar intervalos, márcalos y pulsa <b>Unir los seleccionados</b> (se suman metros y tiempo; lo que quede en medio sin marcar, por ejemplo un descanso de 0 s, pasa detrás); con <b>Eliminar los seleccionados</b> quitas de la importación los que sobran. <b>Deshacer las correcciones</b> vuelve a lo que traía el archivo; nada se guarda hasta pulsar «Importar». Cada intervalo se guarda como una serie con su distancia y tiempo, y los descansos como descanso de la serie anterior. El ejercicio es el <b>estilo</b>: del FIT se toma el de cada intervalo (crol, espalda, braza, mariposa o estilos); si el archivo no lo trae, se guarda como «Natación» o eliges uno en <b>Estilo</b>. Se guardan también las pulsaciones. El largo de la piscina y los largos se muestran pero no se guardan; en piscinas de yardas, la distancia se guarda en metros. Alimenta <b>Marcas → Mejores marcas en piscina</b>.</p>
+<p><b>Archivos FIT (lo más completo):</b> en la app de COROS, abre la actividad → compartir (arriba) → <b>Exportar archivo .fit</b>; en COROS Training Hub (web), la actividad → Exportar → FIT. En Garmin Connect (web), la actividad → ⚙ → <b>Exportar original</b> (descarga un .zip: descomprímelo y elige el .fit). Del FIT se toman la fecha y la hora, cada vuelta con su tipo según el reloj (sin adivinar por el ritmo), el nombre del entrenamiento programado y sus objetivos, el desnivel del barómetro, y las pulsaciones media y máxima y la cadencia.</p>
+<p><b>Dónde ver tus pulsaciones:</b> en <b>Marcas → Pulsaciones</b> (el primer apartado): FC máxima, de dónde sale (y un botón para ir a esa actividad), FC en reposo, zonas Z1–Z5 con sus pulsaciones, el tiempo en cada zona de las últimas 4 semanas y la gráfica de tu pico de FC en cada actividad. Con <b>Editar</b> eliges cómo se calcula y pones tu edad o tu FC en reposo. En el día, cada carrera importada muestra su FC media y máxima debajo del total, y cada serie la suya.</p>
+<p><b>FC máxima automática:</b> se calcula con el pico mantenido (media de 10 segundos) de tus archivos FIT y TCX de los últimos 6 meses, descartando los primeros minutos, los saltos bruscos y los valores imposibles. Ajustes y Marcas te dicen de dónde sale («168 ppm · Series 1000 m del 2 nov»). En <b>Ajustes → Avanzado → Cómo se calcula tu FC máxima</b> eliges: <b>automática</b> (con tus archivos; mientras no haya, por tu edad), <b>por tu edad</b> (fórmula de Tanaka: 208 − 0,7 × edad) o <b>a mano</b>. Debajo ves lo que da cada opción y cuál se usa. Si un archivo supera la que usas, te avisa. La FC en reposo (opcional) hace que las zonas se calculen sobre tu reserva.</p>
+<p><b>Zonas Z1–Z5:</b> 50–60, 60–70, 70–80, 80–90 y 90–100 % de tu FC máxima (o de tu reserva, si pones la FC en reposo: método Karvonen). Cada carrera importada con pulso muestra el tiempo en cada zona debajo de su total, y Marcas, el de las últimas 4 semanas.</p>
+<p><b>Cómo se calcula la forma:</b> nunca con una serie suelta, sino con la sesión entera: número de series, volumen, duración y tipo de recuperación (trotando descansa menos que parado), caída de ritmo entre series y desnivel (ritmo ajustado). Con pulsaciones, además, el % de tu FC máxima en cada serie (si llegaste al 88 %, no fuiste a tope y se extrapola tu ritmo máximo) y la deriva cardiaca (si el pulso sube mucho con el mismo ritmo, estabas cerca del límite). En Marcas, «Por qué» enseña los factores de la sesión que más pesa.</p>
+<p><b>Pulsaciones:</b> en los rodajes continuos con FC, la forma se calcula con la parte de tu VO₂máx que usaste según tu % de FC máxima (fórmula de Londeree): así un rodaje suave no rebaja tu forma. Pon tu <b>FC máxima</b> en Ajustes; si la dejas vacía se usa la mayor registrada en tus archivos del último año (más prudente si nunca llegaste a tu máximo).</p>
+<p><b>Desnivel:</b> si el archivo trae altitud (GPX y TCX punto a punto, o la subida y bajada de cada vuelta en el CSV de COROS, Strava o Garmin), cada serie guarda su desnivel y un <b>ritmo ajustado por pendiente</b>: el ritmo equivalente en llano según el coste energético de correr en cuesta (modelo de Minetti, 2002). La altitud se suaviza para quitar el ruido del GPS. Subir hace el ritmo ajustado más rápido que el real y bajar, más lento. La forma, las marcas, las predicciones y los objetivos usan el ajustado; lo apuntado a mano y los archivos sin altitud, el real.</p>
+<p>Una serie con pendiente media de más del 4 % se marca «con desnivel» y no cuenta para las marcas por distancia. En <b>Ajustes</b> puedes hacer que cuente con su ritmo ajustado.</p>
+<p>El CSV de vueltas de COROS no trae la fecha: se toma del nombre del archivo (por ejemplo …20261103185611.csv es el 3 de noviembre a las 18:56) y puedes corregirla en la vista previa antes de importar. Se usa el tiempo en movimiento de cada vuelta.</p>
+<p>Si tiene vueltas (lap): las rápidas son <b>series</b>; las más lentas de 8:00/km son <b>recuperación</b> y se guardan como descanso de la serie anterior; las que casi no avanzan son <b>descanso parado</b>; las lentas y largas del principio y del final son <b>calentamiento</b> y <b>vuelta a la calma</b> (no cuentan para marcas). Puedes cambiar cada vuelta en la vista previa, y si las series son iguales, agruparlas como superserie ×N. El límite de 8:00 se cambia en Ajustes.</p>
+<p>Si una carrera ya está en tu calendario, la app lo detecta y no la duplica. Los rodajes con vuelta automática cada km se guardan como una sola serie.</p>
+</details>
+<details><summary>Marcas y ritmos recomendados</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="marcas">▶ Tutorial: récords y marcas</button></p>
+<p>La pestaña <b>Marcas</b> tiene sus apartados desplegables: Pulsaciones, Bilbo (si usas ese método), Carrera, Fuerza, Piscina y Pruebas. Cerrados, cada uno te adelanta lo más importante. <b>Fuerza:</b> el récord y el 1RM estimado de cada ejercicio, separados en pierna, torso, brazos, core e isométricos según las zonas que trabaja (las de su ficha); toca uno para ver su gráfica e historial. <b>Carrera:</b> «Mis carreras» (tus competiciones: «+ Carrera» o, desde el día, ⋯ del ejercicio → «Marcar como carrera»; por distancia con tu PB ★, evolución y lo que la app preveía antes de cada una; las futuras salen como objetivo con cuenta atrás y «Preparar con IA»; cuentan como tus marcas reales y pesan un 50 % más en la forma), tu forma (VDOT), tus marcas previstas en 250 m, 1 km, 2 km, 5 km, 10 km, media y maratón (según tu forma y por Riegel, con su ritmo y tu marca real al lado para comparar), tus ritmos de entrenamiento, tus pulsaciones y tus mejores marcas. <b>Piscina:</b> tus mejores marcas en 50, 100, 200, 400, 800 y 1500 m y su evolución. <b>Pruebas:</b> tus propios retos (por ejemplo, 19 repeticiones con 60 kg en el menor tiempo), con su mejor marca y su historial.</p>
+<p>Las series de carrera planificadas muestran un objetivo que se ajusta según cómo te van saliendo. Si tus últimos días tienen esfuerzo alto, el objetivo se suaviza un poco. Son estimaciones orientativas.</p>
+</details>
+<details><summary>Series por músculo</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="musculos">▶ Tutorial: series por músculo</button></p>
+<p>En <b>Marcas → Series por músculo</b> ves cuántas series de fuerza llevas esta semana en cada músculo, sin contar el calentamiento. La franja verde es la zona recomendada, entre 10 y 20 series a la semana; si empiezas, con menos basta. Cada serie cuenta para el músculo principal del ejercicio.</p>
+<p>Toca un músculo para ver qué ejercicios suman. Si alguno se queda corto y te queda algún entreno esta semana, la app te propone un ejercicio que ya haces: <b>Añadir</b> lo pone en ese día, con el peso en blanco.</p>
+</details>
+<details><summary>Esfuerzo (RPE) y resumen semanal</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="sensaciones">▶ Tutorial: esfuerzo y molestias</button></p>
+<p>Debajo de cada día entrenado, <b>+ Esfuerzo y sensaciones</b> guarda cuánto te costó (1 muy suave, 10 máximo) y una nota corta. Se ve en el día y en el historial de cada ejercicio.</p>
+<p>En los días de carrera y natación, al final de cada sesión aparece el <b>total de distancia</b>: carrera en km y natación en metros, con el tiempo y el desglose (series, recuperaciones en metros y calentamiento o vuelta a la calma). Cuenta lo hecho; si queda algo pendiente, verás «hecho 5,20 km de 7,30 km planificados». Si un deporte está repartido en varias sesiones, también sale el total del día. El día plegado y el final del modo entreno lo muestran también.</p>
+<p>Arriba de la semana, <b>Resumen de la semana</b> muestra km (con las recuperaciones en metros, igual que el total de cada día), kilos levantados (peso × repeticiones), series hechas frente a planificadas, récords y esfuerzo medio, comparados con la semana anterior.</p>
+</details>
+<details><summary>Compartir con amigos</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="compartir">▶ Tutorial: compartir un entreno</button></p>
+<p>Desde el menú ⋯ de un día, una sesión o una plantilla, <b>Compartir con un amigo</b> crea un código de 8 letras (con su botón <b>Copiar código</b>) y un enlace. Antes de crearlo ves exactamente qué se envía (las notas, las cargas de series ya hechas y las de plantillas no se envían salvo que lo marques) y eliges cuándo caduca (30 días por defecto). Tu amigo lo abre o lo pega en <b>Entrenos → Importar → El código de un amigo</b>; ahí mismo, en <b>Mis enlaces compartidos</b>, puedes ver y revocar los tuyos. Primero solo lo ve (ejercicios, series, partes y superseries); si lo quiere, pulsa <b>+ Añadir a mi rutina…</b> y elige el día o guardarlo como plantilla.</p>
+<p>Un <b>mesociclo</b> entero se comparte desde su editor: tu amigo ve una vista previa y lo guarda con todos sus entrenos. Las notas del mesociclo y de cada entreno solo viajan si marcas <b>Incluir las notas libres</b>.</p>
+</details>
+<details><summary>Copia de seguridad</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="datos">▶ Tutorial: tus datos a salvo</button></p>
+<p>En <b>Ajustes → Copia de seguridad</b>, están las opciones para descargar las copias y, debajo, «Restaurar copia…».</p>
+<p>Si pasas un mes sin guardar una copia, la Semana te lo recuerda con un botón para hacerlo.</p>
+<p><b>Restaurar copia</b> recupera lo que falte sin borrar nada de lo que tienes. La copia completa (JSON) sirve para restaurar; los CSV se abren con Excel o Numbers.</p>
+</details>
+<details><summary>Sin conexión</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="datos">▶ Tutorial: tus datos a salvo</button></p>
+<p>Todo se guarda primero en el dispositivo y se sincroniza con tu cuenta en cuanto hay conexión. Puedes usar la app sin internet; abajo verás si hay cambios pendientes de subir.</p>
+</details>
+<details><summary>Versión de pruebas (beta)</summary>
+<p>Las novedades se prueban antes en <b>spider-test.github.io/fuerza-y-ritmo/beta/</b>, que lleva la etiqueta BETA junto al título. Funciona con un entorno de pruebas independiente: sus cuentas y datos son distintos de los de la aplicación oficial (lo que hagas allí no afecta a tus entrenamientos reales y no se ve aquí), así que necesitas una cuenta de prueba propia.</p>
+<p>Si algo falla en la beta, avísanos con «Enviar sugerencia» desde la propia beta: la sugerencia indica que venía de ella.</p>
+</details>
+<details><summary>Instalar en el iPhone</summary>
+<p>Abre la app en <b>Safari</b>, pulsa <b>Compartir</b> (el cuadrado con la flecha) y elige <b>Añadir a pantalla de inicio</b>. Se abrirá a pantalla completa como una app más.</p>
+</details>
+<details><summary>Instalar en Android</summary>
+<p>Abre la app en <b>Chrome</b>. Si aparece el aviso <b>Instalar app</b>, acéptalo; si no, pulsa el menú <b>⋮</b> de arriba a la derecha y elige <b>Instalar app</b> (o <b>Añadir a pantalla de inicio</b>).</p>
+<p>Quedará con su icono entre tus aplicaciones y se abrirá a pantalla completa, también sin conexión.</p>
+</details>
+<details id="ayudaAdmin" hidden><summary>Administración (solo tú)</summary>
+<p><b>Accesos:</b> en Ajustes → Usuarios, cada usuario muestra la fecha y la hora de su <b>último uso</b> (abrir la app o volver a ella; se anota como mucho una vez cada 10 minutos), desde qué dispositivo (iPhone, Android, Mac… y si es la app instalada o el navegador), con qué versión (principal o beta), y su <b>último inicio de sesión</b> (cuando escribió la contraseña; con la sesión abierta cambia poco). La lista va del uso más reciente al más antiguo y marca «activo esta semana». Solo lo ves tú y solo son datos de acceso: nunca qué entrena cada uno.</p>
+<p>En <b>Ajustes → Usuarios</b> apruebas las cuentas nuevas (te llega un correo cuando alguien se registra) o les quitas el acceso.</p>
+<p>En <b>Ajustes → Sugerencias</b> lees las sugerencias, las marcas como leídas y las borras con ✕ (o todas las leídas de una vez), con Deshacer durante 5 segundos.</p>
+<p>Con <b>Puede editar el catálogo común</b> das permiso a alguien para editar los ejercicios compartidos. El 1RM y los entrenamientos de cada uno siguen siendo privados.</p>
+</details>
+<p class="menu-det nota">© 2026 Fuerza y Ritmo. Todos los derechos reservados.</p>
+</div>
+</dialog>
+<dialog id="dlgMolestia" aria-label="Molestia o lesión">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit">Molestia o lesión</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo">
+<label class="campo">Zona <select id="molZona"></select></label>
+<label class="campo">Qué notas <textarea id="molDesc" rows="3" maxlength="500" placeholder="Dolor al bajar escaleras, tirón al correr…"></textarea></label>
+<label class="campo">Desde <input type="date" id="molInicio"></label>
+<div class="tabs seg" id="molEstado" role="group" aria-label="Estado">
+<button type="button" data-estado="activa" aria-pressed="true">Activa</button>
+<button type="button" data-estado="resuelta" aria-pressed="false">Resuelta</button>
+</div>
+<p class="menu-det nota">No sustituye la opinión de un profesional: si el dolor no mejora, consulta con tu médico o fisioterapeuta.</p>
+<div class="d-botones"><button type="button" class="peligro" id="molBorrar">Eliminar</button><button type="button" class="anadir" id="molGuardar">Guardar</button></div>
+</div>
+</dialog>
+<dialog id="dlgConfirmar" class="dlg-confirmar" aria-labelledby="confTit">
+<div class="d-cuerpo">
+<h3 id="confTit" class="conf-tit"></h3>
+<p id="confTxt" class="conf-txt"></p>
+<div class="conf-botones"><button type="button" class="nav-btn" id="confNo">Cancelar</button><button type="button" class="conf-si" id="confSi">Eliminar</button></div>
+</div>
+</dialog>
+<dialog id="dlgAviso" class="dlg-confirmar" role="alertdialog" aria-labelledby="avTit" aria-describedby="avTxt">
+<div class="d-cuerpo">
+<h3 id="avTit" class="conf-tit"></h3>
+<p id="avTxt" class="conf-txt"></p>
+<div class="conf-botones conf-uno"><button type="button" class="conf-ok" id="avOk">Aceptar</button></div>
+</div>
+</dialog>
+<dialog id="dlgClave" aria-label="Cambiar contraseña">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit" id="claveTit">Cambiar contraseña</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo">
+<p class="menu-det nota" id="claveTexto">Elige una contraseña nueva de al menos 6 caracteres. Seguirás con la sesión abierta en tus otros dispositivos.</p>
+<label class="campo">Contraseña nueva <input id="claveNueva" type="password" autocomplete="new-password" minlength="6"></label>
+<label class="campo">Repítela <input id="claveRepite" type="password" autocomplete="new-password" minlength="6"></label>
+<p class="aviso" id="claveAviso" role="status"></p>
+<div class="d-botones"><button type="button" class="anadir" id="claveGuardar">Guardar contraseña</button></div>
+</div>
+</dialog>
+<dialog id="dlgBilboReg" class="dlg-ancho" aria-label="Registro de Bilbo">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit" id="bregTit">Bilbo</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo" id="bregCuerpo"></div>
+</dialog>
+<dialog id="dlgCal" aria-label="Calendario">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit">Calendario</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo">
+<div class="cal-nav"><button type="button" class="nav-btn flecha" id="calAnt" aria-label="Mes anterior">‹</button><span id="calMes" class="cal-mes"></span><button type="button" class="nav-btn flecha" id="calSig" aria-label="Mes siguiente">›</button></div>
+<div class="cal-grid" id="calDias"></div>
+<p class="menu-det nota">● entreno hecho · ◐ a medias · ○ planificado. Toca un día para ir a él.</p>
+<div class="d-botones"><button type="button" class="nav-btn" id="calHoy">Ir a hoy</button></div>
+</div>
+</dialog>
+<dialog id="dlgMarca" aria-label="Marca">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit">Marca</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo">
+<p class="menu-det" style="padding:0">Un tiempo suelto que no es una carrera: un test de 2 km, un 100 m en pista… Cuenta en tus mejores marcas.</p>
+<label class="campo">Distancia <input id="mmDist" placeholder="2 km, 100 m, 400…" autocomplete="off" inputmode="decimal"></label>
+<div class="fila">
+<label class="campo">Minutos <input id="mmMin" inputmode="numeric" placeholder="6" autocomplete="off"></label>
+<label class="campo">Segundos <input id="mmSeg" inputmode="decimal" placeholder="45 o 13,2" autocomplete="off"></label>
+</div>
+<label class="campo">Fecha <input id="mmFecha" type="date"></label>
+<label class="campo">Nota (opcional) <input id="mmNota" placeholder="Pista, test, con viento…" autocomplete="off"></label>
+<p id="mmAviso" class="aviso" role="status"></p>
+<div class="d-botones">
+<button type="button" class="peligro" id="mmBorrar" hidden>Borrar</button>
+<button type="button" class="anadir" id="mmGuardar">Guardar marca</button>
+</div>
+</div>
+</dialog>
+<dialog id="dlgRecord" aria-label="Récord manual">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit" id="rmTit">Añadir récord</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo">
+<p class="menu-det" style="padding:0" id="rmDet"></p>
+<div class="fila">
+<label class="campo" id="rmPesoL"><span id="rmPesoEtq">Peso (kg)</span> <input id="rmPeso" inputmode="decimal" placeholder="100 o 102,5" autocomplete="off"></label>
+<label class="campo" id="rmRepsL"><span id="rmRepsEtq">Repeticiones</span> <input id="rmReps" inputmode="numeric" pattern="[0-9]*" placeholder="5" autocomplete="off"></label>
+</div>
+<div class="fila">
+<label class="campo" id="rmDistL">Distancia <input id="rmDist" inputmode="decimal" autocomplete="off"></label>
+<label class="campo" id="rmTiempoL"><span id="rmTiempoEtq">Tiempo</span> <input id="rmTiempo" inputmode="decimal" autocomplete="off"></label>
+</div>
+<label class="campo">Fecha <input id="rmFecha" type="date"></label>
+<label class="campo">Nota (opcional) <input id="rmNota" maxlength="200" placeholder="Competición, test, gimnasio…" autocomplete="off"></label>
+<p id="rmAviso" class="aviso" role="status"></p>
+<div class="d-botones">
+<button type="button" class="peligro" id="rmBorrar" hidden>Borrar</button>
+<button type="button" class="anadir" id="rmGuardar">Guardar récord</button>
+</div>
+</div>
+</dialog>
+<dialog id="dlgPrueba" aria-labelledby="pvTit">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit" id="pvTit">Prueba</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo">
+<p class="menu-det prueba-prot" id="pvProt"></p>
+<p class="menu-det" id="pvNotas" hidden></p>
+<p class="prueba-mejor-txt" id="pvMejor" role="status"></p>
+<ul class="rec-man-lista" id="pvLista" aria-label="Resultados de la prueba"></ul>
+<p class="vacio-lista" id="pvVacio">Apunta tu primer resultado. También cuentan las series hechas de este ejercicio que cumplan la prueba.</p>
+<p class="menu-det prueba-nota">Si cambias la prueba (carga u objetivo), los resultados anteriores se conservan pero ya no compiten: no se comparan protocolos distintos.</p>
+<div class="d-botones">
+<button type="button" class="nav-btn" id="pvEditar">Cambiar prueba</button>
+<button type="button" class="anadir" id="pvApuntar">+ Apuntar resultado</button>
+</div>
+</div>
+</dialog>
+<dialog id="dlgPruebaDef" aria-labelledby="pdTit">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit" id="pdTit">Nueva prueba</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo">
+<label class="campo">Nombre <input id="pdNombre" maxlength="80" placeholder="Press banca 19 reps" autocomplete="off"></label>
+<label class="campo">Ejercicio <select id="pdEj"></select></label>
+<label class="campo">Cómo se gana <select id="pdCrit">
+<option value="menor_tiempo">Menor tiempo</option>
+<option value="mas_reps">Más repeticiones</option>
+<option value="mas_peso">Más carga</option>
+<option value="mas_tiempo">Más tiempo</option>
+</select></label>
+<p class="menu-det" id="pdAyuda" style="padding:0"></p>
+<div class="fila">
+<label class="campo" id="pdPesoL">Carga (kg) <input id="pdPeso" inputmode="decimal" placeholder="60 (vacío = sin carga)" autocomplete="off"></label>
+<label class="campo" id="pdRepsL"><span id="pdRepsEtq">Repeticiones objetivo</span> <input id="pdReps" inputmode="numeric" pattern="[0-9]*" placeholder="19" autocomplete="off"></label>
+</div>
+<div class="fila">
+<label class="campo" id="pdDistL">o distancia <input id="pdDist" inputmode="decimal" placeholder="30 m" autocomplete="off"></label>
+<label class="campo" id="pdTiempoL">Tiempo fijo (opcional) <input id="pdTiempo" inputmode="decimal" placeholder="60 o 1:00" autocomplete="off"></label>
+</div>
+<label class="campo">Observaciones (opcional) <textarea id="pdNotas" maxlength="500" placeholder="Banco plano, sin rebote, cronometrado desde la primera repetición…"></textarea></label>
+<p class="menu-det" id="pdCambio" hidden style="padding:0">Esta prueba ya tiene resultados: si cambias la carga o el objetivo, los anteriores se conservan pero ya no compiten.</p>
+<p id="pdAviso" class="aviso" role="status"></p>
+<div class="d-botones">
+<button type="button" class="peligro" id="pdBorrar" hidden>Borrar</button>
+<button type="button" class="anadir" id="pdGuardar">Guardar prueba</button>
+</div>
+</div>
+</dialog>
+<dialog id="dlgPruebaRes" aria-labelledby="prTit">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit" id="prTit">Apuntar resultado</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo">
+<p class="menu-det" style="padding:0" id="prDet"></p>
+<label class="campo"><span id="prValorEtq">Tiempo</span> <input id="prValor" inputmode="decimal" autocomplete="off"></label>
+<label class="campo">Fecha <input id="prFecha" type="date"></label>
+<label class="campo">Nota (opcional) <input id="prNota" maxlength="200" placeholder="Gimnasio, cómo te sentiste…" autocomplete="off"></label>
+<p id="prAviso" class="aviso" role="status"></p>
+<div class="d-botones">
+<button type="button" class="peligro" id="prBorrar" hidden>Borrar</button>
+<button type="button" class="anadir" id="prGuardar">Guardar resultado</button>
+</div>
+</div>
+</dialog>
+<dialog id="dlgCarrera" aria-label="Carrera">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit">Carrera</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo">
+<label class="campo">Nombre <input id="carNombre" placeholder="San Silvestre Vallecana" autocomplete="off"></label>
+<div class="fila">
+<label class="campo">Fecha <input type="date" id="carFecha"></label>
+<label class="campo">Lugar <input id="carLugar" placeholder="Madrid" autocomplete="off"></label>
+</div>
+<div class="fila">
+<label class="campo">Distancia
+<select id="carDist"><option value="250">250 m</option><option value="2000">2 km</option><option value="5000">5 km</option><option value="10000" selected>10 km</option><option value="21097">Media maratón (21,1 km)</option><option value="42195">Maratón (42,2 km)</option><option value="otra">Otra…</option></select>
+</label>
+<label class="campo" id="carOtraL" hidden>Kilómetros <input id="carOtra" inputmode="decimal" placeholder="7,5" autocomplete="off"></label>
+</div>
+<div class="fila">
+<label class="campo" id="carTiempoL">Tiempo oficial <input id="carTiempo" inputmode="decimal" placeholder="41:30" autocomplete="off"></label>
+<label class="campo">Tiempo de chip <input id="carChip" inputmode="decimal" placeholder="40:52" autocomplete="off"></label>
+</div>
+<div id="carResultado">
+<div class="fila">
+<label class="campo">Puesto general <input id="carPos" inputmode="numeric" pattern="[0-9]*"></label>
+<label class="campo">de <input id="carTotal" inputmode="numeric" pattern="[0-9]*"></label>
+</div>
+<div class="fila">
+<label class="campo">Categoría <input id="carCat" placeholder="M35" autocomplete="off"></label>
+<label class="campo">Puesto <input id="carPosCat" inputmode="numeric" pattern="[0-9]*"></label>
+<label class="campo">de <input id="carTotalCat" inputmode="numeric" pattern="[0-9]*"></label>
+</div>
+<div class="fila">
+<label class="campo">Desnivel + (m) <input id="carDesnivel" inputmode="numeric" pattern="[0-9]*"></label>
+<label class="campo">FC media <input id="carFc" inputmode="numeric" pattern="[0-9]*"></label>
+</div>
+</div>
+<label class="campo">Enlace a los resultados <input id="carEnlace" type="url" placeholder="https://…" autocomplete="off"></label>
+<label class="campo">Notas y sensaciones <textarea id="carNotas" rows="3" maxlength="1000"></textarea></label>
+<p class="aviso" id="carAviso" role="status"></p>
+<div class="d-botones"><button type="button" class="peligro" id="carBorrar">Eliminar</button><button type="button" class="nav-btn" id="carIA" hidden>Preparar con IA</button><button type="button" class="anadir" id="carGuardar">Guardar</button></div>
+</div>
+</dialog>
+<dialog id="dlgImport" aria-label="Importar carreras y natación">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit">Importar carreras y natación</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo">
+<p class="menu-det nota">Elige uno o varios archivos: GPX o TCX exportados del reloj (Garmin, Coros, Suunto, Polar…) o de una actividad de Strava, el CSV de actividades de Strava o Garmin Connect, o el CSV de vueltas de una actividad de la app de COROS. Revisa cada vuelta antes de importar. La natación se reconoce sola si el archivo dice el deporte (FIT, CSV de Strava o Garmin); si no, elige «Guardar como natación».</p>
+<div class="botonera"><label class="anadir imp-elegir">Elegir archivo…<input type="file" id="impArchivo" accept=".fit,.gpx,.tcx,.csv,.xml,application/gpx+xml,text/csv,application/octet-stream" multiple hidden></label></div>
+<p class="aviso" id="impAviso" role="status"></p>
+<div id="impLista" class="imp-lista"></div>
+<div class="d-botones"><button type="button" class="anadir" id="impGuardar" hidden>Importar</button></div>
+</div>
+</dialog>
+<dialog id="dlgTiempo" aria-labelledby="tiTit">
+<form method="dialog" class="d-cab"><h3 class="d-tit" id="tiTit">Tu entreno</h3><button class="cerrar" aria-label="Cerrar">✕</button></form>
+<div class="d-cuerpo">
+<p class="ti-dura" id="tiDura"></p>
+<p class="ti-preg" id="tiPreg">¿Cuánto tienes hoy?</p>
+<div class="ti-opc" id="tiOpc" role="group" aria-labelledby="tiPreg"></div>
+<ul class="hoy-lista" id="tiLista" aria-live="polite"></ul>
+<button type="button" class="primario" id="tiEmpezar">▶ Empezar</button>
+<p class="nota ti-nota" id="tiNota"></p>
+</div>
+</dialog>
+<dialog id="dlgBuscar" aria-label="Buscar en toda la app">
+<form method="dialog" class="d-cab"><h3 class="d-tit">Buscar</h3><button class="cerrar" aria-label="Cerrar">✕</button></form>
+<div class="d-cuerpo">
+<input id="buInput" type="search" placeholder="Ejercicio, entreno, plantilla, ayuda…" aria-label="Buscar en toda la app" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">
+<p class="bu-nota" id="buNota" role="status"></p>
+<ul class="bu-lista" id="buLista"></ul>
+</div>
+</dialog>
+<dialog id="dlgPapelera" aria-label="Papelera">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit">Papelera</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo">
+<p class="menu-det nota">Lo borrado en los últimos 30 días, agrupado por lo que se borró de una vez. «Restaurar» lo devuelve a su sitio (también en tus otros dispositivos al sincronizar).</p>
+<div id="listaPapelera"></div>
+</div>
+</dialog>
+<dialog id="dlgSug" aria-label="Enviar sugerencia">
+<form method="dialog" class="d-cab">
+<h3 class="d-tit">Enviar sugerencia</h3>
+<button class="cerrar" aria-label="Cerrar">✕</button>
+</form>
+<div class="d-cuerpo">
+<div class="tabs seg" id="sugTipo" role="group" aria-label="Tipo">
+<button type="button" data-tipo="idea" aria-pressed="true">Idea</button>
+<button type="button" data-tipo="fallo" aria-pressed="false">Fallo</button>
+<button type="button" data-tipo="otro" aria-pressed="false">Otro</button>
+</div>
+<label class="campo">Cuéntanos <textarea id="sugTexto" rows="6" maxlength="2000" placeholder="Qué echas en falta, qué no funciona o qué cambiarías…"></textarea></label>
+<p class="menu-det nota">Se envía con tu email, la fecha, la versión de la app y tu navegador, para poder responderte y reproducir el fallo.</p>
+<p class="aviso" id="sugAviso" role="status"></p>
+<div class="d-botones"><button type="button" class="anadir" id="sugEnviar">Enviar</button></div>
+</div>
+</dialog>
+<dialog id="dlgMes" aria-labelledby="mesTit">
+<form method="dialog" class="d-cab"><button type="button" class="nav-btn mes-mueve" id="mesAnt" aria-label="Mes anterior">‹</button><h3 class="d-tit" id="mesTit" aria-live="polite"></h3><button type="button" class="nav-btn mes-mueve" id="mesSig" aria-label="Mes siguiente">›</button><button class="cerrar" aria-label="Cerrar">✕</button></form>
+<div class="d-cuerpo" id="mesCuerpo"></div>
+<div class="mes-baja">
+<details class="plan-sec informe-sec">
+<summary class="informe-toggle"><span class="informe-tit">Resumen descargable</span><span class="informe-sub">De la semana, del mes o del año</span></summary>
+<div class="informe-cuerpo">
+<div class="fila informe-controles">
+<label class="campo">Periodo <select id="periodoInforme"><option value="semana">Semana</option><option value="mes" selected>Mes</option><option value="ano">Año</option></select></label>
+<label class="campo informe-fecha-campo">Fecha de referencia
+<input id="fechaInforme" type="date" hidden>
+<span class="informe-fecha">
+<button type="button" class="informe-fecha-boton" id="fechaInformeAbrir" aria-haspopup="dialog" aria-expanded="false" aria-controls="calendarioInforme"></button>
+<div class="calendario-informe" id="calendarioInforme" role="dialog" aria-label="Elige una fecha" hidden>
+<div class="cal-informe-cab">
+<button type="button" class="nav-btn" id="fechaInformeAnterior" aria-label="Mes anterior">‹</button>
+<strong id="fechaInformeMes"></strong>
+<button type="button" class="nav-btn" id="fechaInformeSiguiente" aria-label="Mes siguiente">›</button>
+</div>
+<div class="cal-informe-dias" id="fechaInformeDias" role="grid"></div>
+</div>
+</span>
+</label>
+<button type="button" class="anadir" id="descargarInforme">Descargar resumen</button>
+</div>
+<p class="menu-det nota">Incluye sesiones, días activos, distancia y tiempo registrados, desnivel y mejores resultados del periodo. Al descargar, elige HTML o PDF; para el PDF se abrirá la ventana de impresión para guardarlo.</p>
+</div>
+</details>
+</div>
+</dialog>
+<dialog id="dlgEntreno" class="pantalla" aria-label="Modo entreno">
+<div class="en-cab">
+<button type="button" class="nav-btn" id="enSalir">Salir</button>
+<div class="en-prog"><span id="enProg"></span><span class="en-barra"><span id="enBarra"></span></span></div>
+</div>
+<div class="en-cuerpo">
+<p class="en-grupo" id="enGrupo"></p>
+<p class="en-nota-ent" id="enNotaEnt" hidden></p>
+<h2 class="en-ej" id="enEj"></h2>
+<div class="en-accesos"><button type="button" class="nav-btn en-video" id="enVideo" aria-haspopup="dialog" hidden aria-label="Vídeo del ejercicio"><span aria-hidden="true">▶</span>Vídeo</button>
+<button type="button" class="nav-btn en-ficha" id="enFicha" aria-haspopup="dialog" aria-label="Ficha del ejercicio"><span aria-hidden="true">ⓘ</span>Ficha</button>
+<button type="button" class="nav-btn en-completo" id="enCompleto" aria-haspopup="dialog" aria-label="Entreno completo: verlo entero"><span aria-hidden="true">▤</span>Entreno completo</button>
+<button type="button" class="nav-btn en-cambiar" id="enCambiar" aria-haspopup="dialog" aria-label="Cambiar ejercicio"><span aria-hidden="true">⇄</span>Cambiar</button></div>
+<button type="button" class="en-desc" id="enDesc" aria-expanded="false" hidden></button>
+<button type="button" class="en-nota" id="enNota" hidden></button>
+<p class="en-serie" id="enSerie"></p>
+<p class="en-valor" id="enValor"></p>
+<p class="en-extra" id="enExtra"></p>
+<p class="en-ultima" id="enUltima" hidden></p>
+<div class="calent-sug" id="enCalent" hidden><span class="cs-t" id="enCalentT"></span><span class="cs-b"><button type="button" class="nav-btn" id="enCalentNo">No</button><button type="button" class="anadir" id="enCalentSi">Añadir</button></span></div>
+<div class="en-campos">
+<label class="en-campo"><span id="enEtA"></span><span class="paso"><button type="button" class="menos" aria-label="Menos">−</button><input id="enA" autocomplete="off"><button type="button" class="mas" aria-label="Más">+</button></span></label>
+<label class="en-campo"><span id="enEtB"></span><span class="paso"><button type="button" class="menos" aria-label="Menos">−</button><input id="enB" autocomplete="off"><button type="button" class="mas" aria-label="Más">+</button></span></label>
+<label class="en-campo" id="enCampoC" hidden><span id="enEtC"></span><span class="paso"><button type="button" class="menos" aria-label="Menos">−</button><input id="enC" inputmode="decimal" autocomplete="off"><button type="button" class="mas" aria-label="Más">+</button></span></label>
+</div>
+<p class="aviso" id="enAviso" role="status"></p>
+<button type="button" class="nav-btn en-desmarcar" id="enDesmarcar" hidden>↺ Marcar como pendiente</button>
+<p class="en-rmbilbo" id="enRmBilbo" role="status" hidden></p>
+<p class="en-despues" id="enDespues" hidden><b>Siguiente ejercicio</b> <span id="enDespuesT"></span></p>
+<section class="en-lista" id="enLista" aria-label="Series de este ejercicio" hidden></section>
+<div class="en-descanso" id="enDescanso" hidden>
+<span class="en-d-t" id="enDescTit">Descanso</span>
+<span class="en-aro"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44"/><circle id="enAroT" cx="50" cy="50" r="44" pathLength="100"/></svg><span class="en-d-n" id="enReloj">0:00</span></span>
+<button type="button" class="nav-btn en-son" id="enSonido" aria-pressed="true">🔊</button>
+<div class="en-d-b"><button type="button" class="nav-btn" id="enMenos">−15 s</button><button type="button" class="nav-btn" id="enSaltarD">Saltar</button><button type="button" class="nav-btn" id="enMas">+15 s</button></div>
+</div>
+<div class="en-fin" id="enFin" hidden>
+<svg class="kilo" viewBox="60 40 310 450" aria-hidden="true"><use href="#kilo" x="60" y="40" width="310" height="450"/></svg>
+<p class="en-valor">¡Entreno completado!</p>
+<p class="en-total" id="enTotal"></p>
+<section class="hoy-tarj en-compara" id="enCompara" aria-label="Comparado con la última vez" hidden></section>
+<button type="button" class="nav-btn" id="enRpe">Apuntar esfuerzo y sensaciones</button>
+</div>
+</div>
+<div class="en-pie"><button type="button" class="nav-btn" id="enRevisar" hidden>Ver las series</button><button type="button" class="primario en-hecha" id="enTerminar" hidden>Terminar</button><button type="button" class="nav-btn" id="enAnt">‹ Anterior</button><button type="button" class="primario en-hecha" id="enHecha">✓ Hecha</button><button type="button" class="nav-btn" id="enSig">Siguiente ›</button></div>
+</dialog>
+<dialog id="dlgEnSeries" aria-labelledby="ensTit">
+<form method="dialog" class="d-cab"><h3 class="d-tit" id="ensTit">Todas las series</h3><button class="cerrar" aria-label="Cerrar">✕</button>
+<div class="ens-desc" id="ensDesc" role="group" aria-label="Cronómetro de descanso" hidden>
+<span class="ens-d-txt"><span class="ens-d-t" id="ensDescTit"></span><span class="ens-d-n" id="ensReloj"></span></span>
+<span class="ens-d-b"><button type="button" class="nav-btn" id="ensMenos">−15 s</button><button type="button" class="nav-btn" id="ensSaltarD">Saltar</button><button type="button" class="nav-btn" id="ensMas">+15 s</button></span>
+</div></form>
+<div class="d-cuerpo" id="ensCuerpo"></div>
+</dialog>
+<dialog id="dlgEnCompleto" aria-labelledby="ecTit">
+<form method="dialog" class="d-cab"><h3 class="d-tit" id="ecTit">Entreno completo</h3><button class="cerrar" aria-label="Cerrar">✕</button>
+<p class="ec-sub" id="ecSub"></p>
+<div class="ec-desc" id="ecDesc" role="group" aria-label="Cronómetro de descanso" hidden><span class="ec-d-txt" id="ecDescTxt" aria-live="off"></span><button type="button" class="nav-btn" id="ecSaltarD">Saltar</button></div></form>
+<div class="d-cuerpo" id="ecCuerpo"></div>
+<div class="ec-pie" id="ecPie" hidden><button type="button" class="primario" id="ecEmpezar">▶ Empezar</button></div>
+</dialog>
+<div class="sel-acciones" id="selSerBarra" hidden><span class="sel-n" id="selSerN"></span><button type="button" id="selSerAgrupar">Agrupar en superserie</button><button type="button" id="selSerSalir">Cancelar</button></div>
+<div class="sel-acciones" id="selPlantAcciones" hidden>
+<button type="button" id="selPlantDia">Añadir a un día</button>
+<button type="button" id="selPlantMeso">Mesociclo</button>
+<button type="button" id="selPlantCompartir">Compartir</button>
+<button type="button" id="selPlantBorrar" class="peligro-op">Eliminar</button>
+</div>
+<div class="sel-acciones" id="selMesoAcciones" hidden role="group" aria-label="Mesociclos seleccionados">
+<span class="sel-n" id="selMesoN"></span>
+<button type="button" id="selMesoTodos">Todos</button>
+<button type="button" id="selMesoCancelar">Cancelar</button>
+<button type="button" id="selMesoBorrar" class="peligro-op">Eliminar</button>
+</div>
+<div class="marca-insercion" id="marcaInsercion" aria-hidden="true" hidden></div>
+<div class="banner-destino" id="bannerDestino" role="status" aria-live="polite" hidden></div>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="kiloG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2fae76"/><stop offset="1" stop-color="#0f6b43"/></linearGradient>
+<symbol id="kilo" viewBox="60 40 310 450"><path d="M144 232C120 100 150 66 215 66s95 34 71 166" fill="none" stroke="#0f6b43" stroke-width="40"/><path d="M146 210C130 112 154 84 215 84" fill="none" stroke="#5fd6a0" stroke-width="9" stroke-linecap="round" opacity=".7"/><circle cx="215" cy="340" r="142" fill="url(#kiloG)"/><path d="M150 234q65-31 130 0" stroke="#ffb35c" stroke-width="22" fill="none" stroke-linecap="round"/><g transform="translate(215 326) scale(1.25)"><ellipse cx="-34" rx="19" ry="23" fill="#fff"/><ellipse cx="34" rx="19" ry="23" fill="#fff"/><circle cx="-29" cy="3" r="11" fill="#17201b"/><circle cx="39" cy="3" r="11" fill="#17201b"/><circle cx="-25" cy="-2" r="4" fill="#fff"/><circle cx="43" cy="-2" r="4" fill="#fff"/><path d="M-54-34q18-13 36-3M18-37q18-10 36 3" stroke="#17201b" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M-28 34q28 38 56 0z" fill="#17201b"/><path d="M-14 48q14 12 28 0-14-9-28 0z" fill="#ff7b6b"/></g></symbol></defs></svg>
+<div class="guia-foco" id="guiaFoco" aria-hidden="true" hidden><span class="guia-mano">👆</span></div>
+<section class="guia-pasos" id="guiaPasos" aria-label="Guía paso a paso" hidden>
+<svg class="kilo" viewBox="60 40 310 450" aria-hidden="true"><use href="#kilo" x="60" y="40" width="310" height="450"/></svg>
+<div class="guia-caja"><p class="guia-tit" id="guiaTit"></p><p class="guia-txt" id="guiaTxt" role="status"></p>
+<p class="guia-prac" id="guiaPrac">Practicas con tus datos: al terminar puedes dejarlo todo como estaba.</p>
+<div aria-live="polite"><button type="button" class="guia-pista" id="guiaPista" hidden></button></div>
+<button type="button" class="nav-btn guia-ej" id="guiaEjemplo" hidden>Rellenar con un ejemplo</button>
+<div class="guia-bot" id="guiaBot"><button type="button" class="nav-btn guia-voz" id="guiaVoz" aria-pressed="true">🔊</button><button type="button" class="nav-btn" id="guiaAnt">‹ Anterior</button><button type="button" class="anadir" id="guiaSig">Siguiente ›</button></div>
+<div class="guia-bot" id="guiaFin" hidden><button type="button" class="nav-btn" id="guiaDeshacer">Dejarlo como estaba</button><button type="button" class="anadir" id="guiaQuedar">Me lo quedo</button></div></div>
+<button type="button" class="guia-cerrar" id="guiaCerrar" aria-label="Cerrar la guía">✕</button>
+</section>
+<audio id="guiaAudio" preload="none"></audio>
+<div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
+<div class="fiesta" id="fiesta" aria-hidden="true"></div>
+<script src="app.js?v=v380"></script>
+</body>
+</html>

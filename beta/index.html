@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icono-180.png">
 <link rel="icon" type="image/png" href="icono-180.png">
 <script id="entorno-ios">(()=>{const t=window.matchMedia("(display-mode: standalone)"),n=navigator.userAgent,e=!/Android/i.test(n)&&(/iPad|iPhone|iPod/.test(n)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),a=()=>document.documentElement.classList.toggle("ios-instalada",e&&(navigator.standalone===!0||t.matches));a(),t.addEventListener?.("change",a),window.addEventListener("pageshow",a)})();</script>
-<link rel="stylesheet" href="estilos.css?v=v476">
+<link rel="stylesheet" href="estilos.css?v=v477">
 <script id="tema-app">window.temaApp=(()=>{const o=(location.pathname.includes("/beta/")?"beta2:":"")+"tema-v1",a="(prefers-color-scheme: dark)",n="(prefers-color-scheme: light)",r=[];try{for(const e of document.styleSheets[0].cssRules)e.media&&e.media.mediaText.replace(/\s/g,"")===a.replace(/\s/g,"")&&r.push(e.media)}catch{}const i=[...document.querySelectorAll('meta[name="theme-color"]')],l=()=>{try{const e=localStorage.getItem(o);return e==="claro"||e==="oscuro"?e:""}catch{return""}},c=document.documentElement,s=e=>{c.classList.add("tema-cambia"),r.forEach(t=>{t.mediaText=e==="oscuro"?"all":e==="claro"?"not all":a}),i.forEach((t,m)=>{t.media=e?e==="oscuro"==!!m?"all":"not all":m?a:n}),getComputedStyle(c).color,document.body&&document.body.offsetHeight,setTimeout(()=>c.classList.remove("tema-cambia"),80)},d=e=>{let t=!0;try{e?localStorage.setItem(o,e):localStorage.removeItem(o)}catch{t=!1}return s(e),t};return s(l()),{leer:l,poner:d}})();</script>
 </head>
 <body>
@@ -689,13 +689,12 @@
 <button class="cerrar" aria-label="Cerrar">✕</button>
 </form>
 <div class="d-cuerpo imp-todo con-iconos">
-<p class="menu-det">Trae un entreno, un mesociclo o una carrera. La app reconoce qué es y te lo enseña antes de guardar nada.</p>
+<p class="menu-det">Trae un entreno o un mesociclo. La app reconoce qué es y te lo enseña antes de guardar nada.</p>
 <button type="button" class="opcion" id="impArchivoOp" data-ic="📄">Un archivo o una foto<span class="opcion-sub">PDF, Word, Excel, texto o la foto de tu plan en papel</span></button>
 <input type="file" id="iaDocArchivo" accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.xls,.ods,.fit,.gpx,.tcx,image/*,application/pdf" hidden>
 <button type="button" class="opcion" id="impTextoAbrir" data-ic="📋">Un texto copiado<span class="opcion-sub">La respuesta de tu IA, un mensaje o una web</span></button>
 <button type="button" class="opcion" id="impCodigoOp" data-ic="🔗" aria-expanded="false" aria-controls="impCodigo">El código de un amigo<span class="opcion-sub">8 letras o un enlace</span></button>
 <div class="imp-codigo" id="impCodigo" hidden><div class="barra"><input id="codigoComp" placeholder="Pega aquí el código o el enlace" aria-label="Código o enlace de un amigo" autocomplete="off" autocapitalize="characters"><button type="button" class="anadir" id="abrirComp">Abrir</button></div></div>
-<button type="button" class="opcion" id="impAbrir" data-ic="⏱">Una actividad del reloj<span class="opcion-sub">Carrera o natación: Garmin, COROS, Strava, Suunto, Polar…</span></button>
 <button type="button" class="enlace" id="misCompartidos">Mis enlaces compartidos</button>
 </div>
 </dialog>
@@ -910,7 +909,7 @@
 <p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="semana">▶ Tutorial: planificar la semana</button></p>
 <p><b>Tema claro u oscuro:</b> la app sigue al dispositivo. Para dejarlo fijo, ve a <b>Ajustes → Tema</b>.</p>
 <p><b>Series iguales:</b> al ver el día, las series con las mismas repeticiones y el mismo peso salen juntas, con un círculo para marcar cada una. Para cambiar solo una, pulsa <b>Editar</b>: ahí sale cada una en su fila.</p>
-<p><b>Hoy:</b> la app se abre aquí. Si tienes entreno, lo ves y lo empiezas de un toque. Con <b>Ver entreno completo</b> lo lees entero antes de empezar, con todas sus series, pesos e instrucciones; toca un ejercicio para abrir su ficha y su vídeo. Si no hay nada previsto, puedes repetir uno anterior, elegir uno guardado, crear uno nuevo o marcar descanso (el descanso solo se apunta en este dispositivo). Cuando terminas, ves el resumen, tus récords del día y dices cómo ha ido: <b>Fácil</b> se guarda como esfuerzo 3 de 10, <b>Bien</b> como 5 y <b>Duro</b> como 8. En <b>Lo próximo</b>, <b>Hacer hoy</b> pasa a hoy el siguiente entreno.</p>
+<p><b>Hoy:</b> la app se abre aquí. Si tienes entreno, lo ves y lo empiezas de un toque. Con <b>Ver entreno completo</b> lo lees entero antes de empezar, con todas sus series, pesos e instrucciones; toca un ejercicio para abrir su ficha y su vídeo. Si no hay nada previsto, puedes repetir uno anterior, tocar <b>Voy a correr</b> o <b>Voy a nadar</b>, elegir <b>Otro entreno</b> (repetir, uno guardado o crear uno nuevo) o marcar descanso (el descanso solo se apunta en este dispositivo). Si haces varias cosas el mismo día, por ejemplo fuerza y correr, usa <b>+ Añadir algo más hoy</b>. Con <b>Traer del reloj</b> guardas una carrera o una sesión de piscina que ya has hecho. Cuando terminas, ves el resumen, tus récords del día y dices cómo ha ido: <b>Fácil</b> se guarda como esfuerzo 3 de 10, <b>Bien</b> como 5 y <b>Duro</b> como 8. En <b>Lo próximo</b>, <b>Hacer hoy</b> pasa a hoy el siguiente entreno.</p>
 <p>En el móvil, las secciones están abajo: <b>Hoy</b>, <b>Semana</b>, <b>Entrenos</b> y <b>Marcas</b>. <b>Ejercicios</b> está dentro de <b>Entrenos</b>, y <b>Ajustes</b>, en la rueda de arriba de <b>Hoy</b>. En el ordenador las secciones van arriba, centradas, y Ajustes está siempre a la derecha. En pantallas grandes todo se amplía un poco para aprovechar el ancho; en <b>Ajustes → Avanzado → Tamaño en el ordenador</b> eliges otro tamaño si lo prefieres.</p>
 <p>La <b>Semana</b> muestra una <b>tira con los días</b> de la semana y, debajo, solo el día elegido. Cada día de la tira lleva un punto (verde si todas sus series están hechas, gris si hay series pendientes, sin punto si no hay ninguna) y, debajo, la primera línea de lo que hayas escrito en su espacio de texto. Cambia de día tocando la tira o <b>deslizando a los lados</b>.</p>
 <p>Cada día tiene un espacio para escribir lo que quieras. Se guarda solo. Mientras escribes aparece el botón <b>N</b> de negrita.</p>
@@ -1067,17 +1066,18 @@
 <p>¿Prefieres un formulario? Dentro de <b>Con la IA</b>, pulsa <b>Prefiero rellenar un formulario</b> y elige objetivo, días, nivel, material y limitaciones. Copia el prompt, pégalo en ChatGPT, Claude u otra IA y pega su respuesta en el paso 2. Marca <b>Sin días fijos</b> si quieres el plan sin atarlo a días.</p>
 <p>La app te muestra una vista previa y lo guarda como plantillas, en una <b>lista de entrenamientos</b> (si cambia cada semana, cada semana va en su bloque) o como mesociclo. Crea los ejercicios que falten. Si algo no encaja, te dice qué línea falla.</p>
 <p><b>Entrenamiento suelto:</b> en «¿Qué quieres?» elige «Entreno suelto», el tipo de sesión (pierna, torso, series, umbral, tirada larga, natación, «Otro»…), la duración y la intensidad. Tus molestias activas y tus ritmos van en el prompt. Al pegar la respuesta, elige el día y pulsa <b>Añadir al día</b> (y, si quieres, guárdala también como plantilla).</p>
-<p><b>Importar lo que ya tienes:</b> el botón <b>Importar</b> está arriba en <b>Entrenos</b> y en <b>Mesociclos</b>. Elige <b>Un archivo o una foto</b> (PDF, Word, Excel, CSV, texto o una foto), <b>Un texto copiado</b>, <b>El código de un amigo</b> o <b>Una actividad del reloj</b>. La app reconoce si es un entreno, un mesociclo o una actividad. Si la app lo entiende sola, te lo enseña ya. Si no, te pregunta <b>¿Quién lo lee?</b>:</p>
+<p><b>Importar lo que ya tienes:</b> el botón <b>Importar</b> está arriba en <b>Entrenos</b> y en <b>Mesociclos</b>. Elige <b>Un archivo o una foto</b> (PDF, Word, Excel, CSV, texto o una foto), <b>Un texto copiado</b> o <b>El código de un amigo</b>. La app reconoce si es un entreno o un mesociclo; si eliges un archivo del reloj, también lo reconoce. Si la app lo entiende sola, te lo enseña ya. Si no, te pregunta <b>¿Quién lo lee?</b>:</p>
 <p>· <b>Gemini, aquí mismo</b>: con tu clave (Ajustes → IA con tu propia clave). No copias nada.<br>· <b>ChatGPT, Claude u otra IA</b>: 1) <b>Enviar a mi IA…</b> y eliges la app; el documento y el mensaje van ya puestos. 2) Cuando conteste, copia su respuesta. 3) Vuelve y toca <b>Pegar la respuesta</b>. En el ordenador, «Abrir ChatGPT» o «Abrir Gemini» copian el mensaje para que lo pegues allí.<br>· <b>La app, sin IA</b>: para textos sencillos como «Sentadilla: 3x10».</p>
 <p>Un entreno suelto lo revisas y eliges día; un plan por semanas abre el editor de mesociclo. No se guarda nada hasta que tú lo dices. Para un día concreto, en la Semana: <b>✎ Editar → + Añadir → Entreno guardado → Importar uno…</b>.</p>
 <p><b>Media maratón y maratón:</b> además de 5 y 10 km. Puedes poner tu marca objetivo y la fecha de la carrera (las semanas se cuentan hasta ella). El prompt incluye tus marcas previstas de Marcas (VDOT y Riegel) y pide descarga y tapering antes de la carrera. Las tiradas largas pueden llevar ritmos distintos por tramos.</p>
 <p>En <b>Entrenos → Mesociclos → Planes ya hechos</b> tienes algunas rutinas de ejemplo listas. Todo se copia a tus plantillas y lo puedes editar como cualquier otra.</p>
 <p>Son sugerencias generales, no un plan médico ni personalizado.</p>
 </details>
-<details><summary>Importar carreras y natación</summary>
-<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="reloj">▶ Tutorial: importar del reloj y pulsaciones</button></p>
-<p>En <b>Entrenos → Importar → Una actividad del reloj</b> subes un archivo GPX o TCX del reloj o de Strava, el CSV de actividades de Strava o Garmin, o el <b>CSV de vueltas de COROS</b> (en la app de COROS, la actividad → exportar vueltas). Cada carrera se guarda en su fecha con distancia y tiempo, y alimenta Marcas y ritmos.</p>
-<p><b>Natación:</b> con los mismos archivos (mejor el FIT del reloj). Si el archivo dice que es natación (piscina o aguas abiertas), sale como natación; si no lo dice (por ejemplo un TCX), elige <b>Guardar como natación</b> en la vista previa. Si el reloj ha apuntado mal algún largo o ha partido una serie en dos, pulsa <b>Corregir metros o unir intervalos</b>: con − y + quitas o añades un largo a cada intervalo (también donde el reloj puso 0 m: al ponerle metros pasa a ser serie); para juntar intervalos, márcalos y pulsa <b>Unir los seleccionados</b> (se suman metros y tiempo; lo que quede en medio sin marcar, por ejemplo un descanso de 0 s, pasa detrás); con <b>Eliminar los seleccionados</b> quitas de la importación los que sobran. <b>Deshacer las correcciones</b> vuelve a lo que traía el archivo; nada se guarda hasta pulsar «Importar». Cada intervalo se guarda como una serie con su distancia y tiempo, y los descansos como descanso de la serie anterior. El ejercicio es el <b>estilo</b>: del FIT se toma el de cada intervalo (crol, espalda, braza, mariposa o estilos); si el archivo no lo trae, se guarda como «Natación» o eliges uno en <b>Estilo</b>. Se guardan también las pulsaciones. El largo de la piscina y los largos se muestran pero no se guardan; en piscinas de yardas, la distancia se guarda en metros. Alimenta <b>Marcas → Mejores marcas en piscina</b>.</p>
+<details><summary>Traer carreras y natación del reloj</summary>
+<p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="reloj">▶ Tutorial: traer del reloj y pulsaciones</button></p>
+<p>En <b>Hoy</b>, <b>Traer del reloj</b> (si ya tienes un entreno, está en <b>+ Añadir algo más hoy</b>); en <b>Semana</b>, dentro del <b>+ Añadir</b> de cada día, <b>Actividad del reloj</b>. Eliges un archivo FIT, GPX o TCX del reloj o de Strava, el CSV de actividades de Strava o Garmin, o el <b>CSV de vueltas de COROS</b> (en la app de COROS, la actividad → exportar vueltas). Se guarda en su fecha con distancia y tiempo, y alimenta Marcas y ritmos.</p>
+<p><b>Si la tenías prevista:</b> la app te pregunta si es esa carrera o esa sesión de piscina. Con <b>Es esta</b>, queda hecha con los datos del reloj, en su entreno y con su ejercicio; con <b>Es otra</b>, se guarda aparte. Si solo habías tocado <b>Voy a correr</b> o <b>Voy a nadar</b>, se completa sin preguntar. Siempre puedes pulsar <b>Deshacer</b>.</p>
+<p><b>Natación:</b> con los mismos archivos (mejor el FIT del reloj). Si el archivo dice que es natación (piscina o aguas abiertas), sale como natación; si no lo dice (por ejemplo un TCX), pulsa <b>Corregir algo</b> (o <b>Ver las vueltas o corregir algo</b>) y elige <b>Guardar como natación</b>. Si el reloj ha apuntado mal algún largo o ha partido una serie en dos, pulsa <b>Corregir metros o unir intervalos</b>: con − y + quitas o añades un largo a cada intervalo (también donde el reloj puso 0 m: al ponerle metros pasa a ser serie); para juntar intervalos, márcalos y pulsa <b>Unir los seleccionados</b> (se suman metros y tiempo; lo que quede en medio sin marcar, por ejemplo un descanso de 0 s, pasa detrás); con <b>Eliminar los seleccionados</b> quitas de la importación los que sobran. <b>Deshacer las correcciones</b> vuelve a lo que traía el archivo; nada se guarda hasta pulsar «Guardar». Cada intervalo se guarda como una serie con su distancia y tiempo, y los descansos como descanso de la serie anterior. El ejercicio es el <b>estilo</b>: del FIT se toma el de cada intervalo (crol, espalda, braza, mariposa o estilos); si el archivo no lo trae, se guarda como «Natación» o eliges uno en <b>Estilo</b>. Se guardan también las pulsaciones. El largo de la piscina y los largos se muestran pero no se guardan; en piscinas de yardas, la distancia se guarda en metros. Alimenta <b>Marcas → Mejores marcas en piscina</b>.</p>
 <p><b>Archivos FIT (lo más completo):</b> en la app de COROS, abre la actividad → compartir (arriba) → <b>Exportar archivo .fit</b>; en COROS Training Hub (web), la actividad → Exportar → FIT. En Garmin Connect (web), la actividad → ⚙ → <b>Exportar original</b> (descarga un .zip: descomprímelo y elige el .fit). Del FIT se toman la fecha y la hora, cada vuelta con su tipo según el reloj (sin adivinar por el ritmo), el nombre del entrenamiento programado y sus objetivos, el desnivel del barómetro, y las pulsaciones media y máxima y la cadencia.</p>
 <p><b>Dónde ver tus pulsaciones:</b> en <b>Marcas → Pulsaciones</b> (el primer apartado): FC máxima, de dónde sale (y un botón para ir a esa actividad), FC en reposo, zonas Z1–Z5 con sus pulsaciones, el tiempo en cada zona de las últimas 4 semanas y la gráfica de tu pico de FC en cada actividad. Con <b>Editar</b> eliges cómo se calcula y pones tu edad o tu FC en reposo. En el día, cada carrera importada muestra su FC media y máxima debajo del total, y cada serie la suya.</p>
 <p><b>FC máxima automática:</b> se calcula con el pico mantenido (media de 10 segundos) de tus archivos FIT y TCX de los últimos 6 meses, descartando los primeros minutos, los saltos bruscos y los valores imposibles. Ajustes y Marcas te dicen de dónde sale («168 ppm · Series 1000 m del 2 nov»). En <b>Ajustes → Avanzado → Cómo se calcula tu FC máxima</b> eliges: <b>automática</b> (con tus archivos; mientras no haya, por tu edad), <b>por tu edad</b> (fórmula de Tanaka: 208 − 0,7 × edad) o <b>a mano</b>. Debajo ves lo que da cada opción y cuál se usa. Si un archivo supera la que usas, te avisa. La FC en reposo (opcional) hace que las zonas se calculen sobre tu reserva.</p>
@@ -1358,17 +1358,21 @@
 <div class="d-botones"><button type="button" class="peligro" id="carBorrar">Eliminar</button><button type="button" class="nav-btn" id="carIA" hidden>Preparar con IA</button><button type="button" class="anadir" id="carGuardar">Guardar</button></div>
 </div>
 </dialog>
-<dialog id="dlgImport" aria-label="Importar carreras y natación">
+<dialog id="dlgImport" aria-labelledby="impTit">
 <form method="dialog" class="d-cab">
-<h3 class="d-tit">Importar carreras y natación</h3>
+<h3 class="d-tit" id="impTit">Actividad del reloj</h3>
 <button class="cerrar" aria-label="Cerrar">✕</button>
 </form>
 <div class="d-cuerpo">
-<p class="menu-det nota">Elige uno o varios archivos: GPX o TCX exportados del reloj (Garmin, Coros, Suunto, Polar…) o de una actividad de Strava, el CSV de actividades de Strava o Garmin Connect, o el CSV de vueltas de una actividad de la app de COROS. Revisa cada vuelta antes de importar. La natación se reconoce sola si el archivo dice el deporte (FIT, CSV de Strava o Garmin); si no, elige «Guardar como natación».</p>
-<div class="botonera"><label class="anadir imp-elegir">Elegir archivo…<input type="file" id="impArchivo" accept=".fit,.gpx,.tcx,.csv,.xml,application/gpx+xml,text/csv,application/octet-stream" multiple hidden></label></div>
+<p class="imp-intro">Elige el archivo de tu carrera o de la piscina. La app mira la fecha y lo guarda en su día.</p>
+<details id="impAyuda"><summary>¿De dónde saco el archivo?</summary>
+<p>De la app o la web de tu reloj (Garmin, COROS, Suunto, Polar…) o de Strava: abre la actividad y busca <b>Exportar</b> o <b>Compartir</b>. Guárdalo en Archivos y elígelo aquí.</p>
+<p>Valen FIT, GPX, TCX y CSV. El <b>FIT</b> es el más completo: trae las vueltas y las pulsaciones. Puedes elegir varios a la vez.</p>
+</details>
+<div class="botonera imp-pide"><label class="anadir imp-elegir">Elegir archivo…<input type="file" id="impArchivo" accept=".fit,.gpx,.tcx,.csv,.xml,application/gpx+xml,text/csv,application/octet-stream" multiple hidden></label></div>
 <p class="aviso" id="impAviso" role="status"></p>
 <div id="impLista" class="imp-lista"></div>
-<div class="d-botones"><button type="button" class="anadir" id="impGuardar" hidden>Importar</button></div>
+<div class="d-botones"><button type="button" class="anadir" id="impGuardar" hidden>Guardar</button></div>
 </div>
 </dialog>
 <dialog id="dlgTiempo" aria-labelledby="tiTit">
@@ -1539,6 +1543,6 @@
 <audio id="guiaAudio" preload="none"></audio>
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
-<script src="app.js?v=v476"></script>
+<script src="app.js?v=v477"></script>
 </body>
 </html>

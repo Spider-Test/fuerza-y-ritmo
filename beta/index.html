@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icono-180.png">
 <link rel="icon" type="image/png" href="icono-180.png">
 <script id="entorno-ios">(()=>{const t=window.matchMedia("(display-mode: standalone)"),n=navigator.userAgent,e=!/Android/i.test(n)&&(/iPad|iPhone|iPod/.test(n)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),a=()=>document.documentElement.classList.toggle("ios-instalada",e&&(navigator.standalone===!0||t.matches));a(),t.addEventListener?.("change",a),window.addEventListener("pageshow",a)})();</script>
-<link rel="stylesheet" href="estilos.css?v=v477">
+<link rel="stylesheet" href="estilos.css?v=v478">
 <script id="tema-app">window.temaApp=(()=>{const o=(location.pathname.includes("/beta/")?"beta2:":"")+"tema-v1",a="(prefers-color-scheme: dark)",n="(prefers-color-scheme: light)",r=[];try{for(const e of document.styleSheets[0].cssRules)e.media&&e.media.mediaText.replace(/\s/g,"")===a.replace(/\s/g,"")&&r.push(e.media)}catch{}const i=[...document.querySelectorAll('meta[name="theme-color"]')],l=()=>{try{const e=localStorage.getItem(o);return e==="claro"||e==="oscuro"?e:""}catch{return""}},c=document.documentElement,s=e=>{c.classList.add("tema-cambia"),r.forEach(t=>{t.mediaText=e==="oscuro"?"all":e==="claro"?"not all":a}),i.forEach((t,m)=>{t.media=e?e==="oscuro"==!!m?"all":"not all":m?a:n}),getComputedStyle(c).color,document.body&&document.body.offsetHeight,setTimeout(()=>c.classList.remove("tema-cambia"),80)},d=e=>{let t=!0;try{e?localStorage.setItem(o,e):localStorage.removeItem(o)}catch{t=!1}return s(e),t};return s(l()),{leer:l,poner:d}})();</script>
 </head>
 <body>
@@ -994,6 +994,7 @@
 <p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="entrenar">▶ Tutorial: entrenar y marcar series</button></p>
 <p>En el día de hoy (o en un día abierto) pulsa <b>Empezar entreno</b>: verás en grande cada serie, con los discos que van por lado y el ritmo objetivo en carrera.</p>
 <p>Ajusta lo que hiciste y pulsa <b>Hecha</b>: pasa a la siguiente (respetando las superseries ronda a ronda) y empieza la cuenta atrás del descanso, que puedes saltar o alargar. Los últimos segundos suenan como un cronómetro de box: tres pitidos cortos y uno largo. Se silencian con <b>🔊</b>, al lado del reloj, o en Ajustes. No paran tu música; en el iPhone no suenan en modo silencio ni con la pantalla bloqueada.</p>
+<p><b>Si pasas a otra serie sin guardar, no pierdes nada.</b> En una serie ya hecha, el cambio se guarda solo y te lo dice, con <b>Deshacer</b>. En una pendiente, el peso se queda puesto hasta que la marques. Vale también si sales del entreno.</p>
 <p><b>Siguiente ejercicio:</b> debajo de la serie ves cuál viene luego, para ir preparándolo. Mientras descansas se queda a la vista, encima del cronómetro.</p>
 <p><b>Última vez:</b> en las series de trabajo ves qué hiciste la última vez con ese ejercicio.</p>
 <p><b>Prueba con…</b> te propone el peso: un poco más si completaste todo, o el mismo si te quedaste corto, fue muy duro o tienes una molestia. Con <b>Usar</b> se escribe en la casilla; si no, no cambia nada. No sale en las series con % del 1RM, en Bilbo ni cuando el peso lo pone tu mesociclo.</p>
@@ -1067,7 +1068,8 @@
 <p>La app te muestra una vista previa y lo guarda como plantillas, en una <b>lista de entrenamientos</b> (si cambia cada semana, cada semana va en su bloque) o como mesociclo. Crea los ejercicios que falten. Si algo no encaja, te dice qué línea falla.</p>
 <p><b>Entrenamiento suelto:</b> en «¿Qué quieres?» elige «Entreno suelto», el tipo de sesión (pierna, torso, series, umbral, tirada larga, natación, «Otro»…), la duración y la intensidad. Tus molestias activas y tus ritmos van en el prompt. Al pegar la respuesta, elige el día y pulsa <b>Añadir al día</b> (y, si quieres, guárdala también como plantilla).</p>
 <p><b>Importar lo que ya tienes:</b> el botón <b>Importar</b> está arriba en <b>Entrenos</b> y en <b>Mesociclos</b>. Elige <b>Un archivo o una foto</b> (PDF, Word, Excel, CSV, texto o una foto), <b>Un texto copiado</b> o <b>El código de un amigo</b>. La app reconoce si es un entreno o un mesociclo; si eliges un archivo del reloj, también lo reconoce. Si la app lo entiende sola, te lo enseña ya. Si no, te pregunta <b>¿Quién lo lee?</b>:</p>
-<p>· <b>Gemini, aquí mismo</b>: con tu clave (Ajustes → IA con tu propia clave). No copias nada.<br>· <b>ChatGPT, Claude u otra IA</b>: 1) <b>Enviar a mi IA…</b> y eliges la app; el documento y el mensaje van ya puestos. 2) Cuando conteste, copia su respuesta. 3) Vuelve y toca <b>Pegar la respuesta</b>. En el ordenador, «Abrir ChatGPT» o «Abrir Gemini» copian el mensaje para que lo pegues allí.<br>· <b>La app, sin IA</b>: para textos sencillos como «Sentadilla: 3x10».</p>
+<p>· <b>Gemini, aquí mismo</b>: con tu clave (Ajustes → IA con tu propia clave). No copias nada.<br>· <b>ChatGPT, Claude u otra IA</b>: 1) <b>Enviar a mi IA…</b> y eliges la app; el documento y el mensaje van ya puestos. 2) Cuando conteste, copia su respuesta. 3) Vuelve y toca <b>Pegar la respuesta</b>. En el ordenador, «Abrir ChatGPT» o «Abrir Gemini» copian el mensaje para que lo pegues allí.<br>· <b>La app, sin IA</b>: para textos sencillos, como los de una libreta: «Lunes», «Sentadilla 3x10 60 kg», «Plancha 3x30 s».</p>
+<p><b>Ejercicios que ya tienes:</b> la app los reconoce aunque el plan los llame de otra forma («Press banca con barra», «Bench press») y te enseña cuáles son. Si alguno no era, pulsa <b>No es ese</b> y se creará aparte. Los nuevos te los pregunta antes de crearlos.</p>
 <p>Un entreno suelto lo revisas y eliges día; un plan por semanas abre el editor de mesociclo. No se guarda nada hasta que tú lo dices. Para un día concreto, en la Semana: <b>✎ Editar → + Añadir → Entreno guardado → Importar uno…</b>.</p>
 <p><b>Media maratón y maratón:</b> además de 5 y 10 km. Puedes poner tu marca objetivo y la fecha de la carrera (las semanas se cuentan hasta ella). El prompt incluye tus marcas previstas de Marcas (VDOT y Riegel) y pide descarga y tapering antes de la carrera. Las tiradas largas pueden llevar ritmos distintos por tramos.</p>
 <p>En <b>Entrenos → Mesociclos → Planes ya hechos</b> tienes algunas rutinas de ejemplo listas. Todo se copia a tus plantillas y lo puedes editar como cualquier otra.</p>
@@ -1543,6 +1545,6 @@
 <audio id="guiaAudio" preload="none"></audio>
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
-<script src="app.js?v=v477"></script>
+<script src="app.js?v=v478"></script>
 </body>
 </html>

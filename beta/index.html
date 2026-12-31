@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icono-180.png">
 <link rel="icon" type="image/png" href="icono-180.png">
 <script id="entorno-ios">(()=>{const t=window.matchMedia("(display-mode: standalone)"),n=navigator.userAgent,e=!/Android/i.test(n)&&(/iPad|iPhone|iPod/.test(n)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),a=()=>document.documentElement.classList.toggle("ios-instalada",e&&(navigator.standalone===!0||t.matches));a(),t.addEventListener?.("change",a),window.addEventListener("pageshow",a)})();</script>
-<link rel="stylesheet" href="estilos.css?v=v478">
+<link rel="stylesheet" href="estilos.css?v=v479">
 <script id="tema-app">window.temaApp=(()=>{const o=(location.pathname.includes("/beta/")?"beta2:":"")+"tema-v1",a="(prefers-color-scheme: dark)",n="(prefers-color-scheme: light)",r=[];try{for(const e of document.styleSheets[0].cssRules)e.media&&e.media.mediaText.replace(/\s/g,"")===a.replace(/\s/g,"")&&r.push(e.media)}catch{}const i=[...document.querySelectorAll('meta[name="theme-color"]')],l=()=>{try{const e=localStorage.getItem(o);return e==="claro"||e==="oscuro"?e:""}catch{return""}},c=document.documentElement,s=e=>{c.classList.add("tema-cambia"),r.forEach(t=>{t.mediaText=e==="oscuro"?"all":e==="claro"?"not all":a}),i.forEach((t,m)=>{t.media=e?e==="oscuro"==!!m?"all":"not all":m?a:n}),getComputedStyle(c).color,document.body&&document.body.offsetHeight,setTimeout(()=>c.classList.remove("tema-cambia"),80)},d=e=>{let t=!0;try{e?localStorage.setItem(o,e):localStorage.removeItem(o)}catch{t=!1}return s(e),t};return s(l()),{leer:l,poner:d}})();</script>
 </head>
 <body>
@@ -386,7 +386,7 @@
 </section>
 <details id="detAvisoComun" class="aviso-pleg" hidden><summary>ⓘ Ejercicio del catálogo común</summary><p>Solo lo editan el administrador y quien él autorice. Tus series y tu 1RM son solo tuyos.</p></details>
 <details id="detAjustes" class="det-catalogo">
-<summary><span class="dc-tit">Ajustes del ejercicio</span><span class="dc-res">Cómo se mide, por lado y discos de la barra</span></summary>
+<summary><span class="dc-tit">Ajustes del ejercicio</span><span class="dc-res" id="detAjustesRes">Cómo se mide, por lado y discos de la barra</span></summary>
 <div class="dc-cuerpo">
 <section id="detMedidaSec" hidden>
 <h3>Cómo se hace y cómo mides tu progreso</h3>
@@ -400,6 +400,11 @@
 <p class="menu-det lado-cat" id="detLadoCat" hidden></p>
 <div class="lado-aplicar" id="detLadoAviso" hidden><p class="menu-det" id="detLadoTxt"></p><button type="button" class="nav-btn" id="detLadoAplicar">Aplicar la configuración de la ficha</button></div>
 <label class="permiso"><input type="checkbox" id="detBarra"> Se hace con barra: mostrar los discos por lado</label>
+</section>
+<section id="detUnirSec">
+<h3>¿Lo tienes repetido?</h3>
+<p class="menu-det">Pasa sus series a otro ejercicio y quédate con uno solo.</p>
+<button type="button" class="nav-btn" id="detUnir" aria-haspopup="dialog">Unir con otro…</button>
 </section>
 </div>
 </details>
@@ -909,13 +914,13 @@
 <p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="semana">▶ Tutorial: planificar la semana</button></p>
 <p><b>Tema claro u oscuro:</b> la app sigue al dispositivo. Para dejarlo fijo, ve a <b>Ajustes → Tema</b>.</p>
 <p><b>Series iguales:</b> al ver el día, las series con las mismas repeticiones y el mismo peso salen juntas, con un círculo para marcar cada una. Para cambiar solo una, pulsa <b>Editar</b>: ahí sale cada una en su fila.</p>
-<p><b>Hoy:</b> la app se abre aquí. Si tienes entreno, lo ves y lo empiezas de un toque. Con <b>Ver entreno completo</b> lo lees entero antes de empezar, con todas sus series, pesos e instrucciones; toca un ejercicio para abrir su ficha y su vídeo. Si no hay nada previsto, puedes repetir uno anterior, tocar <b>Voy a correr</b> o <b>Voy a nadar</b>, elegir <b>Otro entreno</b> (repetir, uno guardado o crear uno nuevo) o marcar descanso (el descanso solo se apunta en este dispositivo). Si haces varias cosas el mismo día, por ejemplo fuerza y correr, usa <b>+ Añadir algo más hoy</b>. Con <b>Traer del reloj</b> guardas una carrera o una sesión de piscina que ya has hecho. Cuando terminas, ves el resumen, tus récords del día y dices cómo ha ido: <b>Fácil</b> se guarda como esfuerzo 3 de 10, <b>Bien</b> como 5 y <b>Duro</b> como 8. En <b>Lo próximo</b>, <b>Hacer hoy</b> pasa a hoy el siguiente entreno.</p>
+<p><b>Hoy:</b> la app se abre aquí. Si tienes entreno, lo ves y lo empiezas de un toque. Con <b>Ver entreno completo</b> lo lees entero antes de empezar, con todas sus series, pesos e instrucciones; toca un ejercicio para abrir su ficha y su vídeo. Si no hay nada previsto, puedes repetir uno anterior, tocar <b>Voy a correr</b> o <b>Voy a nadar</b>, elegir <b>Otro entreno</b> (repetir, uno guardado, crear uno nuevo o <b>Crear con IA</b>) o marcar descanso (el descanso solo se apunta en este dispositivo). Si haces varias cosas el mismo día, por ejemplo fuerza y correr, usa <b>+ Añadir algo más hoy</b>. Con <b>Traer del reloj</b> guardas una carrera o una sesión de piscina que ya has hecho. Cuando terminas, ves el resumen, tus récords del día y dices cómo ha ido: <b>Fácil</b> se guarda como esfuerzo 3 de 10, <b>Bien</b> como 5 y <b>Duro</b> como 8. En <b>Lo próximo</b>, <b>Hacer hoy</b> pasa a hoy el siguiente entreno.</p>
 <p>En el móvil, las secciones están abajo: <b>Hoy</b>, <b>Semana</b>, <b>Entrenos</b> y <b>Marcas</b>. <b>Ejercicios</b> está dentro de <b>Entrenos</b>, y <b>Ajustes</b>, en la rueda de arriba de <b>Hoy</b>. En el ordenador las secciones van arriba, centradas, y Ajustes está siempre a la derecha. En pantallas grandes todo se amplía un poco para aprovechar el ancho; en <b>Ajustes → Avanzado → Tamaño en el ordenador</b> eliges otro tamaño si lo prefieres.</p>
 <p>La <b>Semana</b> muestra una <b>tira con los días</b> de la semana y, debajo, solo el día elegido. Cada día de la tira lleva un punto (verde si todas sus series están hechas, gris si hay series pendientes, sin punto si no hay ninguna) y, debajo, la primera línea de lo que hayas escrito en su espacio de texto. Cambia de día tocando la tira o <b>deslizando a los lados</b>.</p>
 <p>Cada día tiene un espacio para escribir lo que quieras. Se guarda solo. Mientras escribes aparece el botón <b>N</b> de negrita.</p>
 <p>Cambia de semana con las flechas ‹ ›; <b>Hoy</b> te devuelve a la semana actual. El anillo de cada día muestra cuántas series llevas hechas de las planificadas.</p>
 <p><b>Ver y Editar.</b> La Semana se abre en modo <b>Ver</b>: ves el plan limpio, sin menús ⋯ ni botones de añadir, y puedes plegar, cambiar de día, empezar el entreno y marcar series como hechas. Para cambiar el plan, pulsa <b>✎ Editar</b> en la cabecera del día (aparecen ⋯, «+ Añadir» y el texto del día se puede escribir); al terminar, pulsa <b>Listo</b>. Si en Ver tocas algo que solo se cambia editando, el aviso trae un botón <b>Editar</b>. La app recuerda en este dispositivo el último modo que usaste.</p>
-<p><b>Un día sin nada:</b> pulsa <b>+ Añadir entreno</b>, o <b>↻ Repetir uno anterior</b> para copiar uno de los últimos que hiciste, con sus series y pesos y todo pendiente. También está en <b>+ Añadir</b>. Se puede deshacer.</p>
+<p><b>Un día sin nada:</b> pulsa <b>+ Añadir entreno</b>, o <b>↻ Repetir uno anterior</b> para copiar uno de los últimos que hiciste, con sus series y pesos y todo pendiente. También está en <b>+ Añadir</b>, junto a <b>Crear con IA</b>. Se puede deshacer.</p>
 </details>
 <details><summary>Poco tiempo, objetivo, mes y buscador</summary>
 <p class="ayuda-tuto"><button type="button" class="nav-btn" data-tuto="tiempo">▶ Tutorial: tengo poco tiempo</button> <button type="button" class="nav-btn" data-tuto="objetivo">▶ Tutorial: objetivo de la semana</button> <button type="button" class="nav-btn" data-tuto="buscar">▶ Tutorial: buscar en toda la app</button></p>
@@ -974,6 +979,7 @@
 <details><summary>Catálogo de ejercicios</summary>
 <p>El catálogo se divide en <b>Fuerza</b>, <b>Core</b>, <b>Isométricos</b>, <b>Carrera</b>, <b>Natación</b> y <b>Movilidad</b>, cada una desplegable con su número de ejercicios; la app recuerda cuáles dejas abiertas. Al buscar, se abren las que tienen resultados y se ocultan las vacías. Arriba, <b>Los que más usas</b> abre de un toque tus cinco ejercicios más frecuentes.</p>
 <p><b>Core e Isométricos:</b> siguen siendo ejercicios de fuerza, pero con su propio apartado. La app los reconoce por el nombre (plancha, crunch, press Pallof, colgarse de la barra…) y un ejercicio puede estar en los dos, como la plancha. Para cambiarlo, abre su ficha: <b>Core</b> está en «Datos del catálogo → Clasificación», e <b>Isométrico (tiempo)</b> en «Ajustes del ejercicio». Los isométricos se apuntan en segundos.</p>
+<p><b>Ejercicios repetidos:</b> si tienes el mismo con dos nombres (por ejemplo «Bench press» y «Press banca»), arriba sale un aviso. Tócalo, quita la marca del que no sea el mismo y pulsa <b>Unir</b>. En <b>Ver</b> eliges con qué nombre te quedas. Sus series, récords, pruebas, plantillas y mesociclos pasan al que se queda, y el otro deja de salir. Tienes unos segundos para <b>Deshacer</b>; después ya no se pueden separar. Para unir dos que la app no detecta, abre la ficha de uno: <b>Ajustes del ejercicio → Unir con otro</b>. Si es del catálogo común, se une para todas las cuentas y cada una conserva sus series.</p>
 <p><b>+ Nuevo</b> pide solo el nombre, el tipo y la zona; lo demás (vídeo, notas, por lado…) está en «Más opciones» y se puede completar luego en la ficha.</p>
 <p>En <b>Entrenos → Ejercicios</b> está el catálogo. Los marcados como <b>común</b> los ven todos los usuarios; los editan el administrador y quien él autorice, y solo el administrador puede borrarlos. Los que creas tú son privados.</p>
 <p>Tu 1RM, tus series y tus entrenamientos son siempre tuyos: nadie más los ve.</p>
@@ -1063,7 +1069,7 @@
 <p>Pulsa <b>Guardar y rellenar calendario</b> para que aparezcan las series planificadas.</p>
 </details>
 <details><summary>Crear con IA y rutinas tipo</summary>
-<p><b>Con la IA:</b> en <b>Entrenos</b> o en <b>Mesociclos</b>, pulsa <b>+ Crear → Con la IA</b>. Para dudas sobre la app, usa el botón redondo de Kilo. La app te prepara un prompt: pégalo en ChatGPT, Claude u otra IA y te hará las preguntas una a una (objetivo, tiempo, material, molestias…). Cuando te dé el resultado, pulsa «Pegar la respuesta» para revisarlo y guardarlo. En «Tener en cuenta» eliges qué le pasas a la IA para que lo use: lo que has entrenado las últimas 4 u 8 semanas, un mesociclo o una plantilla. El prompt incluye también los nombres de tus ejercicios, para que la IA los use y no cree duplicados; si propone uno nuevo, al pegar la respuesta puedes crearlo o elegir uno de tu catálogo. Para dudas, la IA contesta con estas mismas instrucciones. Sin clave, la app no envía nada por su cuenta: tú copias y pegas. Con tu clave de Gemini (<b>Ajustes → IA con tu propia clave</b>) chateas aquí mismo y puedes pedirle los tutoriales.</p>
+<p><b>Con la IA:</b> en <b>Entrenos</b> o en <b>Mesociclos</b>, pulsa <b>+ Crear → Con la IA</b>. Para un día concreto, elige <b>Crear con IA</b> al añadir un entreno en <b>Hoy</b>, en la <b>Semana</b> o dentro de un mesociclo: cuando lo revises, un solo botón lo deja en ese sitio. Para dudas sobre la app, usa el botón redondo de Kilo. La app te prepara un prompt: pégalo en ChatGPT, Claude u otra IA y te hará las preguntas una a una (objetivo, tiempo, material, molestias…). Cuando te dé el resultado, pulsa «Pegar la respuesta» para revisarlo y guardarlo. En «Tener en cuenta» eliges qué le pasas a la IA para que lo use: lo que has entrenado las últimas 4 u 8 semanas, un mesociclo o una plantilla. El prompt incluye también los nombres de tus ejercicios, para que la IA los use y no cree duplicados; si propone uno nuevo, al pegar la respuesta puedes crearlo o elegir uno de tu catálogo. Para dudas, la IA contesta con estas mismas instrucciones. Sin clave, la app no envía nada por su cuenta: tú copias y pegas. Con tu clave de Gemini (<b>Ajustes → IA con tu propia clave</b>) chateas aquí mismo y puedes pedirle los tutoriales.</p>
 <p>¿Prefieres un formulario? Dentro de <b>Con la IA</b>, pulsa <b>Prefiero rellenar un formulario</b> y elige objetivo, días, nivel, material y limitaciones. Copia el prompt, pégalo en ChatGPT, Claude u otra IA y pega su respuesta en el paso 2. Marca <b>Sin días fijos</b> si quieres el plan sin atarlo a días.</p>
 <p>La app te muestra una vista previa y lo guarda como plantillas, en una <b>lista de entrenamientos</b> (si cambia cada semana, cada semana va en su bloque) o como mesociclo. Crea los ejercicios que falten. Si algo no encaja, te dice qué línea falla.</p>
 <p><b>Entrenamiento suelto:</b> en «¿Qué quieres?» elige «Entreno suelto», el tipo de sesión (pierna, torso, series, umbral, tirada larga, natación, «Otro»…), la duración y la intensidad. Tus molestias activas y tus ritmos van en el prompt. Al pegar la respuesta, elige el día y pulsa <b>Añadir al día</b> (y, si quieres, guárdala también como plantilla).</p>
@@ -1423,6 +1429,10 @@
 <div class="d-botones"><button type="button" class="anadir" id="sugEnviar">Enviar</button></div>
 </div>
 </dialog>
+<dialog id="dlgUnir" aria-labelledby="unirTit">
+<form method="dialog" class="d-cab"><h3 class="d-tit" id="unirTit">Ejercicios repetidos</h3><button class="cerrar" aria-label="Cerrar">✕</button></form>
+<div class="d-cuerpo rp" id="unirCuerpo"></div>
+</dialog>
 <dialog id="dlgMes" aria-labelledby="mesTit">
 <form method="dialog" class="d-cab"><button type="button" class="nav-btn mes-mueve" id="mesAnt" aria-label="Mes anterior">‹</button><h3 class="d-tit" id="mesTit" aria-live="polite"></h3><button type="button" class="nav-btn mes-mueve" id="mesSig" aria-label="Mes siguiente">›</button><button class="cerrar" aria-label="Cerrar">✕</button></form>
 <div class="d-cuerpo" id="mesCuerpo"></div>
@@ -1545,6 +1555,6 @@
 <audio id="guiaAudio" preload="none"></audio>
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
-<script src="app.js?v=v478"></script>
+<script src="app.js?v=v479"></script>
 </body>
 </html>

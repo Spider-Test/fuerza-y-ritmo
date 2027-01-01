@@ -16,7 +16,7 @@
 <link rel="apple-touch-icon" href="icono-180.png">
 <link rel="icon" type="image/png" href="icono-180.png">
 <script id="entorno-ios">(()=>{const t=window.matchMedia("(display-mode: standalone)"),n=navigator.userAgent,e=!/Android/i.test(n)&&(/iPad|iPhone|iPod/.test(n)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1),a=()=>document.documentElement.classList.toggle("ios-instalada",e&&(navigator.standalone===!0||t.matches));a(),t.addEventListener?.("change",a),window.addEventListener("pageshow",a)})();</script>
-<link rel="stylesheet" href="estilos.css?v=v480">
+<link rel="stylesheet" href="estilos.css?v=v481">
 <script id="tema-app">window.temaApp=(()=>{const o=(location.pathname.includes("/beta/")?"beta2:":"")+"tema-v1",a="(prefers-color-scheme: dark)",n="(prefers-color-scheme: light)",r=[];try{for(const e of document.styleSheets[0].cssRules)e.media&&e.media.mediaText.replace(/\s/g,"")===a.replace(/\s/g,"")&&r.push(e.media)}catch{}const i=[...document.querySelectorAll('meta[name="theme-color"]')],l=()=>{try{const e=localStorage.getItem(o);return e==="claro"||e==="oscuro"?e:""}catch{return""}},c=document.documentElement,s=e=>{c.classList.add("tema-cambia"),r.forEach(t=>{t.mediaText=e==="oscuro"?"all":e==="claro"?"not all":a}),i.forEach((t,m)=>{t.media=e?e==="oscuro"==!!m?"all":"not all":m?a:n}),getComputedStyle(c).color,document.body&&document.body.offsetHeight,setTimeout(()=>c.classList.remove("tema-cambia"),80)},d=e=>{let t=!0;try{e?localStorage.setItem(o,e):localStorage.removeItem(o)}catch{t=!1}return s(e),t};return s(l()),{leer:l,poner:d}})();</script>
 </head>
 <body>
@@ -1555,6 +1555,6 @@
 <audio id="guiaAudio" preload="none"></audio>
 <div class="toast" id="toast" role="status" hidden><span id="toastTxt"></span><button type="button" id="toastBtn">Deshacer</button></div>
 <div class="fiesta" id="fiesta" aria-hidden="true"></div>
-<script src="app.js?v=v480"></script>
+<script src="app.js?v=v481"></script>
 </body>
 </html>
